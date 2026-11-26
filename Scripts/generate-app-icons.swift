@@ -5,6 +5,7 @@ let projectRoot = URL(fileURLWithPath: FileManager.default.currentDirectoryPath,
 let appIconDir = projectRoot.appendingPathComponent("Resources/Assets.xcassets/AppIcon.appiconset", isDirectory: true)
 let iconsetDir = projectRoot.appendingPathComponent(".build/TokenPilot.iconset", isDirectory: true)
 let outputICNS = projectRoot.appendingPathComponent("Resources/TokenPilot.icns")
+let outputHeaderMark = projectRoot.appendingPathComponent("Sources/TokenApp/Resources/TokenPilotMark.png")
 
 let specs: [(pixels: Int, filename: String)] = [
     (16, "icon_16x16.png"),
@@ -24,6 +25,22 @@ func color(hex: UInt32, alpha: CGFloat = 1) -> NSColor {
     let green = CGFloat((hex >> 8) & 0xff) / 255
     let blue = CGFloat(hex & 0xff) / 255
     return NSColor(calibratedRed: red, green: green, blue: blue, alpha: alpha)
+}
+
+func lerpColor(_ a: UInt32, _ b: UInt32, t: CGFloat, alpha: CGFloat = 1) -> NSColor {
+    let clamped = min(max(t, 0), 1)
+    let ar = CGFloat((a >> 16) & 0xff) / 255
+    let ag = CGFloat((a >> 8) & 0xff) / 255
+    let ab = CGFloat(a & 0xff) / 255
+    let br = CGFloat((b >> 16) & 0xff) / 255
+    let bg = CGFloat((b >> 8) & 0xff) / 255
+    let bb = CGFloat(b & 0xff) / 255
+    return NSColor(
+        calibratedRed: ar + (br - ar) * clamped,
+        green: ag + (bg - ag) * clamped,
+        blue: ab + (bb - ab) * clamped,
+        alpha: alpha
+    )
 }
 
 func drawTokenPilotIcon(pixels: Int) throws -> Data {
@@ -54,85 +71,151 @@ func drawTokenPilotIcon(pixels: Int) throws -> Data {
 
     let size = CGFloat(pixels)
     let rect = NSRect(x: 0, y: 0, width: size, height: size)
-    let radius = size * 0.225
-    let outer = NSBezierPath(roundedRect: rect.insetBy(dx: size * 0.03, dy: size * 0.03), xRadius: radius, yRadius: radius)
+    let insetRect = rect.insetBy(dx: size * 0.025, dy: size * 0.025)
+    let radius = insetRect.width * 0.225
+    let outer = NSBezierPath(roundedRect: insetRect, xRadius: radius, yRadius: radius)
     outer.addClip()
 
-    color(hex: 0x0a0a0b).setFill()
-    rect.fill()
-
+    // Deep obsidian-slate precision titanium gradient
     if let gradient = NSGradient(colors: [
-        color(hex: 0x111214),
-        color(hex: 0x0b1220),
-        color(hex: 0x0a0a0b)
+        color(hex: 0x181E2B),
+        color(hex: 0x0D111A),
+        color(hex: 0x090C12)
     ]) {
-        gradient.draw(in: outer, angle: -42)
+        gradient.draw(in: outer, angle: -48)
     }
 
-    let glowRect = rect.insetBy(dx: size * -0.20, dy: size * -0.15)
-    let glow = NSBezierPath(ovalIn: NSRect(x: glowRect.midX - size * 0.18, y: glowRect.midY - size * 0.05, width: size * 0.72, height: size * 0.72))
-    color(hex: 0x5b8cff, alpha: 0.20).setFill()
-    glow.fill()
+    let center = NSPoint(x: rect.midX, y: rect.midY)
 
-    let ringRect = rect.insetBy(dx: size * 0.19, dy: size * 0.19)
-    let ring = NSBezierPath(ovalIn: ringRect)
-    ring.lineWidth = max(size * 0.045, 1.2)
-    color(hex: 0x263241, alpha: 0.95).setStroke()
-    ring.stroke()
+    // Subtle ambient telemetry glow behind upper gauge arc
+    if let radial = NSGradient(colors: [
+        color(hex: 0x38BDF8, alpha: 0.22),
+        color(hex: 0x6366F1, alpha: 0.10),
+        color(hex: 0x090C12, alpha: 0.0)
+    ]) {
+        radial.draw(
+            fromCenter: NSPoint(x: center.x - size * 0.04, y: center.y + size * 0.10),
+            radius: 0,
+            toCenter: NSPoint(x: center.x - size * 0.04, y: center.y + size * 0.10),
+            radius: size * 0.46,
+            options: []
+        )
+    }
 
-    let activeArc = NSBezierPath()
-    activeArc.appendArc(
-        withCenter: NSPoint(x: rect.midX, y: rect.midY),
-        radius: ringRect.width / 2,
-        startAngle: 218,
-        endAngle: 35,
-        clockwise: false
+    // Recessed circular gauge track (270-degree sweep from 225° clockwise to -45°/315°)
+    let gaugeRadius = size * 0.305
+    let strokeWidth = max(size * 0.072, 1.8)
+
+    let trackPath = NSBezierPath()
+    trackPath.appendArc(
+        withCenter: center,
+        radius: gaugeRadius,
+        startAngle: 225,
+        endAngle: 315,
+        clockwise: true
     )
-    activeArc.lineWidth = max(size * 0.052, 1.5)
-    activeArc.lineCapStyle = .round
-    color(hex: 0x5b8cff, alpha: 1).setStroke()
-    activeArc.stroke()
+    trackPath.lineWidth = strokeWidth
+    trackPath.lineCapStyle = .round
+    color(hex: 0x1E293B, alpha: 0.95).setStroke()
+    trackPath.stroke()
 
-    let markerCount = pixels < 64 ? 3 : 5
-    for index in 0..<markerCount {
-        let angle = CGFloat(215 + index * (110 / max(markerCount - 1, 1))) * .pi / 180
-        let outerRadius = ringRect.width / 2 + size * 0.02
-        let innerRadius = outerRadius - size * 0.055
-        let start = NSPoint(x: rect.midX + cos(angle) * innerRadius, y: rect.midY + sin(angle) * innerRadius)
-        let end = NSPoint(x: rect.midX + cos(angle) * outerRadius, y: rect.midY + sin(angle) * outerRadius)
-        let marker = NSBezierPath()
-        marker.move(to: start)
-        marker.line(to: end)
-        marker.lineWidth = max(size * 0.012, 0.8)
-        marker.lineCapStyle = .round
-        color(hex: 0xe5edf5, alpha: 0.72).setStroke()
-        marker.stroke()
+    // Inner subtle track groove highlight
+    let innerTrackPath = NSBezierPath()
+    innerTrackPath.appendArc(
+        withCenter: center,
+        radius: gaugeRadius,
+        startAngle: 225,
+        endAngle: 315,
+        clockwise: true
+    )
+    innerTrackPath.lineWidth = max(strokeWidth * 0.35, 0.8)
+    innerTrackPath.lineCapStyle = .round
+    color(hex: 0x0F172A, alpha: 0.65).setStroke()
+    innerTrackPath.stroke()
+
+    // Calibrated tick marks around outer dial perimeter at 64px+
+    if pixels >= 64 {
+        let tickCount = 9
+        let tickOuter = gaugeRadius + strokeWidth * 0.78
+        let tickInner = gaugeRadius + strokeWidth * 0.56
+        for index in 0..<tickCount {
+            let fraction = CGFloat(index) / CGFloat(tickCount - 1)
+            let degrees = 225 - fraction * 270
+            let radians = degrees * .pi / 180
+            let tick = NSBezierPath()
+            tick.move(to: NSPoint(x: center.x + cos(radians) * tickInner, y: center.y + sin(radians) * tickInner))
+            tick.line(to: NSPoint(x: center.x + cos(radians) * tickOuter, y: center.y + sin(radians) * tickOuter))
+            tick.lineWidth = index % 2 == 0 ? max(size * 0.013, 1.0) : max(size * 0.008, 0.7)
+            tick.lineCapStyle = .round
+            let alpha: CGFloat = fraction <= 0.74 ? 0.55 : 0.22
+            color(hex: 0xCBD5E1, alpha: alpha).setStroke()
+            tick.stroke()
+        }
     }
 
-    let tokenWidth = size * 0.115
-    let tokenGap = size * 0.035
-    let baseY = rect.midY - size * 0.16
-    let heights = [size * 0.20, size * 0.30, size * 0.43]
-    let colors: [NSColor] = [color(hex: 0x30d158), color(hex: 0xf5a524), color(hex: 0x5b8cff)]
-    let totalWidth = tokenWidth * 3 + tokenGap * 2
-    for index in 0..<3 {
-        let x = rect.midX - totalWidth / 2 + CGFloat(index) * (tokenWidth + tokenGap)
-        let bar = NSBezierPath(roundedRect: NSRect(x: x, y: baseY, width: tokenWidth, height: heights[index]), xRadius: tokenWidth * 0.36, yRadius: tokenWidth * 0.36)
-        colors[index].withAlphaComponent(index == 0 ? 0.72 : 0.90).setFill()
-        bar.fill()
+    // Active telemetry arc (~72% of 270° = 195° sweep from 225° clockwise to 30°)
+    let segments = 56
+    let startDeg: CGFloat = 225
+    let endDeg: CGFloat = 30
+    let stepDeg = (startDeg - endDeg) / CGFloat(segments)
+    for i in 0..<segments {
+        let t0 = CGFloat(i) / CGFloat(segments)
+        let a0 = startDeg - CGFloat(i) * stepDeg + (i > 0 ? 0.8 : 0)
+        let a1 = startDeg - CGFloat(i + 1) * stepDeg
+        let segColor: NSColor = t0 < 0.5
+            ? lerpColor(0x38BDF8, 0x6366F1, t: t0 * 2)
+            : lerpColor(0x6366F1, 0x818CF8, t: (t0 - 0.5) * 2)
+        let segPath = NSBezierPath()
+        segPath.appendArc(withCenter: center, radius: gaugeRadius, startAngle: a0, endAngle: a1, clockwise: true)
+        segPath.lineWidth = strokeWidth
+        segPath.lineCapStyle = (i == 0 || i == segments - 1) ? .round : .butt
+        segColor.setStroke()
+        segPath.stroke()
     }
 
-    let underline = NSBezierPath()
-    underline.move(to: NSPoint(x: rect.midX - size * 0.20, y: rect.midY - size * 0.24))
-    underline.line(to: NSPoint(x: rect.midX + size * 0.20, y: rect.midY - size * 0.24))
-    underline.lineWidth = max(size * 0.018, 1)
-    underline.lineCapStyle = .round
-    color(hex: 0xe5edf5, alpha: 0.48).setStroke()
-    underline.stroke()
+    // Bright tip beacon on the active arc end (30°)
+    let tipRad = endDeg * .pi / 180
+    let tipCenter = NSPoint(x: center.x + cos(tipRad) * gaugeRadius, y: center.y + sin(tipRad) * gaugeRadius)
+    let tipRadius = strokeWidth * 0.28
+    color(hex: 0xE0F2FE, alpha: 0.95).setFill()
+    NSBezierPath(
+        ovalIn: NSRect(x: tipCenter.x - tipRadius, y: tipCenter.y - tipRadius, width: tipRadius * 2, height: tipRadius * 2)
+    ).fill()
 
-    let border = NSBezierPath(roundedRect: rect.insetBy(dx: size * 0.04, dy: size * 0.04), xRadius: radius * 0.95, yRadius: radius * 0.95)
-    border.lineWidth = max(size * 0.012, 1)
-    color(hex: 0xe5edf5, alpha: 0.16).setStroke()
+    // Centered geometric 4-point AI spark / cockpit reticle emblem
+    let sparkOuter = size * 0.165
+    let sparkInner = size * 0.036
+    let spark = NSBezierPath()
+    spark.move(to: NSPoint(x: center.x, y: center.y + sparkOuter))
+    spark.curve(
+        to: NSPoint(x: center.x + sparkOuter, y: center.y),
+        controlPoint1: NSPoint(x: center.x + sparkInner * 0.25, y: center.y + sparkInner),
+        controlPoint2: NSPoint(x: center.x + sparkInner, y: center.y + sparkInner * 0.25)
+    )
+    spark.curve(
+        to: NSPoint(x: center.x, y: center.y - sparkOuter),
+        controlPoint1: NSPoint(x: center.x + sparkInner, y: center.y - sparkInner * 0.25),
+        controlPoint2: NSPoint(x: center.x + sparkInner * 0.25, y: center.y - sparkInner)
+    )
+    spark.curve(
+        to: NSPoint(x: center.x - sparkOuter, y: center.y),
+        controlPoint1: NSPoint(x: center.x - sparkInner * 0.25, y: center.y - sparkInner),
+        controlPoint2: NSPoint(x: center.x - sparkInner, y: center.y - sparkInner * 0.25)
+    )
+    spark.curve(
+        to: NSPoint(x: center.x, y: center.y + sparkOuter),
+        controlPoint1: NSPoint(x: center.x - sparkInner, y: center.y + sparkInner * 0.25),
+        controlPoint2: NSPoint(x: center.x - sparkInner * 0.25, y: center.y + sparkInner)
+    )
+    spark.close()
+    color(hex: 0xF8FAFC, alpha: 0.96).setFill()
+    spark.fill()
+
+    // Subtle glass outer precision border
+    let highlightRect = insetRect.insetBy(dx: size * 0.008, dy: size * 0.008)
+    let border = NSBezierPath(roundedRect: highlightRect, xRadius: radius * 0.96, yRadius: radius * 0.96)
+    border.lineWidth = max(size * 0.012, 1.0)
+    color(hex: 0x94A3B8, alpha: 0.22).setStroke()
     border.stroke()
 
     NSGraphicsContext.restoreGraphicsState()
@@ -155,6 +238,10 @@ for spec in specs {
     try data.write(to: iconsetDir.appendingPathComponent(spec.filename), options: .atomic)
 }
 
+let headerMarkData = try drawTokenPilotIcon(pixels: 256)
+try FileManager.default.createDirectory(at: outputHeaderMark.deletingLastPathComponent(), withIntermediateDirectories: true)
+try headerMarkData.write(to: outputHeaderMark, options: .atomic)
+
 let process = Process()
 process.executableURL = URL(fileURLWithPath: "/usr/bin/iconutil")
 process.arguments = ["-c", "icns", iconsetDir.path, "-o", outputICNS.path]
@@ -164,4 +251,4 @@ if process.terminationStatus != 0 {
     throw NSError(domain: "TokenPilotIcon", code: Int(process.terminationStatus), userInfo: [NSLocalizedDescriptionKey: "iconutil failed"])
 }
 
-print("Generated TokenPilot app icons and icns at \(appIconDir.path)")
+print("Generated TokenPilot app icons, header mark, and icns at \(appIconDir.path)")

@@ -84,6 +84,7 @@ final class TokenPilotViewModel: ObservableObject {
     @Published var dataSources: [Provider: ProviderDataSource] = [:]
     @Published var providerStatusReports: [Provider: ProviderStatusReport] = [:]
     @Published var exportFormat: UsageExportFormat = .json
+    @Published var shouldTriggerStoreReview = false
     @Published var capacityAssessments: [CapacityAssessment] = []
     @Published var capacityPresentations: [CapacityPresentation] = []
     @Published var capacityEvidenceRecords: [CapacityEvidenceRecord] = []
@@ -164,6 +165,7 @@ final class TokenPilotViewModel: ObservableObject {
     private let capacityPresentationMapper = CapacityPresentationMapper()
     private let capacityAlertTransitionEngine = CapacityAlertTransitionEngine()
     private let capacityAlertVisibilityBuilder = CapacityAlertVisibilityBuilder()
+    private let reviewPromptService = AppReviewPromptService()
     private let menuBarTickInterval: TimeInterval = 30
     private var dataRefreshInterval: TimeInterval {
         TimeInterval(max(settings.refreshIntervalSeconds, 5))
@@ -207,6 +209,7 @@ final class TokenPilotViewModel: ObservableObject {
 #endif
 
     private func startProductionRuntime() {
+        reviewPromptService.recordAppLaunch()
         startAutoRefresh()
         syncLaunchAtLoginFromSystem()
         Task {
@@ -237,7 +240,7 @@ final class TokenPilotViewModel: ObservableObject {
     private func applyDebugFixture(_ fixture: TokenPilotDebugFixture) {
         selectedScreen = fixture.selectedScreen
         selectedHistoryPeriod = .last7Days
-        menuBarNow = fixture.referenceDate
+        menuBarNow = Date()
         snapshots = fixture.snapshots
         historySnapshots = fixture.historySnapshots
         limitHistorySamples = fixture.limitHistorySamples
@@ -421,6 +424,60 @@ final class TokenPilotViewModel: ObservableObject {
         )
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    func makeUsageShareCardData() -> UsageShareCardData {
+        UsageShareCardService.build(
+            period: selectedHistoryPeriod,
+            periodEvents: historyUsage.events,
+            allTimeEvents: historyEventsAllTime,
+            isSampleData: dataSourceMode == .mock,
+            now: menuBarNow
+        )
+    }
+
+    func renderUsageShareCardPNGData() -> Data? {
+        let card = UsageShareCardView(
+            data: makeUsageShareCardData(),
+            language: settings.localization.language
+        )
+        let renderer = ImageRenderer(content: card)
+        renderer.proposedSize = ProposedViewSize(width: 560, height: nil)
+        renderer.scale = 2.0
+        guard let image = renderer.nsImage,
+              let tiff = image.tiffRepresentation,
+              let rep = NSBitmapImageRep(data: tiff) else {
+            return nil
+        }
+        return rep.representation(using: .png, properties: [:])
+    }
+
+    func copyUsageShareCardToPasteboard() {
+        guard let pngData = renderUsageShareCardPNGData(),
+              let image = NSImage(data: pngData) else {
+            showProblem(t("Could not render share card."))
+            return
+        }
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.writeObjects([image])
+        pasteboard.setData(pngData, forType: .png)
+        bannerMessage = t("Share card copied to clipboard.")
+    }
+
+    func consumeStoreReviewPrompt() {
+        shouldTriggerStoreReview = false
+        reviewPromptService.markPrompted(appVersion: currentAppVersion)
+    }
+
+    private var currentAppVersion: String {
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
+    }
+
+    private var hasHealthyConnectedUsageData: Bool {
+        dataSourceMode != .mock &&
+            dataSourceMode != .disconnected &&
+            snapshots.contains(where: Self.snapshotHasDataModeEvidence)
     }
 
     var menuBarAccessibilityLabel: String {
@@ -1140,6 +1197,14 @@ final class TokenPilotViewModel: ObservableObject {
         // MenuBarExtra can rebuild content during Settings ↔ Overview navigation.
         // Keep this lifecycle hook lightweight; app-level timer/init/manual actions own provider refreshes.
         menuBarNow = Date()
+        if reviewPromptService.shouldRequestReview(
+            appVersion: currentAppVersion,
+            hasConnectedData: hasHealthyConnectedUsageData,
+            isSampleMode: dataSourceMode == .mock,
+            hasErrors: !capacityRefreshErrors.isEmpty
+        ) {
+            shouldTriggerStoreReview = true
+        }
     }
 
     /// Publishes the capacity windows the `statusline` CLI reads on every editor prompt.
@@ -1409,6 +1474,11 @@ final class TokenPilotViewModel: ObservableObject {
         await checkBudgetAlerts()
         await checkMilestoneNotifications()
         await processCapacity(result: result, settingsAtStart: settingsAtStart)
+        reviewPromptService.recordRefreshOutcome(
+            hasConnectedData: result.hasConnectedData,
+            isSampleMode: dataSourceMode == .mock,
+            hasErrors: !result.capacityErrors.isEmpty
+        )
         let usageSettingsChanged = TokenPilotRefreshPolicy.usageRefreshNeeded(from: settingsAtStart, to: settings)
         if usageSettingsChanged {
             scheduleSettingsDrivenRefresh()

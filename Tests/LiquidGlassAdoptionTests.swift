@@ -51,17 +51,26 @@ final class LiquidGlassAdoptionTests: XCTestCase {
         XCTAssertLessThan(opaque, glass, "glass must be the else branch, not the default")
     }
 
-    /// A blanket swap here was measured to be a regression, so the mapping is pinned: nothing stays on
-    /// the old styles, and nothing new arrives on them.
+    /// Every card stays on the system glass effect on macOS 26+ while providing a material fallback
+    /// for macOS 15, and never directly calls pre-Liquid-Glass button styles in views.
     func testNoButtonIsLeftOnTheOldStyles() throws {
         var offenders: [String] = []
         for source in try appSources() {
+            if source.name == "TokenPilotDesign.swift" {
+                let body = source.lines.joined(separator: "\n")
+                XCTAssertTrue(body.contains("func tokenPilotGlassButton()"))
+                XCTAssertTrue(body.contains("func tokenPilotProminentGlassButton(tint: Color)"))
+                continue
+            }
             for (index, line) in source.lines.enumerated()
-            where line.contains("buttonStyle(.bordered)") || line.contains("buttonStyle(.borderedProminent)") {
+            where line.contains("buttonStyle(.bordered)")
+                || line.contains("buttonStyle(.borderedProminent)")
+                || line.contains("buttonStyle(.glass)")
+                || line.contains("buttonStyle(.glassProminent)") {
                 offenders.append("\(source.name):\(index + 1)")
             }
         }
-        XCTAssertTrue(offenders.isEmpty, "still on pre-Liquid-Glass button styles: \(offenders)")
+        XCTAssertTrue(offenders.isEmpty, "buttons must route through the availability wrappers: \(offenders)")
     }
 
     /// `.glass` takes a tint as its *fill*, which turns a secondary button into one that reads as
@@ -70,7 +79,8 @@ final class LiquidGlassAdoptionTests: XCTestCase {
     func testAGlassButtonIsNeverTinted() throws {
         var offenders: [String] = []
         for source in try appSources() {
-            for (index, line) in source.lines.enumerated() where line.contains("buttonStyle(.glass)") {
+            for (index, line) in source.lines.enumerated()
+            where line.contains("buttonStyle(.glass)") || line.contains("tokenPilotGlassButton()") {
                 let next = source.lines[(index + 1)..<min(index + 3, source.lines.count)]
                 if next.contains(where: { $0.trimmingCharacters(in: .whitespaces).hasPrefix(".tint(") }) {
                     offenders.append("\(source.name):\(index + 1)")

@@ -2,10 +2,15 @@ name: TokenPilot
 options:
   bundleIdPrefix: com.tokenpilot
   deploymentTarget:
-    macOS: "26.0"
+    macOS: "15.0"
   xcodeVersion: "15.0"
   generateEmptyDirectories: true
   groupSortPosition: top
+
+configs:
+  Debug: debug
+  Release: release
+  AppStore: release
 
 settings:
   base:
@@ -67,3 +72,24 @@ targets:
         INFOPLIST_KEY_NSHumanReadableCopyright: "Copyright © 2026 TokenPilot. All rights reserved."
         INFOPLIST_KEY_NSSupportsAutomaticTermination: YES
         INFOPLIST_KEY_NSSupportsSuddenTermination: YES
+      configs:
+        AppStore:
+          CODE_SIGN_ENTITLEMENTS: Resources/TokenPilot-AppStore.entitlements
+
+schemes:
+  TokenPilot:
+    build:
+      targets:
+        TokenPilot: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  TokenPilot-AppStore:
+    build:
+      targets:
+        TokenPilot: all
+    run:
+      config: AppStore
+    archive:
+      config: AppStore

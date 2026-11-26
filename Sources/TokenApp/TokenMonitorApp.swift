@@ -757,6 +757,7 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
     private var wakeObservation: NSObjectProtocol?
     private var hotKeyRef: EventHotKeyRef?
     private var hotKeyEventHandlerRef: EventHandlerRef?
+    private var registeredHotKeyPreset: GlobalShortcutPreset?
     private static let hotKeySignature: OSType = 0x54504B50
     private static let hotKeyID: UInt32 = 1
 #if DEBUG
@@ -777,6 +778,13 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApplication.shared.setActivationPolicy(.accessory)
 #if DEBUG
+        if let shareCardPath = ProcessInfo.processInfo.environment["TOKENPILOT_DEBUG_RENDER_SHARE_CARD_PNG"] {
+            if let png = model.renderUsageShareCardPNGData() {
+                try? png.write(to: URL(fileURLWithPath: shareCardPath))
+            }
+            NSApplication.shared.terminate(nil)
+            return
+        }
         // Design review without screen recording: draws the popover from a DEBUG fixture into an
         // off-screen window and writes a PNG, then quits. Nothing here ships in release builds.
         if let path = ProcessInfo.processInfo.environment["TOKENPILOT_DEBUG_RENDER_PNG"] {
@@ -1132,7 +1140,9 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
         if popover.isShown {
             popover.performClose(nil)
         } else {
+            NSApp.activate()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+            popover.contentViewController?.view.window?.makeKey()
         }
     }
 
@@ -1161,15 +1171,16 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
 
     private func syncGlobalHotkey() {
         if model.settings.menuBarHotkeyEnabled {
-            if hotKeyRef == nil {
-                registerGlobalHotkey()
+            let preset = model.settings.menuBarHotkeyPreset
+            if hotKeyRef == nil || registeredHotKeyPreset != preset {
+                registerGlobalHotkey(for: preset)
             }
         } else if hotKeyRef != nil {
             unregisterGlobalHotkey()
         }
     }
 
-    private func registerGlobalHotkey() {
+    private func registerGlobalHotkey(for preset: GlobalShortcutPreset) {
         unregisterGlobalHotkey()
 
         var eventSpec = EventTypeSpec(
@@ -1194,14 +1205,15 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
         )
         guard handlerStatus == noErr else {
             hotKeyEventHandlerRef = nil
-            reportHotkeyUnavailable()
+            reportHotkeyUnavailable(for: preset)
             return
         }
 
+        let (keyCode, modifiers) = Self.hotKeyCombination(for: preset)
         let hotKeyID = EventHotKeyID(signature: Self.hotKeySignature, id: Self.hotKeyID)
         let registerStatus = RegisterEventHotKey(
-            UInt32(kVK_Space),
-            UInt32(cmdKey) | UInt32(shiftKey),
+            keyCode,
+            modifiers,
             hotKeyID,
             GetEventDispatcherTarget(),
             0,
@@ -1213,16 +1225,35 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
             }
             hotKeyEventHandlerRef = nil
             hotKeyRef = nil
-            reportHotkeyUnavailable()
+            reportHotkeyUnavailable(for: preset)
+        } else {
+            registeredHotKeyPreset = preset
         }
     }
 
-    /// Another app (Raycast, Alfred, a text expander) already owns ⌘⇧Space. The failure used to be
-    /// silent: the toggle read as on forever, and every model change retried the registration.
-    /// Turning the setting back off makes the toggle tell the truth and stops the retries.
-    private func reportHotkeyUnavailable() {
+    private static func hotKeyCombination(for preset: GlobalShortcutPreset) -> (keyCode: UInt32, modifiers: UInt32) {
+        switch preset {
+        case .cmdShiftSpace:
+            return (UInt32(kVK_Space), UInt32(cmdKey) | UInt32(shiftKey))
+        case .cmdShiftT:
+            return (UInt32(kVK_ANSI_T), UInt32(cmdKey) | UInt32(shiftKey))
+        case .optShiftT:
+            return (UInt32(kVK_ANSI_T), UInt32(optionKey) | UInt32(shiftKey))
+        case .ctrlOptT:
+            return (UInt32(kVK_ANSI_T), UInt32(controlKey) | UInt32(optionKey))
+        }
+    }
+
+    /// Another app (Raycast, Alfred, a text expander) already owns the chosen shortcut. Turning
+    /// the setting back off makes the toggle tell the truth and stops repeat registration attempts.
+    private func reportHotkeyUnavailable(for preset: GlobalShortcutPreset) {
         model.settings.menuBarHotkeyEnabled = false
-        model.showProblem(model.t("⌘⇧Space is already used by another app, so the global shortcut was turned off."))
+        model.showProblem(
+            String(
+                format: model.t("%@ is already used by another app, so the global shortcut was turned off."),
+                preset.displayLabel
+            )
+        )
     }
 
     private func unregisterGlobalHotkey() {
@@ -1230,6 +1261,7 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
             UnregisterEventHotKey(hotKeyRef)
         }
         hotKeyRef = nil
+        registeredHotKeyPreset = nil
         if let hotKeyEventHandlerRef {
             RemoveEventHandler(hotKeyEventHandlerRef)
         }

@@ -56,7 +56,7 @@ struct SettingsScreen: View {
                     consoleSummaryRow(
                         systemImage: "externaldrive.badge.checkmark",
                         title: model.t("Source health"),
-                        detail: sourceHealthSummaryText,
+                        detail: "\(readyProviderCount) \(model.t("Connected")) · \(attentionProviderCount) \(model.t("needs attention"))",
                         status: sourceHealthStatusLabel,
                         statusColor: sourceHealthStatusColor
                     )
@@ -131,7 +131,27 @@ struct SettingsScreen: View {
                 TokenPilotSeparator()
 
                 Toggle(model.t("Global shortcut"), isOn: $model.settings.menuBarHotkeyEnabled)
-                Text(model.t("Opens the TokenPilot popover from anywhere with ⌘⇧Space."))
+                if model.settings.menuBarHotkeyEnabled {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(model.t("Shortcut"))
+                            .font(TokenPilotDesign.Typography.caption.weight(.semibold))
+                        Spacer(minLength: 8)
+                        Picker(model.t("Shortcut"), selection: $model.settings.menuBarHotkeyPreset) {
+                            ForEach(GlobalShortcutPreset.allCases) { preset in
+                                Text(preset.displayLabel).tag(preset)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .labelsHidden()
+                        .frame(maxWidth: 130)
+                    }
+                }
+                Text(
+                    String(
+                        format: model.t("Opens the TokenPilot popover from anywhere with %@."),
+                        model.settings.menuBarHotkeyPreset.displayLabel
+                    )
+                )
                     .font(TokenPilotDesign.Typography.caption)
                     .foregroundStyle(TokenPilotDesign.textSecondary)
 
@@ -143,23 +163,20 @@ struct SettingsScreen: View {
                     .font(TokenPilotDesign.Typography.caption)
                     .foregroundStyle(TokenPilotDesign.textSecondary)
 
-                Stepper(
-                    String(format: model.t("Daily budget: %d tokens"), model.settings.budget.dailyTokens),
-                    value: budgetBinding(\.dailyTokens),
-                    in: 0...100_000_000,
-                    step: 1_000
+                budgetEditorRow(
+                    title: model.t("Today"),
+                    binding: budgetBinding(\.dailyTokens),
+                    presets: [0, 100_000, 500_000, 2_000_000]
                 )
-                Stepper(
-                    String(format: model.t("Weekly budget: %d tokens"), model.settings.budget.weeklyTokens),
-                    value: budgetBinding(\.weeklyTokens),
-                    in: 0...1_000_000_000,
-                    step: 10_000
+                budgetEditorRow(
+                    title: model.t("This week"),
+                    binding: budgetBinding(\.weeklyTokens),
+                    presets: [0, 1_000_000, 5_000_000, 20_000_000]
                 )
-                Stepper(
-                    String(format: model.t("Monthly budget: %d tokens"), model.settings.budget.monthlyTokens),
-                    value: budgetBinding(\.monthlyTokens),
-                    in: 0...1_000_000_000,
-                    step: 50_000
+                budgetEditorRow(
+                    title: model.t("This month"),
+                    binding: budgetBinding(\.monthlyTokens),
+                    presets: [0, 5_000_000, 20_000_000, 100_000_000]
                 )
                 Stepper(
                     String(format: model.t("Alert at %d%% of a budget"), model.settings.budget.alertThresholdPercent),
@@ -208,12 +225,12 @@ struct SettingsScreen: View {
 
                 HStack(spacing: TokenPilotDesign.Spacing.md) {
                     Button(model.t("Export Settings…")) { model.exportSettings() }
-                        .buttonStyle(.glass)
+                        .tokenPilotGlassButton()
                     Button(model.t("Import Settings…")) { model.importSettings() }
-                        .buttonStyle(.glass)
+                        .tokenPilotGlassButton()
                     Spacer()
                     Button(model.t("Reset Settings")) { model.resetSettings() }
-                        .buttonStyle(.glass)
+                        .tokenPilotGlassButton()
                         .foregroundStyle(TokenPilotDesign.status(.danger))
                 }
             }
@@ -257,6 +274,47 @@ struct SettingsScreen: View {
         )
     }
 
+    private func budgetEditorRow(
+        title: String,
+        binding: Binding<Int>,
+        presets: [Int]
+    ) -> some View {
+        VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.xs) {
+            HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.sm) {
+                Text(title)
+                    .font(TokenPilotDesign.Typography.caption.weight(.semibold))
+                    .foregroundStyle(TokenPilotDesign.textPrimary)
+
+                Spacer(minLength: 0)
+
+                Text(binding.wrappedValue == 0 ? model.t("Off") : "\(TokenPilotFormatters.compactNumber(binding.wrappedValue)) \(model.t("tok"))")
+                    .font(TokenPilotDesign.Typography.metricSmall)
+                    .monospacedDigit()
+                    .foregroundStyle(binding.wrappedValue == 0 ? TokenPilotDesign.textTertiary : TokenPilotDesign.calm)
+
+                TextField("0", value: binding, format: .number)
+                    .textFieldStyle(.roundedBorder)
+                    .font(TokenPilotDesign.Typography.metricSmall)
+                    .monospacedDigit()
+                    .multilineTextAlignment(.trailing)
+                    .frame(width: 96)
+            }
+
+            HStack(spacing: TokenPilotDesign.Spacing.xs) {
+                ForEach(presets, id: \.self) { preset in
+                    let isSelected = binding.wrappedValue == preset
+                    Button(preset == 0 ? model.t("Off") : TokenPilotFormatters.compactNumber(preset)) {
+                        binding.wrappedValue = preset
+                    }
+                    .tokenPilotGlassButton()
+                    .controlSize(.small)
+                    .foregroundStyle(isSelected ? TokenPilotDesign.calm : TokenPilotDesign.textSecondary)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
     private func digestTime(hour: Int, minute: Int) -> Date {
         var components = DateComponents()
         components.hour = min(max(hour, 0), 23)
@@ -265,22 +323,44 @@ struct SettingsScreen: View {
     }
 
     private var sourceSettings: some View {
-        VStack(alignment: .leading, spacing: TokenPilotDesign.sectionSpacing) {
+        let enabledProviders = providerSetupOrder.filter { model.isProviderEnabled($0) }
+        let disabledProviders = providerSetupOrder.filter { !model.isProviderEnabled($0) }
+        return VStack(alignment: .leading, spacing: TokenPilotDesign.sectionSpacing) {
             sourceHealthDisclosure
             providerDiagnosticsDisclosure
                 .id("diagnostics")
-            claudeProviderSetup
-            geminiProviderSetup
-            deepSeekProviderSetup
-            xAIProviderSetup
-            codexProviderSetup
-            openCodeProviderSetup
-            kiroProviderSetup
-            commandCodeProviderSetup
-            jetbrainsProviderSetup
-            minimaxProviderSetup
-            zaiProviderSetup
-            openRouterProviderSetup
+            ForEach(enabledProviders) { provider in
+                providerSetupCard(for: provider)
+            }
+            if !disabledProviders.isEmpty {
+                CollapsibleSection(
+                    title: model.t("Disabled providers"),
+                    systemImage: "eye.slash",
+                    badge: "\(disabledProviders.count)"
+                ) {
+                    ForEach(disabledProviders) { provider in
+                        providerSetupCard(for: provider)
+                    }
+                }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func providerSetupCard(for provider: Provider) -> some View {
+        switch provider {
+        case .claude: claudeProviderSetup
+        case .gemini: geminiProviderSetup
+        case .deepseek: deepSeekProviderSetup
+        case .xai: xAIProviderSetup
+        case .codex: codexProviderSetup
+        case .opencode: openCodeProviderSetup
+        case .kiro: kiroProviderSetup
+        case .commandcode: commandCodeProviderSetup
+        case .jetbrains: jetbrainsProviderSetup
+        case .minimax: minimaxProviderSetup
+        case .zai: zaiProviderSetup
+        case .openrouter: openRouterProviderSetup
         }
     }
 
@@ -304,10 +384,9 @@ struct SettingsScreen: View {
             VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.section) {
                 HStack(spacing: TokenPilotDesign.Spacing.md) {
                     Button(model.t("Auto-detect sources")) { Task { await model.checkAllConnections() } }
-                        .buttonStyle(.glassProminent)
-                        .tint(TokenPilotDesign.calm)
+                        .tokenPilotProminentGlassButton(tint: TokenPilotDesign.calm)
                     Button(model.t("Refresh provider health")) { Task { await model.refresh() } }
-                        .buttonStyle(.glass)
+                        .tokenPilotGlassButton()
                 }
 
                 Text(model.t("Auto-detect checks local default metadata and user-selected files only. Diagnostics hide raw paths, raw events, prompts, responses, and secrets."))
@@ -572,8 +651,7 @@ struct SettingsScreen: View {
                 }
 
                 Button(model.t("Check all providers")) { Task { await model.checkAllConnections() } }
-                    .buttonStyle(.glassProminent)
-                    .tint(TokenPilotDesign.calm)
+                    .tokenPilotProminentGlassButton(tint: TokenPilotDesign.calm)
             }
         }
     }
@@ -604,9 +682,9 @@ struct SettingsScreen: View {
                 .foregroundStyle(TokenPilotDesign.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button(model.t("Copy Setup Script")) { model.copyToClipboard(claudeStatuslineSnippet) }
-                .buttonStyle(.glass)
+                .tokenPilotGlassButton()
             Button(model.t("Check Connection")) { Task { await model.checkConnection(.claude) } }
-                .buttonStyle(.glass)
+                .tokenPilotGlassButton()
                 .accessibilityLabel("\(model.providerDisplayName(.claude)), \(model.t("Check Connection"))")
             sourceGrantRow(.claude)
             TokenPilotSeparator()
@@ -642,14 +720,14 @@ struct SettingsScreen: View {
             HStack {
                 ForEach([1000, 1500, 2000], id: \.self) { cap in
                     Button(cap.formatted()) { model.settings.geminiDailyRequestCap = cap }
-                        .buttonStyle(.glass)
+                        .tokenPilotGlassButton()
                         .foregroundStyle(model.settings.geminiDailyRequestCap == cap ? TokenPilotDesign.calm : .secondary)
                 }
                 Stepper(String(format: model.t("Custom: %@"), model.settings.geminiDailyRequestCap.formatted()), value: $model.settings.geminiDailyRequestCap, in: 1...20_000, step: 100)
                     .monospacedDigit()
             }
             Button(model.t("Check Connection")) { Task { await model.checkConnection(.gemini) } }
-                .buttonStyle(.glass)
+                .tokenPilotGlassButton()
                 .accessibilityLabel("\(model.providerDisplayName(.gemini)), \(model.t("Check Connection"))")
         }
     }
@@ -673,13 +751,12 @@ struct SettingsScreen: View {
                 .foregroundStyle(TokenPilotDesign.textSecondary)
             HStack {
                 Button(model.t("Save API Key")) { model.saveDeepSeekAPIKey() }
-                    .buttonStyle(.glassProminent)
-                    .tint(TokenPilotDesign.calm)
+                    .tokenPilotProminentGlassButton(tint: TokenPilotDesign.calm)
                 Button(model.t("Delete API Key"), role: .destructive) { model.deleteDeepSeekAPIKey() }
-                    .buttonStyle(.glass)
+                    .tokenPilotGlassButton()
                     .disabled(!model.hasSavedDeepSeekAPIKey)
                 Button(model.t("Check Connection")) { Task { await model.checkConnection(.deepseek) } }
-                    .buttonStyle(.glass)
+                    .tokenPilotGlassButton()
                     .accessibilityLabel("\(model.providerDisplayName(.deepseek)), \(model.t("Check Connection"))")
             }
             TokenPilotSeparator()
@@ -747,7 +824,7 @@ struct SettingsScreen: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             Button(model.t("Check Connection")) { Task { await model.checkConnection(.xai) } }
-                .buttonStyle(.glass)
+                .tokenPilotGlassButton()
                 .accessibilityLabel("\(model.providerDisplayName(.xai)), \(model.t("Check Connection"))")
             sourceGrantRow(.xai)
 
@@ -781,7 +858,7 @@ struct SettingsScreen: View {
             Button(model.t("Refresh OAuth weekly usage")) {
                 Task { await model.refresh(reason: .manual) }
             }
-            .buttonStyle(.glass)
+            .tokenPilotGlassButton()
             .disabled(!model.isExperimentalOAuthWeeklyConsentEnabled)
 
             TokenPilotSeparator()
@@ -860,7 +937,7 @@ struct SettingsScreen: View {
                 .foregroundStyle(TokenPilotDesign.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button(model.t("Check Connection")) { Task { await model.checkConnection(.opencode) } }
-                .buttonStyle(.glass)
+                .tokenPilotGlassButton()
                 .accessibilityLabel("\(model.providerDisplayName(.opencode)), \(model.t("Check Connection"))")
             sourceGrantRow(.opencode)
         }
@@ -897,7 +974,7 @@ struct SettingsScreen: View {
                 .foregroundStyle(TokenPilotDesign.warning)
                 .fixedSize(horizontal: false, vertical: true)
             Button(model.t("Check Connection")) { Task { await model.checkConnection(.kiro) } }
-                .buttonStyle(.glass)
+                .tokenPilotGlassButton()
                 .accessibilityLabel("\(model.providerDisplayName(.kiro)), \(model.t("Check Connection"))")
             sourceGrantRow(.kiro)
         }
@@ -913,7 +990,7 @@ struct SettingsScreen: View {
             TokenPilotSeparator()
             HStack(spacing: TokenPilotDesign.Spacing.sm) {
                 Button(model.t("Choose Folder…")) { model.chooseProviderSourceFolder(provider) }
-                    .buttonStyle(.glass)
+                    .tokenPilotGlassButton()
                     .accessibilityLabel("\(model.providerDisplayName(provider)), \(model.t("Choose Folder…"))")
                 if let folder = model.grantedSourceFolderName(provider) {
                     Text(folder)
@@ -956,7 +1033,7 @@ struct SettingsScreen: View {
                 .foregroundStyle(TokenPilotDesign.warning)
                 .fixedSize(horizontal: false, vertical: true)
             Button(model.t("Check Connection")) { Task { await model.checkConnection(.commandcode) } }
-                .buttonStyle(.glass)
+                .tokenPilotGlassButton()
                 .accessibilityLabel("\(model.providerDisplayName(.commandcode)), \(model.t("Check Connection"))")
             sourceGrantRow(.commandcode)
         }
@@ -1020,7 +1097,7 @@ struct SettingsScreen: View {
                 .font(TokenPilotDesign.Typography.explanation)
                 .foregroundStyle(TokenPilotDesign.textSecondary)
             Button(model.t("Check Connection")) { Task { await model.checkConnection(.codex) } }
-                .buttonStyle(.glass)
+                .tokenPilotGlassButton()
                 .accessibilityLabel("\(model.providerDisplayName(.codex)), \(model.t("Check Connection"))")
             sourceGrantRow(.codex)
             TokenPilotSeparator()
@@ -1044,7 +1121,7 @@ struct SettingsScreen: View {
                 .font(TokenPilotDesign.Typography.explanation)
                 .foregroundStyle(TokenPilotDesign.textSecondary)
             Button(model.t("Check Connection")) { Task { await model.checkConnection(.jetbrains) } }
-                .buttonStyle(.glass)
+                .tokenPilotGlassButton()
                 .accessibilityLabel("\(model.providerDisplayName(.jetbrains)), \(model.t("Check Connection"))")
             sourceGrantRow(.jetbrains)
         }
@@ -1062,13 +1139,12 @@ struct SettingsScreen: View {
                 .foregroundStyle(TokenPilotDesign.textSecondary)
             HStack {
                 Button(model.t("Save API Key")) { model.saveAPIKey(for: .minimax) }
-                    .buttonStyle(.glassProminent)
-                    .tint(TokenPilotDesign.calm)
+                    .tokenPilotProminentGlassButton(tint: TokenPilotDesign.calm)
                 Button(model.t("Delete API Key"), role: .destructive) { model.deleteAPIKey(for: .minimax) }
-                    .buttonStyle(.glass)
+                    .tokenPilotGlassButton()
                     .disabled(!model.hasSavedMinimaxAPIKey)
                 Button(model.t("Check Connection")) { Task { await model.checkConnection(.minimax) } }
-                    .buttonStyle(.glass)
+                    .tokenPilotGlassButton()
                     .accessibilityLabel("\(model.providerDisplayName(.minimax)), \(model.t("Check Connection"))")
             }
         }
@@ -1086,13 +1162,12 @@ struct SettingsScreen: View {
                 .foregroundStyle(TokenPilotDesign.textSecondary)
             HStack {
                 Button(model.t("Save API Key")) { model.saveAPIKey(for: .zai) }
-                    .buttonStyle(.glassProminent)
-                    .tint(TokenPilotDesign.calm)
+                    .tokenPilotProminentGlassButton(tint: TokenPilotDesign.calm)
                 Button(model.t("Delete API Key"), role: .destructive) { model.deleteAPIKey(for: .zai) }
-                    .buttonStyle(.glass)
+                    .tokenPilotGlassButton()
                     .disabled(!model.hasSavedZAIAPIKey)
                 Button(model.t("Check Connection")) { Task { await model.checkConnection(.zai) } }
-                    .buttonStyle(.glass)
+                    .tokenPilotGlassButton()
                     .accessibilityLabel("\(model.providerDisplayName(.zai)), \(model.t("Check Connection"))")
             }
         }
@@ -1110,13 +1185,12 @@ struct SettingsScreen: View {
                 .foregroundStyle(TokenPilotDesign.textSecondary)
             HStack {
                 Button(model.t("Save API Key")) { model.saveAPIKey(for: .openrouter) }
-                    .buttonStyle(.glassProminent)
-                    .tint(TokenPilotDesign.calm)
+                    .tokenPilotProminentGlassButton(tint: TokenPilotDesign.calm)
                 Button(model.t("Delete API Key"), role: .destructive) { model.deleteAPIKey(for: .openrouter) }
-                    .buttonStyle(.glass)
+                    .tokenPilotGlassButton()
                     .disabled(!model.hasSavedOpenRouterAPIKey)
                 Button(model.t("Check Connection")) { Task { await model.checkConnection(.openrouter) } }
-                    .buttonStyle(.glass)
+                    .tokenPilotGlassButton()
                     .accessibilityLabel("\(model.providerDisplayName(.openrouter)), \(model.t("Check Connection"))")
             }
         }
@@ -1617,6 +1691,14 @@ struct SettingsScreen: View {
                 privacyLine(model.t("Codex experimental connector is opt-in, local-only, and never reads, displays, stores, or exports Codex access tokens."))
                 privacyLine(model.t("Grok local context reads only signals.json metadata. The separate experimental OAuth weekly feature is default-off and reads the fixed auth descriptor only after explicit consent."))
                 privacyLine(model.t("Telegram and Discord send only alert messages when enabled."))
+                TokenPilotSeparator()
+                HStack(spacing: TokenPilotDesign.Spacing.lg) {
+                    Link(model.t("Privacy Policy"), destination: URL(string: "https://github.com/eowlsdh/TokenPilot/blob/main/docs/PRIVACY.md")!)
+                    Link(model.t("Terms of Use"), destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
+                    Spacer(minLength: 0)
+                }
+                .font(TokenPilotDesign.Typography.caption)
+                .foregroundStyle(TokenPilotDesign.status(.goal))
             }
         }
     }
@@ -1634,7 +1716,7 @@ struct SettingsScreen: View {
                     .foregroundStyle(TokenPilotDesign.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button(model.t("Refresh provider health")) { Task { await model.refresh() } }
-                    .buttonStyle(.glass)
+                    .tokenPilotGlassButton()
                     .controlSize(.small)
             }
         }
@@ -2323,10 +2405,15 @@ struct SettingsScreen: View {
                 Text(model.providerDisplayName(provider))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                    .font(TokenPilotDesign.Typography.caption)
+                    .foregroundStyle(isOn ? TokenPilotDesign.calm : TokenPilotDesign.text(.tertiary))
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .toggleStyle(.button)
-        .buttonStyle(.glass)
+        .tokenPilotGlassButton()
         .foregroundStyle(isOn ? TokenPilotDesign.text(.primary) : TokenPilotDesign.text(.secondary))
         .frame(maxWidth: .infinity)
         .accessibilityLabel(model.providerDisplayName(provider))
@@ -2869,11 +2956,11 @@ struct GuideCard: View {
             }
             HStack {
                 Button(primaryAction, action: onPrimary)
-                    .buttonStyle(.glass)
+                    .tokenPilotGlassButton()
                     .accessibilityLabel("\(title), \(primaryAction)")
                 if copyText != nil, let onCopy {
                     Button(localized("Copy", language: language), action: onCopy)
-                        .buttonStyle(.glass)
+                        .tokenPilotGlassButton()
                 }
                 Spacer()
             }

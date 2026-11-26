@@ -2586,21 +2586,17 @@ final class TokenMonitorTests: XCTestCase {
             sourceCollapsed.contains(".onChange(of: model.selectedHistoryPeriod"),
             "History should not react to selectedHistoryPeriod changes by mutating the same state during view updates."
         )
-        XCTAssertFalse(
-            historySource.contains("HistoryPeriodControl"),
-            "History should not define or render a period picker/control; the redesign uses the fixed selected history period."
-        )
-        XCTAssertFalse(
-            historyCollapsed.contains("Picker(model.t(\"Period\")"),
-            "History screen should not have a period picker."
-        )
-        XCTAssertFalse(
+        XCTAssertTrue(
             historySource.contains("ForEach(HistoryPeriod.allCases)"),
-            "History screen should not expose period choices."
+            "History screen should expose period choices."
         )
-        XCTAssertFalse(
+        XCTAssertTrue(
             historySource.contains("model.selectHistoryPeriod("),
-            "History view should not invoke selectHistoryPeriod while using the fixed history period."
+            "History view should invoke selectHistoryPeriod through a safe Binding."
+        )
+        XCTAssertTrue(
+            historyCollapsed.contains("selection: Binding("),
+            "History period picker should bind explicitly without publisher feedback loops."
         )
 
         let selectionBody = try XCTUnwrap(
@@ -3391,5 +3387,109 @@ final class ActivityHeatmapTests: XCTestCase {
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter.string(from: date)
+    }
+}
+
+final class Phase0ReleaseAndUXTests: XCTestCase {
+    func testHistoryScreenExposesPeriodPickerForAllHistoryPeriods() throws {
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/TokenApp/Views/HistoryScreen.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(source.contains("ForEach(HistoryPeriod.allCases)"))
+        XCTAssertTrue(source.contains("model.selectHistoryPeriod("))
+    }
+
+    func testSettingsScreenIncludesPrivacyPolicyAndTermsLinks() throws {
+        let source = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/TokenApp/Views/SettingsScreen.swift"),
+            encoding: .utf8
+        )
+        XCTAssertTrue(source.contains("Link(model.t(\"Privacy Policy\")"))
+        XCTAssertTrue(source.contains("Link(model.t(\"Terms of Use\")"))
+    }
+
+    func testAppStoreSchemeAndInfoPlistEncryptionKeyAreConfigured() throws {
+        let root = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+        let spec = try String(contentsOf: root.appendingPathComponent("project.yml"), encoding: .utf8)
+        let infoPlist = try String(contentsOf: root.appendingPathComponent("Resources/Info.plist"), encoding: .utf8)
+
+        XCTAssertTrue(spec.contains("TokenPilot-AppStore:"))
+        XCTAssertTrue(spec.contains("CODE_SIGN_ENTITLEMENTS: Resources/TokenPilot-AppStore.entitlements"))
+        XCTAssertTrue(infoPlist.contains("<key>ITSAppUsesNonExemptEncryption</key>"))
+        XCTAssertTrue(infoPlist.contains("<false/>"))
+    }
+}
+
+final class Phase1UXRedesignTests: XCTestCase {
+    private static func appViewSource(_ name: String) throws -> String {
+        try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/TokenApp/Views/\(name)"),
+            encoding: .utf8
+        )
+    }
+
+    func testOverviewUsesWelcomeOnboardingCardWithSamplePreviewWhenDisconnected() throws {
+        let overview = try Self.appViewSource("OverviewScreen.swift")
+        XCTAssertTrue(overview.contains("WelcomeOnboardingCard(model: model)"))
+        XCTAssertTrue(overview.contains("model.t(\"Try sample preview\")"))
+        XCTAssertTrue(overview.contains("model.settings.showMockDataWhenDisconnected = true"))
+        XCTAssertTrue(overview.contains("hideFeaturedPrimary:"))
+    }
+
+    func testHistoryPlacesUsageEventsBeforeCapacitySignalsAndSupportsHover() throws {
+        let history = try Self.appViewSource("HistoryScreen.swift")
+        let usageRange = try XCTUnwrap(history.range(of: "title: model.t(\"Usage events\")"))
+        let capacityRange = try XCTUnwrap(history.range(of: "title: model.t(\"Capacity signals\")"))
+        XCTAssertLessThan(usageRange.lowerBound, capacityRange.lowerBound)
+        XCTAssertTrue(history.contains("@State private var hoveredBarID"))
+        XCTAssertTrue(history.contains("@State private var hoveredCell"))
+    }
+
+    func testSettingsGroupsDisabledProvidersAndOffersBudgetPresets() throws {
+        let settings = try Self.appViewSource("SettingsScreen.swift")
+        XCTAssertTrue(settings.contains("title: model.t(\"Disabled providers\")"))
+        XCTAssertTrue(settings.contains("private func budgetEditorRow("))
+        XCTAssertTrue(settings.contains("format: .number"))
+    }
+}
+
+final class Phase2GrowthAndPolishTests: XCTestCase {
+    private static func tokenAppFile(_ relativePath: String) throws -> String {
+        try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent("Sources/TokenApp/\(relativePath)"),
+            encoding: .utf8
+        )
+    }
+
+    func testHistoryExportCardIncludesCopyShareCardAction() throws {
+        let history = try Self.tokenAppFile("Views/HistoryScreen.swift")
+        XCTAssertTrue(history.contains("model.t(\"Copy Share Card\")"))
+        XCTAssertTrue(history.contains("model.copyUsageShareCardToPasteboard()"))
+    }
+
+    func testRootViewWiresStoreKitRequestReviewAndSettingsExposesShortcutPresets() throws {
+        let overview = try Self.tokenAppFile("Views/OverviewScreen.swift")
+        let settings = try Self.tokenAppFile("Views/SettingsScreen.swift")
+        let app = try Self.tokenAppFile("TokenMonitorApp.swift")
+
+        XCTAssertTrue(overview.contains("@Environment(\\.requestReview)"))
+        XCTAssertTrue(overview.contains("model.shouldTriggerStoreReview"))
+        XCTAssertTrue(settings.contains("$model.settings.menuBarHotkeyPreset"))
+        XCTAssertTrue(app.contains("GlobalShortcutPreset"))
     }
 }

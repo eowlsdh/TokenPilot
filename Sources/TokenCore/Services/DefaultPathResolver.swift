@@ -5,6 +5,8 @@ public final class DefaultPathResolver: Sendable {
     private let currentHomeDirectory: URL
     private let additionalHomeDirectories: [URL]
 
+    public var homeDirectory: URL { currentHomeDirectory }
+
     public init() {
         self.environment = ProcessInfo.processInfo.environment
         self.currentHomeDirectory = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL

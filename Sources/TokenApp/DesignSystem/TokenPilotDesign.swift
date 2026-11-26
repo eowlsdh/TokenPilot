@@ -840,8 +840,10 @@ struct GlassSurface: ViewModifier {
         Group {
             if reduceTransparency {
                 content.background { shape.fill(palette.surface(surface)) }
-            } else {
+            } else if #available(macOS 26.0, *) {
                 content.glassEffect(.regular, in: shape)
+            } else {
+                content.background(.regularMaterial, in: shape)
             }
         }
         .overlay(
@@ -869,5 +871,25 @@ extension View {
         surface: TokenPilotDesign.Surface = .card
     ) -> some View {
         modifier(GlassSurface(cornerRadius: cornerRadius, surface: surface))
+    }
+
+    @ViewBuilder
+    func tokenPilotGlassButton() -> some View {
+        if #available(macOS 26.0, *) {
+            buttonStyle(.glass)
+        } else {
+            buttonStyle(.bordered)
+        }
+    }
+
+    @ViewBuilder
+    func tokenPilotProminentGlassButton(tint: Color) -> some View {
+        if #available(macOS 26.0, *) {
+            buttonStyle(.glassProminent)
+                .tint(tint)
+        } else {
+            buttonStyle(.borderedProminent)
+                .tint(tint)
+        }
     }
 }

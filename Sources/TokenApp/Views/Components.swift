@@ -995,7 +995,7 @@ struct EmptyStateCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if let actionLabel, let action {
                         Button(actionLabel, action: action)
-                            .buttonStyle(.glass)
+                            .tokenPilotGlassButton()
                             .foregroundStyle(palette.status(.calm))
                             .focusable()
                             .padding(.top, TokenPilotDesign.Spacing.xs)

@@ -98,49 +98,35 @@ struct HistoryScreen: View {
         ScrollView(.vertical, showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: TokenPilotDesign.sectionSpacing) {
                 TokenPilotSectionHeader(
-                    title: model.t("Capacity signals"),
-                    subtitle: model.t("Provider-reported/manual limit evidence; not token usage analytics."),
-                    systemImage: "checkmark.seal"
-                ) {
-                    SemanticChip(
-                        label: "\(capacitySignalCount)",
-                        systemImage: "list.bullet",
-                        role: .truth
-                    )
-                }
-                .accessibilityAddTraits(.isHeader)
-
-                if model.capacityPresentations.isEmpty && model.limitHistorySamples.isEmpty {
-                    HistoryCapacityEmptyState(model: model)
-                } else {
-                    if !model.capacityPresentations.isEmpty {
-                        CurrentCapacitySignalCard(
-                            assessments: model.capacityAssessments,
-                            presentations: model.capacityPresentations,
-                            model: model
-                        )
-                    }
-                    if !model.limitHistorySamples.isEmpty {
-                        HistoryLimitSignalCard(samples: model.limitHistorySamples, model: model)
-                    }
-                }
-
-                TokenPilotSectionHeader(
                     title: model.t("Usage events"),
                     subtitle: model.t("Token totals come only from stored usage events."),
                     systemImage: "doc.text.magnifyingglass"
                 )
                 .accessibilityAddTraits(.isHeader)
 
+                Picker(
+                    model.t("Period"),
+                    selection: Binding(
+                        get: { model.selectedHistoryPeriod },
+                        set: { model.selectHistoryPeriod($0) }
+                    )
+                ) {
+                    ForEach(HistoryPeriod.allCases) { period in
+                        Text(model.t(period.label)).tag(period)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(height: 28)
+                .accessibilityLabel(model.t("Period"))
+                .focusable()
+
                 if model.historyUsage.events.isEmpty {
                     HistoryEmptyState(hasLimitSignals: hasCapacitySignals, model: model)
                 } else {
-                    // The summary and the export stay in the open; everything else lives in a group
-                    // so this screen opens as four headers instead of fifteen stacked charts.
                     HistoryUsageSummaryCard(model: model)
 
                     if trendCardCount(derived) > 0 {
-                        // Said once for the whole group; each of the six cards used to repeat it.
                         CollapsibleSection(
                             title: model.t("Trends"),
                             subtitle: model.t("Local activity, not provider quota"),
@@ -201,7 +187,37 @@ struct HistoryScreen: View {
                         }
                         HistoryUsageTimelineCard(events: model.historyUsage.events, model: model)
                     }
+                }
 
+                TokenPilotSectionHeader(
+                    title: model.t("Capacity signals"),
+                    subtitle: model.t("Provider-reported/manual limit evidence; not token usage analytics."),
+                    systemImage: "checkmark.seal"
+                ) {
+                    SemanticChip(
+                        label: "\(capacitySignalCount)",
+                        systemImage: "list.bullet",
+                        role: .truth
+                    )
+                }
+                .accessibilityAddTraits(.isHeader)
+
+                if model.capacityPresentations.isEmpty && model.limitHistorySamples.isEmpty {
+                    HistoryCapacityEmptyState(model: model)
+                } else {
+                    if !model.capacityPresentations.isEmpty {
+                        CurrentCapacitySignalCard(
+                            assessments: model.capacityAssessments,
+                            presentations: model.capacityPresentations,
+                            model: model
+                        )
+                    }
+                    if !model.limitHistorySamples.isEmpty {
+                        HistoryLimitSignalCard(samples: model.limitHistorySamples, model: model)
+                    }
+                }
+
+                if !model.historyUsage.events.isEmpty {
                     HistoryExportCard(model: model)
                 }
             }
@@ -410,7 +426,7 @@ struct CurrentCapacitySignalCard: View {
                 }
                 .font(TokenPilotDesign.Typography.micro)
             }
-            .buttonStyle(.glass)
+            .tokenPilotGlassButton()
             .controlSize(.small)
             .accessibilityLabel("\(model.t("Action")): \(actionTitle(for: item))")
             .focusable()
@@ -640,6 +656,7 @@ struct HistoryLimitSignalRow: View {
 struct HistorySevenDayTrendCard: View {
     let bars: [DailyUsageBar]
     @ObservedObject var model: TokenPilotViewModel
+    @State private var hoveredBarID: String?
 
     private var peakTokens: Int {
         max(bars.map(\.tokens).max() ?? 0, 1)
@@ -673,14 +690,23 @@ struct HistorySevenDayTrendCard: View {
 
                 HStack(alignment: .bottom, spacing: TokenPilotDesign.Spacing.sm) {
                     ForEach(bars) { bar in
-                        HistoryTrendBar(bar: bar, peakTokens: peakTokens, isPeak: bar.tokens == peakTokens && bar.tokens > 0)
+                        HistoryTrendBar(
+                            bar: bar,
+                            peakTokens: peakTokens,
+                            isPeak: bar.tokens == peakTokens && bar.tokens > 0,
+                            isHovered: hoveredBarID == bar.id
+                        )
+                        .onHover { hovering in
+                            hoveredBarID = hovering ? bar.id : (hoveredBarID == bar.id ? nil : hoveredBarID)
+                        }
                     }
                 }
                 .frame(height: 38)
 
                 Text(summaryText)
                     .font(TokenPilotDesign.Typography.caption)
-                    .foregroundStyle(TokenPilotDesign.textSecondary)
+                    .monospacedDigit()
+                    .foregroundStyle(hoveredBar == nil ? TokenPilotDesign.textSecondary : TokenPilotDesign.textPrimary)
                     .lineLimit(1)
             }
         }
@@ -688,8 +714,17 @@ struct HistorySevenDayTrendCard: View {
         .accessibilityLabel(accessibilitySummary)
     }
 
+    private var hoveredBar: DailyUsageBar? {
+        guard let hoveredBarID else { return nil }
+        return bars.first { $0.id == hoveredBarID }
+    }
+
     private var summaryText: String {
-        "\(activeDays)/\(bars.count) \(model.t("active days"))"
+        if let bar = hoveredBar {
+            let day = LocalizedDateLabels.weekday(englishAbbreviation: bar.dayLabel, language: model.settings.localization.language)
+            return "\(day) · \(TokenPilotFormatters.compactNumber(bar.tokens)) \(model.t("tok"))"
+        }
+        return "\(activeDays)/\(bars.count) \(model.t("active days"))"
     }
 
     private var accessibilitySummary: String {
@@ -705,6 +740,7 @@ private struct HistoryTrendBar: View {
     let bar: DailyUsageBar
     let peakTokens: Int
     let isPeak: Bool
+    var isHovered: Bool = false
 
     private var fillRatio: Double {
         // Keep a visible floor so an active-but-tiny day is never mistaken for an idle day.
@@ -718,7 +754,7 @@ private struct HistoryTrendBar: View {
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
-                        .fill(isPeak ? TokenPilotDesign.calm : TokenPilotDesign.trust.opacity(0.55))
+                        .fill(barFill)
                         .frame(height: max(geometry.size.height * fillRatio, bar.tokens > 0 ? 2 : 1))
                 }
                 .frame(maxWidth: .infinity)
@@ -726,10 +762,18 @@ private struct HistoryTrendBar: View {
 
             Text(LocalizedDateLabels.weekday(englishAbbreviation: bar.dayLabel, language: language))
                 .font(TokenPilotDesign.Typography.micro)
-                .foregroundStyle(TokenPilotDesign.textSecondary)
+                .foregroundStyle(isHovered ? TokenPilotDesign.textPrimary : TokenPilotDesign.textSecondary)
                 .lineLimit(1)
         }
         .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
+    }
+
+    private var barFill: Color {
+        if isHovered {
+            return TokenPilotDesign.calm
+        }
+        return isPeak ? TokenPilotDesign.calm : TokenPilotDesign.trust.opacity(0.55)
     }
 }
 
@@ -808,6 +852,7 @@ struct HistoryRequestTrendCard: View {
 struct HistoryMonthlyTrendCard: View {
     let bars: [MonthlyUsageBar]
     @ObservedObject var model: TokenPilotViewModel
+    @State private var hoveredMonthLabel: String?
 
     private var peakTokens: Int {
         max(bars.map(\.tokens).max() ?? 0, 1)
@@ -844,14 +889,24 @@ struct HistoryMonthlyTrendCard: View {
                 // way to scroll to them.
                 HStack(alignment: .bottom, spacing: TokenPilotDesign.Spacing.xs) {
                     ForEach(bars) { bar in
-                        HistoryMonthlyBar(bar: bar, peakTokens: peakTokens, isPeak: bar.tokens == peakTokens && bar.tokens > 0, model: model)
+                        HistoryMonthlyBar(
+                            bar: bar,
+                            peakTokens: peakTokens,
+                            isPeak: bar.tokens == peakTokens && bar.tokens > 0,
+                            isHovered: hoveredMonthLabel == bar.monthLabel,
+                            model: model
+                        )
+                        .onHover { hovering in
+                            hoveredMonthLabel = hovering ? bar.monthLabel : (hoveredMonthLabel == bar.monthLabel ? nil : hoveredMonthLabel)
+                        }
                     }
                 }
                 .frame(height: 38)
 
                 Text(summaryText)
                     .font(TokenPilotDesign.Typography.caption)
-                    .foregroundStyle(TokenPilotDesign.textSecondary)
+                    .monospacedDigit()
+                    .foregroundStyle(hoveredBar == nil ? TokenPilotDesign.textSecondary : TokenPilotDesign.textPrimary)
                     .lineLimit(1)
             }
         }
@@ -859,8 +914,16 @@ struct HistoryMonthlyTrendCard: View {
         .accessibilityLabel(accessibilitySummary)
     }
 
+    private var hoveredBar: MonthlyUsageBar? {
+        guard let hoveredMonthLabel else { return nil }
+        return bars.first { $0.monthLabel == hoveredMonthLabel }
+    }
+
     private var summaryText: String {
-        "\(activeMonths)/\(bars.count) \(model.t("active months"))"
+        if let bar = hoveredBar {
+            return "\(bar.monthLabel) · \(TokenPilotFormatters.compactNumber(bar.tokens)) \(model.t("tok"))"
+        }
+        return "\(activeMonths)/\(bars.count) \(model.t("active months"))"
     }
 
     private var accessibilitySummary: String {
@@ -875,6 +938,7 @@ private struct HistoryMonthlyBar: View {
     let bar: MonthlyUsageBar
     let peakTokens: Int
     let isPeak: Bool
+    var isHovered: Bool = false
     /// The year is spelled only at January, where it changes; on the first bar it did not fit.
     var showsYear = false
     @ObservedObject var model: TokenPilotViewModel
@@ -890,7 +954,7 @@ private struct HistoryMonthlyBar: View {
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
-                        .fill(isPeak ? TokenPilotDesign.calm : TokenPilotDesign.trust.opacity(0.55))
+                        .fill((isHovered || isPeak) ? TokenPilotDesign.calm : TokenPilotDesign.trust.opacity(0.55))
                         .frame(height: max(geometry.size.height * fillRatio, bar.tokens > 0 ? 2 : 1))
                 }
                 .frame(maxWidth: .infinity)
@@ -898,12 +962,13 @@ private struct HistoryMonthlyBar: View {
 
             Text(monthLabelText)
                 .font(TokenPilotDesign.Typography.micro)
-                .foregroundStyle(TokenPilotDesign.textSecondary)
+                .foregroundStyle(isHovered ? TokenPilotDesign.textPrimary : TokenPilotDesign.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(bar.monthLabel), \(TokenPilotFormatters.compactNumber(bar.tokens)) \(model.t("tok"))")
     }
@@ -923,6 +988,7 @@ private struct HistoryMonthlyBar: View {
 struct HistoryHeatmapCard: View {
     let cells: [UsageHeatCell]
     @ObservedObject var model: TokenPilotViewModel
+    @State private var hoveredCell: UsageHeatCell?
 
     private var grid: [[UsageHeatCell]] {
         guard !cells.isEmpty else { return [] }
@@ -997,12 +1063,25 @@ struct HistoryHeatmapCard: View {
                             .frame(maxWidth: 20)
                         }
                     }
+
+                    Text(heatmapSummaryText)
+                        .font(TokenPilotDesign.Typography.caption)
+                        .monospacedDigit()
+                        .foregroundStyle(hoveredCell == nil ? TokenPilotDesign.textTertiary : TokenPilotDesign.textPrimary)
+                        .lineLimit(1)
                 }
 
             }
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilitySummary)
+    }
+
+    private var heatmapSummaryText: String {
+        if let cell = hoveredCell {
+            return "\(cell.dateKey) · \(TokenPilotFormatters.compactNumber(cell.tokens)) \(model.t("tok"))"
+        }
+        return "\(TokenPilotFormatters.compactNumber(totalTokens)) \(model.t("tok"))"
     }
 
     private func safeCell(_ weeks: [[UsageHeatCell]], column: Int, row: Int) -> UsageHeatCell? {
@@ -1044,9 +1123,17 @@ struct HistoryHeatmapCard: View {
     @ViewBuilder
     private func heatCell(_ cell: UsageHeatCell?) -> some View {
         if let cell {
+            let isHovered = hoveredCell?.dateKey == cell.dateKey
             RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
                 .fill(heatColor(level: cell.level))
+                .overlay(
+                    RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
+                        .stroke(TokenPilotDesign.textPrimary.opacity(isHovered ? 0.85 : 0), lineWidth: 1)
+                )
                 .aspectRatio(1, contentMode: .fit)
+                .onHover { hovering in
+                    hoveredCell = hovering ? cell : (hoveredCell?.dateKey == cell.dateKey ? nil : hoveredCell)
+                }
                 .help("\(cell.dateKey): \(TokenPilotFormatters.compactNumber(cell.tokens)) tok")
         } else {
             RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
@@ -2072,16 +2159,29 @@ struct HistoryExportCard: View {
                     .focusable()
 
                     Button(model.t("Export…")) { model.exportHistory() }
-                        .buttonStyle(.glassProminent)
+                        .tokenPilotProminentGlassButton(tint: TokenPilotDesign.trust)
                         .controlSize(.small)
-                        .tint(TokenPilotDesign.trust)
                         .focusable()
                 }
 
-                Text(privacyCopy)
-                    .font(TokenPilotDesign.Typography.caption)
-                    .foregroundStyle(TokenPilotDesign.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .center, spacing: TokenPilotDesign.Spacing.md) {
+                    Text(privacyCopy)
+                        .font(TokenPilotDesign.Typography.caption)
+                        .foregroundStyle(TokenPilotDesign.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+
+                    Spacer(minLength: 0)
+
+                    Button {
+                        model.copyUsageShareCardToPasteboard()
+                    } label: {
+                        Label(model.t("Copy Share Card"), systemImage: "photo.on.rectangle.angled")
+                            .lineLimit(1)
+                    }
+                    .tokenPilotGlassButton()
+                    .controlSize(.small)
+                    .focusable()
+                }
             }
         }
         .accessibilityElement(children: .contain)

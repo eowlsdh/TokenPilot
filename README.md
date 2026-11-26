@@ -1,7 +1,7 @@
 # TokenPilot
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-macOS%2026+-lightgrey.svg)](https://github.com)
+[![Platform](https://img.shields.io/badge/Platform-macOS%2015+-lightgrey.svg)](https://github.com)
 [![Swift](https://img.shields.io/badge/Swift-6.0-orange.svg)](https://swift.org)
 [![Localization](https://img.shields.io/badge/Locales-EN%2FKO%2FJA%2FZH--Hans%2FZH--Hant-blueviolet.svg)](#localization)
 
@@ -10,7 +10,7 @@
 >
 > TokenPilot is not affiliated with OpenAI, Anthropic, Google, DeepSeek, xAI, opencode, or AWS/Kiro.
 
-**Requires macOS 26 or later.** The app will not launch on earlier versions.
+**Requires macOS 15.0 or later.** Native Liquid Glass is used on macOS 26+. Earlier macOS versions are not supported.
 
 [한국어 README](README.ko.md) · [日本語 README](README.ja.md) · [简体中文 README](README.zh-CN.md)
 

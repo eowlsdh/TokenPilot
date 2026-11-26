@@ -1389,6 +1389,24 @@ public enum NotificationPermissionState: String, Codable, CaseIterable, Identifi
     public var id: String { rawValue }
 }
 
+public enum GlobalShortcutPreset: String, Codable, CaseIterable, Identifiable, Sendable {
+    case cmdShiftSpace
+    case cmdShiftT
+    case optShiftT
+    case ctrlOptT
+
+    public var id: String { rawValue }
+
+    public var displayLabel: String {
+        switch self {
+        case .cmdShiftSpace: return "⌘⇧Space"
+        case .cmdShiftT: return "⌘⇧T"
+        case .optShiftT: return "⌥⇧T"
+        case .ctrlOptT: return "⌃⌥T"
+        }
+    }
+}
+
 public struct AppSettings: Codable, Equatable, Sendable {
     public var claudeEnabled: Bool
     public var codexEnabled: Bool
@@ -1438,6 +1456,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var launchAtLogin: Bool
     public var refreshIntervalSeconds: Int
     public var menuBarHotkeyEnabled: Bool
+    public var menuBarHotkeyPreset: GlobalShortcutPreset
     public var weeklyDigestEnabled: Bool
     public var dailyDigestEnabled: Bool
     public var weeklyDigestHour: Int
@@ -1499,6 +1518,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         launchAtLogin: Bool = false,
         refreshIntervalSeconds: Int = 60,
         menuBarHotkeyEnabled: Bool = false,
+        menuBarHotkeyPreset: GlobalShortcutPreset = .cmdShiftSpace,
         weeklyDigestEnabled: Bool = false,
         dailyDigestEnabled: Bool = false,
         weeklyDigestHour: Int = 9,
@@ -1556,6 +1576,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.launchAtLogin = launchAtLogin
         self.refreshIntervalSeconds = refreshIntervalSeconds
         self.menuBarHotkeyEnabled = menuBarHotkeyEnabled
+        self.menuBarHotkeyPreset = menuBarHotkeyPreset
         self.weeklyDigestEnabled = weeklyDigestEnabled
         self.dailyDigestEnabled = dailyDigestEnabled
         self.weeklyDigestHour = min(max(weeklyDigestHour, 0), 23)
@@ -1660,6 +1681,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case launchAtLogin
         case refreshIntervalSeconds
         case menuBarHotkeyEnabled
+        case menuBarHotkeyPreset
         case weeklyDigestEnabled
         case dailyDigestEnabled
         case weeklyDigestHour
@@ -1729,6 +1751,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
             launchAtLogin: try container.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? false,
             refreshIntervalSeconds: try container.decodeIfPresent(Int.self, forKey: .refreshIntervalSeconds) ?? 60,
             menuBarHotkeyEnabled: try container.decodeIfPresent(Bool.self, forKey: .menuBarHotkeyEnabled) ?? false,
+            menuBarHotkeyPreset: Self.decodeChoice(from: container, forKey: .menuBarHotkeyPreset, default: .cmdShiftSpace),
             weeklyDigestEnabled: try container.decodeIfPresent(Bool.self, forKey: .weeklyDigestEnabled) ?? false,
             dailyDigestEnabled: try container.decodeIfPresent(Bool.self, forKey: .dailyDigestEnabled) ?? false,
             weeklyDigestHour: try container.decodeIfPresent(Int.self, forKey: .weeklyDigestHour) ?? 9,

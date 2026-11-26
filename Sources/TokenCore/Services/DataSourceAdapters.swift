@@ -839,6 +839,7 @@ public final class GeminiTelemetryAdapter: ProviderAdapter, Sendable {
     public let provider: Provider = .gemini
     private let overrideLogURL: URL?
     private let fallbackLogURLs: [URL]
+    private let homeDirectory: URL?
     private let staleThreshold: TimeInterval
     private struct AntigravityCapacityPercent {
         var usedPercent: Int
@@ -846,9 +847,10 @@ public final class GeminiTelemetryAdapter: ProviderAdapter, Sendable {
     }
 
 
-    public init(logURL: URL? = nil, logURLs: [URL] = [], staleThreshold: TimeInterval = 300) {
+    public init(logURL: URL? = nil, logURLs: [URL] = [], homeDirectory: URL? = nil, staleThreshold: TimeInterval = 300) {
         self.overrideLogURL = logURL
         self.fallbackLogURLs = logURLs
+        self.homeDirectory = homeDirectory
         self.staleThreshold = staleThreshold
     }
 
@@ -858,7 +860,7 @@ public final class GeminiTelemetryAdapter: ProviderAdapter, Sendable {
         }
 
         let path = settings.geminiTelemetryLogPath.trimmingCharacters(in: .whitespacesAndNewlines)
-        let configuredURL = overrideLogURL ?? (path.isEmpty ? nil : URL(fileURLWithPath: expandTilde(path)))
+        let configuredURL = overrideLogURL ?? (path.isEmpty ? nil : URL(fileURLWithPath: resolvePath(path)))
         let bookmarkData = overrideLogURL == nil ? settings.geminiTelemetrySourceBookmarkData : nil
         let configuredExists = configuredURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
         let scopedAccess: TokenPilotSecurityScopedResourceAccess?
@@ -983,13 +985,22 @@ public final class GeminiTelemetryAdapter: ProviderAdapter, Sendable {
         configuredPathAllowsFallback(configuredPath) && !configuredExists
     }
 
+    private func resolvePath(_ path: String) -> String {
+        guard let homeDirectory else { return expandTilde(path) }
+        if path == "~" { return homeDirectory.path }
+        if path.hasPrefix("~/") {
+            return homeDirectory.appendingPathComponent(String(path.dropFirst(2))).path
+        }
+        return expandTilde(path)
+    }
+
     private func configuredPathAllowsFallback(_ configuredPath: String) -> Bool {
         let trimmed = configuredPath.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return true }
-        let configured = URL(fileURLWithPath: expandTilde(trimmed)).standardizedFileURL.path
-        let configuredName = URL(fileURLWithPath: expandTilde(trimmed)).lastPathComponent.lowercased()
-        let defaultPath = URL(fileURLWithPath: expandTilde(AppSettings.defaultAntigravityStatuslinePath)).standardizedFileURL.path
-        let legacyPath = URL(fileURLWithPath: expandTilde(AppSettings.legacyGeminiTelemetryPath)).standardizedFileURL.path
+        let configured = URL(fileURLWithPath: resolvePath(trimmed)).standardizedFileURL.path
+        let configuredName = URL(fileURLWithPath: resolvePath(trimmed)).lastPathComponent.lowercased()
+        let defaultPath = URL(fileURLWithPath: resolvePath(AppSettings.defaultAntigravityStatuslinePath)).standardizedFileURL.path
+        let legacyPath = URL(fileURLWithPath: resolvePath(AppSettings.legacyGeminiTelemetryPath)).standardizedFileURL.path
         let legacySuffix = "/.gemini/telemetry.log"
         if configuredName == "antigravity-statusline.json" { return true }
         if configured.hasSuffix(legacySuffix) { return true }

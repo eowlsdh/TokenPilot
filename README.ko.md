@@ -2,7 +2,7 @@
 
 **TokenPilot**은 AI coding provider의 남은 비율을 macOS 메뉴바에서 가장 단순하게 확인하는 local-first 유틸리티입니다. 핵심 화면은 위에 provider 이름, 아래에 남은 퍼센트를 표시하는 2단 지표이며, 선택한 provider를 각각 독립 메뉴바 항목으로 올리거나 하나로 합칠 수 있습니다.
 
-- **요구 사양**: **macOS 26 이상.** 이전 버전에서는 실행되지 않습니다.
+- **요구 사양**: **macOS 15.0 이상** (macOS 26 이상에서는 네이티브 Liquid Glass 지원). 이전 버전에서는 실행되지 않습니다.
 - **상태**: GitHub Release 후보 준비, 로컬 빌드/테스트/앱 bundle/zip 검증 경로 유지
 - **앱 표시 이름**: `TokenPilot`
 - **Swift Package / 실행 타깃 이름**: `TokenMonitor`

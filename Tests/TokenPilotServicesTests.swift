@@ -11858,3 +11858,159 @@ private final class GatingGrokOAuthBillingTransport: GrokOAuthBillingTransportin
         return calls
     }
 }
+
+final class UsageShareCardServiceTests: XCTestCase {
+    func testBuildsSortedTopModelsDailyBarsAndRedactsPaths() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        let now = calendar.date(from: DateComponents(year: 2026, month: 6, day: 15, hour: 12)) ?? Date()
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: now) ?? now
+        let twoDaysAgo = calendar.date(byAdding: .day, value: -2, to: now) ?? now
+
+        let events = [
+            UsageEvent(
+                provider: .claude,
+                model: "/Users/alice/private/claude-sonnet-4",
+                timestamp: now,
+                inputTokens: 4_000,
+                outputTokens: 1_000,
+                cacheReadTokens: 6_000,
+                requestCount: 4,
+                estimatedCostUSD: 1.25,
+                source: "local-jsonl",
+                projectLabel: "secret-repo"
+            ),
+            UsageEvent(
+                provider: .codex,
+                model: "gpt-5-codex",
+                timestamp: yesterday,
+                inputTokens: 2_000,
+                outputTokens: 500,
+                requestCount: 2,
+                estimatedCostUSD: 0.45,
+                source: "local-jsonl"
+            ),
+            UsageEvent(
+                provider: .gemini,
+                model: "gemini-2.5-pro",
+                timestamp: twoDaysAgo,
+                inputTokens: 1_200,
+                outputTokens: 300,
+                requestCount: 1,
+                estimatedCostUSD: 0.20,
+                source: "statusline"
+            ),
+            UsageEvent(
+                provider: .opencode,
+                model: "qwen3-coder",
+                timestamp: twoDaysAgo,
+                inputTokens: 400,
+                outputTokens: 100,
+                requestCount: 1,
+                source: "local-db"
+            )
+        ]
+
+        let card = UsageShareCardService.build(
+            period: .last7Days,
+            periodEvents: events,
+            allTimeEvents: events,
+            isSampleData: true,
+            now: now,
+            calendar: calendar
+        )
+
+        XCTAssertEqual(card.period, .last7Days)
+        XCTAssertEqual(card.totalTokens, 15_500)
+        XCTAssertEqual(card.estimatedCostUSD, Decimal(string: "1.90"))
+        XCTAssertEqual(card.requestCount, 8)
+        XCTAssertEqual(card.activeStreakDays, 3)
+        XCTAssertTrue(card.isSampleData)
+        XCTAssertEqual(card.dailyBars.count, 7)
+        XCTAssertEqual(card.dailyBars.last?.tokens, 11_000)
+        XCTAssertEqual(card.dailyBars.last?.fraction ?? 0, 1.0, accuracy: 0.0001)
+        XCTAssertEqual(card.topModels.count, 3)
+        XCTAssertEqual(card.topModels.map(\.name), ["claude-sonnet-4", "gpt-5-codex", "gemini-2.5-pro"])
+        XCTAssertFalse(card.topModels.contains { $0.name.contains("/Users/") || $0.name.contains("secret-repo") })
+        // cacheHitRate = 6000 / ((4000+2000+1200+400) + 6000) = 6000 / 13600
+        XCTAssertEqual(card.cacheHitRate ?? 0, 6000.0 / 13600.0, accuracy: 0.0001)
+    }
+}
+
+final class AppReviewPromptServiceTests: XCTestCase {
+    func testReviewPromptRespectsDayRefreshHealthyCooldownAndVersionGates() {
+        let defaults = makeTestDefaults("AppReviewPromptGateTests")
+
+        let service = AppReviewPromptService(userDefaults: defaults)
+        let t0 = Date(timeIntervalSince1970: 1_780_000_000)
+        service.recordAppLaunch(now: t0)
+
+        for offset in 0..<5 {
+            service.recordRefreshOutcome(
+                hasConnectedData: true,
+                isSampleMode: false,
+                hasErrors: false,
+                now: t0.addingTimeInterval(Double(offset) * 3600)
+            )
+        }
+
+        // Day 3 (< 7 days): blocked
+        let day3 = t0.addingTimeInterval(3 * 24 * 60 * 60)
+        XCTAssertFalse(service.shouldRequestReview(appVersion: "1.0.0", hasConnectedData: true, isSampleMode: false, hasErrors: false, now: day3))
+
+        // Day 8 with sample data or error: blocked
+        let day8 = t0.addingTimeInterval(8 * 24 * 60 * 60)
+        XCTAssertFalse(service.shouldRequestReview(appVersion: "1.0.0", hasConnectedData: true, isSampleMode: true, hasErrors: false, now: day8))
+        XCTAssertFalse(service.shouldRequestReview(appVersion: "1.0.0", hasConnectedData: true, isSampleMode: false, hasErrors: true, now: day8))
+
+        // Healthy day 8 with >= 5 connected refreshes: eligible
+        XCTAssertTrue(service.shouldRequestReview(appVersion: "1.0.0", hasConnectedData: true, isSampleMode: false, hasErrors: false, now: day8))
+
+        // Persisted state check + same version dedupe + 120-day cooldown
+        service.markPrompted(appVersion: "1.0.0", now: day8)
+        let reloaded = AppReviewPromptService(userDefaults: defaults)
+        XCTAssertFalse(reloaded.shouldRequestReview(appVersion: "1.0.0", hasConnectedData: true, isSampleMode: false, hasErrors: false, now: day8.addingTimeInterval(200 * 24 * 60 * 60)))
+        XCTAssertFalse(reloaded.shouldRequestReview(appVersion: "1.1.0", hasConnectedData: true, isSampleMode: false, hasErrors: false, now: day8.addingTimeInterval(30 * 24 * 60 * 60)))
+        XCTAssertTrue(reloaded.shouldRequestReview(appVersion: "1.1.0", hasConnectedData: true, isSampleMode: false, hasErrors: false, now: day8.addingTimeInterval(121 * 24 * 60 * 60)))
+    }
+
+    func testReviewPromptRequiresFiveHealthyConnectedRefreshes() {
+        let defaults = makeTestDefaults("AppReviewPromptRefreshesTests")
+
+        let service = AppReviewPromptService(userDefaults: defaults)
+        let t0 = Date(timeIntervalSince1970: 1_780_000_000)
+        service.recordAppLaunch(now: t0)
+
+        for _ in 0..<4 {
+            service.recordRefreshOutcome(hasConnectedData: true, isSampleMode: false, hasErrors: false, now: t0)
+        }
+        // Sample refreshes must not increment healthy counter
+        service.recordRefreshOutcome(hasConnectedData: true, isSampleMode: true, hasErrors: false, now: t0)
+
+        let day10 = t0.addingTimeInterval(10 * 24 * 60 * 60)
+        XCTAssertFalse(service.shouldRequestReview(appVersion: "1.0.0", hasConnectedData: true, isSampleMode: false, hasErrors: false, now: day10))
+
+        service.recordRefreshOutcome(hasConnectedData: true, isSampleMode: false, hasErrors: false, now: day10)
+        XCTAssertTrue(service.shouldRequestReview(appVersion: "1.0.0", hasConnectedData: true, isSampleMode: false, hasErrors: false, now: day10))
+    }
+}
+
+final class GlobalShortcutPresetTests: XCTestCase {
+    func testDefaultPresetRoundTripAndUnknownFallback() throws {
+        XCTAssertEqual(AppSettings().menuBarHotkeyPreset, .cmdShiftSpace)
+
+        for preset in GlobalShortcutPreset.allCases {
+            var settings = AppSettings()
+            settings.menuBarHotkeyPreset = preset
+            let data = try JSONEncoder().encode(settings)
+            let decoded = try JSONDecoder().decode(AppSettings.self, from: data)
+            XCTAssertEqual(decoded.menuBarHotkeyPreset, preset)
+        }
+
+        let legacy = try JSONDecoder().decode(
+            AppSettings.self,
+            from: Data(#"{"menuBarHotkeyPreset": "unknownFuturePreset"}"#.utf8)
+        )
+        XCTAssertEqual(legacy.menuBarHotkeyPreset, .cmdShiftSpace)
+    }
+}

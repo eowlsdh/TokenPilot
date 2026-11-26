@@ -38,6 +38,7 @@
 		376BE1CB9CF5FD0D52041F8E /* IncrementalJSONLReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D4EB12A02EDDDDE1D4126CE /* IncrementalJSONLReader.swift */; };
 		3AC78E62884727A8316B3762 /* JSONValueExtractors.swift in Sources */ = {isa = PBXBuildFile; fileRef = 597D13137D2CF349E61013AD /* JSONValueExtractors.swift */; };
 		3B9687BD81BA57C863842E86 /* TokenPilotVersion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62FA4E8AD9BB2D1AE66A34FE /* TokenPilotVersion.swift */; };
+		409B00054E78F59EDAEBFBA2 /* UsageShareCardService.swift in Sources */ = {isa = PBXBuildFile; fileRef = E55DB2734B8FA79E37376281 /* UsageShareCardService.swift */; };
 		4132E86275C8FA4D80E5FEFD /* ProviderMark-deepseek.svg in Resources */ = {isa = PBXBuildFile; fileRef = C80B503F14E2EB894F94B417 /* ProviderMark-deepseek.svg */; };
 		41AA8ED3FB234D8238BCDA75 /* ProviderMark-zai.svg in Resources */ = {isa = PBXBuildFile; fileRef = 9C63BFDA445A8CE6235BE80E /* ProviderMark-zai.svg */; };
 		42D0E68728803E336ADF7DFC /* CapacityPaceService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB1DCCFE3239237F51E4359C /* CapacityPaceService.swift */; };
@@ -51,6 +52,7 @@
 		4F94CC557F1CC664A5E90C8E /* UsageStreakService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3635441070AF53BF41E144DA /* UsageStreakService.swift */; };
 		55BE3DC64E9BCA41F31C1A18 /* DataSourceAdapters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3855DCDF95929B71178DF5D3 /* DataSourceAdapters.swift */; };
 		575F235C2D461B83813EEBC7 /* MonthlyTrendService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC2D79A289A64E9C6D685489 /* MonthlyTrendService.swift */; };
+		5C8481CE7419F13539CB7101 /* UsageShareCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55F480F33C2270D8C2C3130 /* UsageShareCardView.swift */; };
 		6594F682ED641D532B6D6EC9 /* ProviderSelectionModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D0989744766BAD094B2F91A /* ProviderSelectionModels.swift */; };
 		6816C8920B9B46C43E67F1B5 /* CostEfficiencyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49B6D30987016566B94FA998 /* CostEfficiencyService.swift */; };
 		6B4B6239DA14453D8762D0B2 /* TokenCore.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = E4EED30F2F00F8FF408170B3 /* TokenCore.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
@@ -69,6 +71,7 @@
 		91E9190FFF31916478903D7D /* DataSourceConnectionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A74A389CD470FD21491DE89 /* DataSourceConnectionService.swift */; };
 		97BE2B5AFD5F287FD1BFB15B /* ThroughputService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C52D495D4B9427D03208B44 /* ThroughputService.swift */; };
 		9C94AFDF8AD3AABEC548482A /* ProviderMark-kiro.svg in Resources */ = {isa = PBXBuildFile; fileRef = 79B3515D61C64EEA4A95E937 /* ProviderMark-kiro.svg */; };
+		9CD7FC35C374B597986DADB2 /* AppReviewPromptService.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB629156BFB205B483CB2E58 /* AppReviewPromptService.swift */; };
 		A3992C4099ACDA177955BE52 /* ProviderMark-commandcode.png in Resources */ = {isa = PBXBuildFile; fileRef = 990B8DC48871334050772B2B /* ProviderMark-commandcode.png */; };
 		A62CF5E9DBB0FA91C2A9909A /* MenuBarTextWidth.swift in Sources */ = {isa = PBXBuildFile; fileRef = D17FADC229B794976AE83D48 /* MenuBarTextWidth.swift */; };
 		A8BAABAAF1317B0C7E619B4C /* LocalizedDateLabels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9400FF3CFB88C05D986AC103 /* LocalizedDateLabels.swift */; };
@@ -195,6 +198,7 @@
 		9C63BFDA445A8CE6235BE80E /* ProviderMark-zai.svg */ = {isa = PBXFileReference; path = "ProviderMark-zai.svg"; sourceTree = "<group>"; };
 		9F485074C073DA1833A23027 /* SecurityScopedBookmarks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecurityScopedBookmarks.swift; sourceTree = "<group>"; };
 		A08643DBAE00B01030C05D93 /* MenuBarStatusService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarStatusService.swift; sourceTree = "<group>"; };
+		A55F480F33C2270D8C2C3130 /* UsageShareCardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageShareCardView.swift; sourceTree = "<group>"; };
 		AB1DCCFE3239237F51E4359C /* CapacityPaceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacityPaceService.swift; sourceTree = "<group>"; };
 		ABF2DF632C954FA5B8002C53 /* UsageHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageHistoryStore.swift; sourceTree = "<group>"; };
 		AC2D79A289A64E9C6D685489 /* MonthlyTrendService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonthlyTrendService.swift; sourceTree = "<group>"; };
@@ -214,6 +218,7 @@
 		D17FADC229B794976AE83D48 /* MenuBarTextWidth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuBarTextWidth.swift; sourceTree = "<group>"; };
 		D24E8B9DD0974672A92EA580 /* DailyDigestService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DailyDigestService.swift; sourceTree = "<group>"; };
 		E4EED30F2F00F8FF408170B3 /* TokenCore.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = TokenCore.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		E55DB2734B8FA79E37376281 /* UsageShareCardService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsageShareCardService.swift; sourceTree = "<group>"; };
 		F351E22ED414FE2F0D16C52F /* CapacityAlertCatalogue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacityAlertCatalogue.swift; sourceTree = "<group>"; };
 		F417840E7E6C1164FF7B7487 /* TokenPilot.icns */ = {isa = PBXFileReference; lastKnownFileType = image.icns; path = TokenPilot.icns; sourceTree = "<group>"; };
 		F45598D961D813C33C4B15CD /* ProviderMark-opencode.svg */ = {isa = PBXFileReference; path = "ProviderMark-opencode.svg"; sourceTree = "<group>"; };
@@ -221,6 +226,7 @@
 		F6F0796566D1988515D5CA15 /* WeeklyDigestService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyDigestService.swift; sourceTree = "<group>"; };
 		F7223981ECACBE0ABA917D8D /* HourlyActivityService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HourlyActivityService.swift; sourceTree = "<group>"; };
 		F9AE773B6DAC96CBA54E815E /* ProviderMark-openrouter.svg */ = {isa = PBXFileReference; path = "ProviderMark-openrouter.svg"; sourceTree = "<group>"; };
+		FB629156BFB205B483CB2E58 /* AppReviewPromptService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReviewPromptService.swift; sourceTree = "<group>"; };
 		FDEBC31FAA69F0200D8F485F /* BudgetPaceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetPaceService.swift; sourceTree = "<group>"; };
 		FE0CFBFD85A8B0F22331D80F /* SettingsBackupService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsBackupService.swift; sourceTree = "<group>"; };
 		FF04D5A4637D11276C3D635B /* ProviderMark-minimax.svg */ = {isa = PBXFileReference; path = "ProviderMark-minimax.svg"; sourceTree = "<group>"; };
@@ -245,6 +251,7 @@
 				0D9BF8AEB4219BBD6B6CFF6B /* HistoryScreen.swift */,
 				5235EF50DCE5805E889088CE /* OverviewScreen.swift */,
 				607F0C78661A6561C4E64E02 /* SettingsScreen.swift */,
+				A55F480F33C2270D8C2C3130 /* UsageShareCardView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -354,6 +361,7 @@
 			children = (
 				2A92F24BF5D81D77208BF2DB /* ActivityMilestoneService.swift */,
 				ACE9E89C05ED618276E602B8 /* AggregationService.swift */,
+				FB629156BFB205B483CB2E58 /* AppReviewPromptService.swift */,
 				37C3A622F96B3895E69044EF /* BenchmarkAdapters.swift */,
 				85538A9ACEAEAC6365630811 /* BudgetAlertService.swift */,
 				F65C9970C005825EF762D0E0 /* BudgetGuardrailService.swift */,
@@ -413,6 +421,7 @@
 				56E89EA74E05C2381702BA7A /* UsageCoverageService.swift */,
 				7B47DC935EDF476A6B808F96 /* UsageExportService.swift */,
 				ABF2DF632C954FA5B8002C53 /* UsageHistoryStore.swift */,
+				E55DB2734B8FA79E37376281 /* UsageShareCardService.swift */,
 				3635441070AF53BF41E144DA /* UsageStreakService.swift */,
 				1D7310E13397FA3C4A91A071 /* UserDefaultsWriteGuard.swift */,
 				165CFC5DEE6A0B03E4E6F62C /* WakeRefreshGate.swift */,
@@ -537,6 +546,7 @@
 			files = (
 				B8AF3648C43AF028950A7633 /* ActivityMilestoneService.swift in Sources */,
 				1E1615C81D157F33CD427108 /* AggregationService.swift in Sources */,
+				9CD7FC35C374B597986DADB2 /* AppReviewPromptService.swift in Sources */,
 				70AFD077F8AF06F7DC386797 /* AppSettings+Providers.swift in Sources */,
 				F4C9A9B78C61EAD1F55C0D9B /* BenchmarkAdapters.swift in Sources */,
 				EE02BB3E4156E59AFA382D9F /* BudgetAlertService.swift in Sources */,
@@ -600,6 +610,7 @@
 				AAAA268ADBB568BAF6F45F43 /* UsageCoverageService.swift in Sources */,
 				B4F80CEDD4D74D46FC25EFCE /* UsageExportService.swift in Sources */,
 				B888E6BF5B0C8BD3C9D0E81C /* UsageHistoryStore.swift in Sources */,
+				409B00054E78F59EDAEBFBA2 /* UsageShareCardService.swift in Sources */,
 				4F94CC557F1CC664A5E90C8E /* UsageStreakService.swift in Sources */,
 				DCC412FA19FE0BA8544CD854 /* UserDefaultsWriteGuard.swift in Sources */,
 				D2CD6B78A5EC4A48F24EDDAF /* WakeRefreshGate.swift in Sources */,
@@ -618,6 +629,7 @@
 				4495EB2C19FE2ACFD8F5D3F5 /* TokenMonitorApp.swift in Sources */,
 				B873551CAAA7971482C629F4 /* TokenPilotDesign.swift in Sources */,
 				347635B9C83B95748A9DF991 /* TokenPilotViewModel.swift in Sources */,
+				5C8481CE7419F13539CB7101 /* UsageShareCardView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -632,6 +644,31 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		03D0FA6E5DB174E64359F58A /* AppStore */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_IDENTITY = "";
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1;
+				DEFINES_MODULE = YES;
+				DYLIB_COMPATIBILITY_VERSION = 1;
+				DYLIB_CURRENT_VERSION = 1;
+				DYLIB_INSTALL_NAME_BASE = "@rpath";
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = "Resources/TokenCore-Info.plist";
+				INSTALL_PATH = "@executable_path/../Frameworks";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"@executable_path/../Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.tokenpilot.TokenCore;
+				PRODUCT_NAME = TokenCore;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				VERSIONING_SYSTEM = "apple-generic";
+			};
+			name = AppStore;
+		};
 		2F05E8DA75F73A6B87AE5710 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -685,7 +722,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 1.0.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -697,6 +734,65 @@
 				SWIFT_VERSION = 5.10;
 			};
 			name = Debug;
+		};
+		49A223CA3BD37DBD39FE1F63 /* AppStore */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
+				MARKETING_VERSION = 1.0.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.10;
+			};
+			name = AppStore;
 		};
 		5ABE78B101177BE5AFC6865A /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -745,7 +841,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MACOSX_DEPLOYMENT_TARGET = 15.0;
 				MARKETING_VERSION = 1.0.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -756,6 +852,30 @@
 				SWIFT_VERSION = 5.10;
 			};
 			name = Release;
+		};
+		7AC29F251F9086363B7435C3 /* AppStore */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = "Resources/TokenPilot-AppStore.entitlements";
+				COMBINE_HIDPI_IMAGES = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Resources/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = TokenPilot;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_LSUIElement = YES;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright © 2026 TokenPilot. All rights reserved.";
+				INFOPLIST_KEY_NSSupportsAutomaticTermination = YES;
+				INFOPLIST_KEY_NSSupportsSuddenTermination = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"@executable_path/../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.tokenpilot.macos;
+				PRODUCT_MODULE_NAME = TokenPilot;
+				PRODUCT_NAME = TokenPilot;
+				SDKROOT = macosx;
+			};
+			name = AppStore;
 		};
 		B0EBFF4F24139D52D8A16B1A /* Release */ = {
 			isa = XCBuildConfiguration;
@@ -861,29 +981,32 @@
 		4418783BEE08D348F6A3E39D /* Build configuration list for PBXNativeTarget "TokenPilot" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
+				7AC29F251F9086363B7435C3 /* AppStore */,
 				CA28D92E7A276F972040BAE3 /* Debug */,
 				B0EBFF4F24139D52D8A16B1A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Debug;
+			defaultConfigurationName = AppStore;
 		};
 		B29B55BF854D80212FE4477C /* Build configuration list for PBXProject "TokenPilot" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
+				49A223CA3BD37DBD39FE1F63 /* AppStore */,
 				2F05E8DA75F73A6B87AE5710 /* Debug */,
 				5ABE78B101177BE5AFC6865A /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Debug;
+			defaultConfigurationName = AppStore;
 		};
 		FDCA4AB32C8006BFE4B511EC /* Build configuration list for PBXNativeTarget "TokenCore" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
+				03D0FA6E5DB174E64359F58A /* AppStore */,
 				B5C554236E1D30A72A66F2DD /* Debug */,
 				B2097D9A98AAEAB5D8E31EFF /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
-			defaultConfigurationName = Debug;
+			defaultConfigurationName = AppStore;
 		};
 /* End XCConfigurationList section */
 	};

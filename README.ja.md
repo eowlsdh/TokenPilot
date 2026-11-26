@@ -6,7 +6,7 @@
 >
 > TokenPilot は OpenAI、Anthropic、Google、DeepSeek、xAI と提携しておらず、公式認証製品でもありません。
 
-**動作要件: macOS 26 以降。** これより前のバージョンでは起動しません。
+**動作要件: macOS 15.0 以降**（macOS 26 以降ではネイティブ Liquid Glass に対応）。これより前のバージョンでは起動しません。
 
 ![Codex と Grok のメニューバー指標を個別項目として選択する TokenPilot 設定画面](docs/assets/readme-screenshot.png)
 

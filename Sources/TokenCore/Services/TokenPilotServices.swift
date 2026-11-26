@@ -1600,7 +1600,7 @@ public final class UsageStore: @unchecked Sendable {
 
         return [
             ClaudeStatuslineAdapter(fallbackProjectRoots: claudeProjectRoots.isEmpty ? nil : claudeProjectRoots, makeUsageProbe: { ClaudeOAuthUsageProbe() }),
-            GeminiTelemetryAdapter(logURLs: geminiSourceURLs),
+            GeminiTelemetryAdapter(logURLs: geminiSourceURLs, homeDirectory: pathResolver.homeDirectory),
             CodexLocalSessionAdapter(sessionRoots: codexSessionRoots.isEmpty ? nil : codexSessionRoots, makeUsageProbe: { CodexOAuthUsageProbe() }),
             DeepSeekBalanceAdapter(),
             GrokLocalSignalsAdapter(makeTierProbe: { GrokTierProbe() }),
