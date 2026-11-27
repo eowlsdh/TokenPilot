@@ -1189,16 +1189,22 @@ struct GlassCard<Content: View>: View {
 
     var body: some View {
         ZStack(alignment: .topLeading) {
+            if !reduceTransparency {
+                depthGlazeLayer
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+
             if let accentGlow, !reduceTransparency {
                 RadialGradient(
                     colors: [
-                        accentGlow.opacity(colorScheme == .dark ? 0.16 : 0.08),
-                        accentGlow.opacity(colorScheme == .dark ? 0.04 : 0.02),
+                        accentGlow.opacity(colorScheme == .dark ? 0.26 : 0.15),
+                        accentGlow.opacity(colorScheme == .dark ? 0.10 : 0.05),
                         Color.clear
                     ],
                     center: .topTrailing,
                     startRadius: 4,
-                    endRadius: 230
+                    endRadius: 240
                 )
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -1210,6 +1216,30 @@ struct GlassCard<Content: View>: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .glassSurface(cornerRadius: cornerRadius, surface: surface)
+    }
+
+    private var depthGlazeLayer: some View {
+        Group {
+            if colorScheme == .dark {
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(surface == .cardElevated ? 0.055 : 0.025),
+                        Color(red: 0.02, green: 0.03, blue: 0.06).opacity(surface == .cardElevated ? 0.36 : 0.18)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            } else {
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(surface == .cardElevated ? 0.78 : 0.56),
+                        Color(red: 0.94, green: 0.96, blue: 0.99).opacity(0.32)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+        }
     }
 }
 

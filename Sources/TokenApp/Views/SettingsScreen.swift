@@ -35,7 +35,7 @@ struct TokenPilotSettingsWindowView: View {
         .foregroundStyle(TokenPilotDesign.text(.primary))
         .background(
             VisualEffectBackground(material: .sidebar, blendingMode: .behindWindow)
-                .overlay(TokenPilotDesign.glassTint)
+                .overlay(CockpitAmbientBackdrop(accentColor: TokenPilotDesign.goal))
         )
     }
 }
@@ -45,6 +45,8 @@ struct SettingsScreen: View {
     var isStandaloneWindow: Bool = false
     var selectedCategory: SettingsWindowCategory? = nil
     @State private var scrollPosition = ScrollPosition(edge: .top)
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
         Group {
@@ -115,10 +117,8 @@ struct SettingsScreen: View {
     }
 
     private var consoleSummary: some View {
-        GlassCard(surface: .cardElevated) {
-            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.lg) {
-                // No subtitle: it described the card's own layout ("summaries stay visible before
-                // setup details") rather than anything the user could act on.
+        GlassCard(surface: .cardElevated, accentGlow: palette.status(.goal)) {
+            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
                 TokenPilotSectionHeader(
                     title: model.t("Settings overview"),
                     systemImage: "slider.horizontal.3"
@@ -132,41 +132,125 @@ struct SettingsScreen: View {
                     }
                 }
 
-                VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
-                    consoleSummaryRow(
+                HStack(alignment: .top, spacing: TokenPilotDesign.Spacing.sm) {
+                    bentoSummaryTile(
                         systemImage: "externaldrive.badge.checkmark",
                         title: model.t("Source health"),
+                        headline: "\(readyProviderCount)/\(sourceHealthProviderCount)",
                         detail: "\(readyProviderCount) \(model.t("Connected")) · \(attentionProviderCount) \(model.t("needs attention"))",
                         status: sourceHealthStatusLabel,
                         statusColor: sourceHealthStatusColor
                     )
 
-                    TokenPilotSeparator()
-
-                    consoleSummaryRow(
-                        systemImage: hasEffectiveNotificationChannel ? "bell.badge" : "bell.slash",
+                    bentoSummaryTile(
+                        systemImage: hasEffectiveNotificationChannel ? "bell.badge.fill" : "bell.slash",
                         title: model.t("Effective notification delivery"),
+                        headline: hasEffectiveNotificationChannel ? model.t("Effective ON") : model.t("Effective OFF"),
                         detail: notificationEffectiveDetail,
                         status: hasEffectiveNotificationChannel ? model.t("Effective ON") : model.t("Effective OFF"),
-                        statusColor: hasEffectiveNotificationChannel ? TokenPilotDesign.calm : TokenPilotDesign.textSecondary
+                        statusColor: hasEffectiveNotificationChannel ? palette.status(.calm) : palette.text(.secondary)
+                    )
+                }
+
+                VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.sm) {
+                    consoleSummaryRow(
+                        systemImage: "lock.shield",
+                        title: model.t("Privacy and provider truth"),
+                        detail: privacySummaryText,
+                        status: model.settings.showMockDataWhenDisconnected ? model.t("Mock preview") : model.t("Live only"),
+                        statusColor: model.settings.showMockDataWhenDisconnected ? palette.status(.warning) : palette.status(.trust)
                     )
 
-                    TokenPilotSeparator()
-
-                    VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.sm) {
-                        consoleSummaryRow(
-                            systemImage: "lock.shield",
-                            title: model.t("Privacy and provider truth"),
-                            detail: privacySummaryText,
-                            status: model.settings.showMockDataWhenDisconnected ? model.t("Mock preview") : model.t("Live only"),
-                            statusColor: model.settings.showMockDataWhenDisconnected ? TokenPilotDesign.warning : TokenPilotDesign.trust
-                        )
-
-                        privacyTruthChips
-                    }
+                    privacyTruthChips
                 }
+                .padding(10)
+                .background(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(
+                            colorScheme == .dark
+                                ? Color.white.opacity(0.036)
+                                : Color(red: 0.08, green: 0.14, blue: 0.28).opacity(0.035)
+                        )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .stroke(
+                            colorScheme == .dark
+                                ? Color.white.opacity(0.08)
+                                : palette.borderColor().opacity(0.65),
+                            lineWidth: 0.75
+                        )
+                )
             }
         }
+    }
+
+    private func bentoSummaryTile(
+        systemImage: String,
+        title: String,
+        headline: String,
+        detail: String,
+        status: String,
+        statusColor: Color
+    ) -> some View {
+        VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.sm) {
+            HStack(spacing: TokenPilotDesign.Spacing.xs) {
+                ZStack {
+                    Circle()
+                        .fill(statusColor.opacity(colorScheme == .dark ? 0.18 : 0.12))
+                        .frame(width: 24, height: 24)
+                    Image(systemName: systemImage)
+                        .font(TokenPilotDesign.Typography.micro)
+                        .foregroundStyle(statusColor)
+                }
+                .accessibilityHidden(true)
+
+                Spacer(minLength: 0)
+
+                StatusBadge(label: status, color: statusColor)
+            }
+
+            Text(title)
+                .font(TokenPilotDesign.Typography.captionStrong)
+                .foregroundStyle(palette.text(.primary))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+
+            Text(headline)
+                .font(TokenPilotDesign.Typography.metric)
+                .monospacedDigit()
+                .foregroundStyle(statusColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.78)
+
+            Text(detail)
+                .font(TokenPilotDesign.Typography.micro)
+                .foregroundStyle(palette.text(.secondary))
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(
+                    colorScheme == .dark
+                        ? Color.white.opacity(0.036)
+                        : Color(red: 0.08, green: 0.14, blue: 0.28).opacity(0.035)
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(
+                    colorScheme == .dark
+                        ? Color.white.opacity(0.08)
+                        : palette.borderColor().opacity(0.65),
+                    lineWidth: 0.75
+                )
+        )
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(title)
+        .accessibilityValue(spokenSentences(detail, status))
     }
 
     private var generalSettings: some View {
@@ -3145,20 +3229,30 @@ private struct SettingsProviderToggleTile: View {
                     .foregroundStyle(isOn ? accent : palette.text(.tertiary))
             }
             .padding(.horizontal, TokenPilotDesign.Spacing.md)
-            .padding(.vertical, 7)
+            .padding(.vertical, 8)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.sm, style: .continuous)
-                    .fill(isOn ? (colorScheme == .dark ? palette.surface(.cardElevated) : palette.surface(.card)) : palette.surface(.cardMuted))
-            )
+            .background {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(
+                            isOn
+                                ? (colorScheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.84))
+                                : (colorScheme == .dark ? Color.white.opacity(0.025) : Color.black.opacity(0.03))
+                        )
+                    if isOn {
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(accent.opacity(colorScheme == .dark ? 0.18 : 0.10))
+                    }
+                }
+            }
             .overlay(
-                RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.sm, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .stroke(
-                        isOn ? accent.opacity(0.7) : palette.borderColor(),
+                        isOn ? accent.opacity(0.75) : palette.borderColor(),
                         lineWidth: palette.borderWidth(emphasized: isOn)
                     )
             )
-            .contentShape(RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.sm, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
         .focusable()

@@ -678,6 +678,7 @@ struct HistorySevenDayTrendCard: View {
     let bars: [DailyUsageBar]
     @ObservedObject var model: TokenPilotViewModel
     @State private var hoveredBarID: String?
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tokenPilotSemanticPalette) private var palette
 
     private var peakTokens: Int {
@@ -737,6 +738,19 @@ struct HistorySevenDayTrendCard: View {
                     }
                     .frame(height: 56)
                 }
+                .padding(10)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(
+                            colorScheme == .dark
+                                ? Color.black.opacity(0.22)
+                                : Color(red: 0.08, green: 0.14, blue: 0.28).opacity(0.03)
+                        )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(palette.borderColor().opacity(0.6), lineWidth: 0.75)
+                )
 
                 Text(summaryText)
                     .font(TokenPilotDesign.Typography.caption)
@@ -803,6 +817,7 @@ private struct HistoryTrendBar: View {
                             )
                         )
                         .frame(height: max(geometry.size.height * fillRatio, bar.tokens > 0 ? 4 : 1.5))
+                        .shadow(color: barTopColor.opacity((isPeak || isHovered) ? 0.35 : 0), radius: 5)
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -841,6 +856,7 @@ struct HistoryHeatmapCard: View {
     let cells: [UsageHeatCell]
     @ObservedObject var model: TokenPilotViewModel
     @State private var hoveredCell: UsageHeatCell?
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tokenPilotSemanticPalette) private var palette
 
     private var grid: [[UsageHeatCell]] {
@@ -919,6 +935,19 @@ struct HistoryHeatmapCard: View {
                             .frame(maxWidth: .infinity)
                         }
                     }
+                    .padding(10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .fill(
+                                colorScheme == .dark
+                                    ? Color.black.opacity(0.22)
+                                    : Color(red: 0.08, green: 0.14, blue: 0.28).opacity(0.03)
+                            )
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                            .stroke(palette.borderColor().opacity(0.6), lineWidth: 0.75)
+                    )
 
                     HStack(spacing: TokenPilotDesign.Spacing.md) {
                         Text(heatmapSummaryText)

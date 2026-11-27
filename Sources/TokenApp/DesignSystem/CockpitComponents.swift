@@ -3,13 +3,13 @@ import TokenCore
 
 // MARK: - Precision Cockpit Arc Gauge
 
-/// Calibrated 240-degree radial cockpit gauge with luminous gradient arc, tick dial, and glowing tip dot.
+/// Calibrated 240-degree dual-ring cockpit dial with illuminated 25-tick bezel, recessed dial face, and glowing tip jewel.
 struct CockpitArcGauge: View {
     let percent: Int
     let color: Color
     var accentColor: Color? = nil
-    var size: CGFloat = 82
-    var lineWidth: CGFloat = 6.5
+    var size: CGFloat = 96
+    var lineWidth: CGFloat = 7.5
     var centerLabel: String? = nil
 
     @Environment(\.colorScheme) private var colorScheme
@@ -35,8 +35,9 @@ struct CockpitArcGauge: View {
     private let sweepFraction: Double = 240.0 / 360.0
 
     var body: some View {
-        let ringInset = lineWidth / 2 + 6
-        let ringDiameter = max(size - ringInset * 2, 18)
+        let ringInset = lineWidth / 2 + 7
+        let ringDiameter = max(size - ringInset * 2, 22)
+        let innerDialDiameter = max(ringDiameter - lineWidth - 4, 14)
         let tipAngle = Angle.degrees(150.0 + 240.0 * clampedFraction).radians
         let tipRadius = ringDiameter / 2
 
@@ -44,16 +45,19 @@ struct CockpitArcGauge: View {
             Canvas { context, canvasSize in
                 let center = CGPoint(x: canvasSize.width / 2, y: canvasSize.height / 2)
                 let outerRadius = min(canvasSize.width, canvasSize.height) / 2 - 1
-                let innerRadius = outerRadius - 3.8
+                let innerRadius = outerRadius - 4.2
 
-                let tickCount = 19
+                let tickCount = 25
                 for index in 0..<tickCount {
                     let progress = Double(index) / Double(tickCount - 1)
                     let angleDegrees = 150.0 + progress * 240.0
                     let angle = Angle.degrees(angleDegrees).radians
+                    let isMajor = index % 4 == 0
+                    let isLit = clampedFraction > 0 && progress <= clampedFraction + 0.001
+                    let tickLengthOffset: CGFloat = isMajor ? 0 : 1.0
                     let start = CGPoint(
-                        x: center.x + cos(angle) * innerRadius,
-                        y: center.y + sin(angle) * innerRadius
+                        x: center.x + cos(angle) * (innerRadius + tickLengthOffset),
+                        y: center.y + sin(angle) * (innerRadius + tickLengthOffset)
                     )
                     let end = CGPoint(
                         x: center.x + cos(angle) * outerRadius,
@@ -63,15 +67,36 @@ struct CockpitArcGauge: View {
                     tickPath.move(to: start)
                     tickPath.addLine(to: end)
 
-                    let isMajor = index % 3 == 0
-                    let tickColor = isMajor ? palette.text(.tertiary) : palette.borderColor()
+                    let tickColor: Color
+                    if isLit {
+                        tickColor = color.opacity(isMajor ? 0.95 : 0.72)
+                    } else {
+                        tickColor = isMajor ? palette.text(.tertiary) : palette.borderColor()
+                    }
                     context.stroke(
                         tickPath,
                         with: .color(tickColor),
-                        lineWidth: isMajor ? 1.2 : 0.75
+                        lineWidth: isMajor ? 1.4 : 0.8
                     )
                 }
             }
+
+            Circle()
+                .fill(
+                    colorScheme == .dark
+                        ? Color.black.opacity(0.28)
+                        : Color.white.opacity(0.68)
+                )
+                .overlay(
+                    Circle()
+                        .stroke(
+                            colorScheme == .dark
+                                ? Color.white.opacity(0.08)
+                                : palette.borderColor().opacity(0.45),
+                            lineWidth: 0.75
+                        )
+                )
+                .frame(width: innerDialDiameter, height: innerDialDiameter)
 
             Circle()
                 .trim(from: 0, to: sweepFraction)
@@ -94,22 +119,22 @@ struct CockpitArcGauge: View {
                 )
                 .frame(width: ringDiameter, height: ringDiameter)
                 .rotationEffect(.degrees(150))
-                .shadow(color: reduceTransparency ? .clear : color.opacity(colorScheme == .dark ? 0.42 : 0.22), radius: 5)
+                .shadow(color: reduceTransparency ? .clear : color.opacity(colorScheme == .dark ? 0.52 : 0.24), radius: 7)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.35), value: clampedFraction)
 
             if clampedFraction > 0.02 {
                 Circle()
-                    .fill(Color.white.opacity(colorScheme == .dark ? 0.92 : 0.95))
+                    .fill(Color.white.opacity(colorScheme == .dark ? 0.95 : 0.98))
                     .overlay(Circle().stroke(color, lineWidth: 1.5))
                     .frame(width: lineWidth - 1.5, height: lineWidth - 1.5)
                     .offset(
                         x: CGFloat(cos(tipAngle)) * tipRadius,
                         y: CGFloat(sin(tipAngle)) * tipRadius
                     )
-                    .shadow(color: reduceTransparency ? .clear : color.opacity(0.45), radius: 3)
+                    .shadow(color: reduceTransparency ? .clear : color.opacity(0.55), radius: 4)
             }
 
-            VStack(spacing: 2) {
+            VStack(spacing: 4) {
                 if let centerLabel, !centerLabel.isEmpty {
                     Text(centerLabel)
                         .font(TokenPilotDesign.Typography.cockpitTag)
@@ -119,12 +144,13 @@ struct CockpitArcGauge: View {
                         .minimumScaleFactor(0.72)
                 }
                 if let accentColor {
-                    Circle()
+                    Capsule()
                         .fill(accentColor)
-                        .frame(width: 4.5, height: 4.5)
+                        .frame(width: 14, height: 3)
+                        .shadow(color: reduceTransparency ? .clear : accentColor.opacity(colorScheme == .dark ? 0.55 : 0.22), radius: 3)
                 }
             }
-            .frame(maxWidth: ringDiameter - lineWidth * 2 - 6)
+            .frame(maxWidth: innerDialDiameter - 8)
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
@@ -133,7 +159,7 @@ struct CockpitArcGauge: View {
 
 // MARK: - Precision Segmented Bar
 
-/// Telemetry bar with luminous gradient fill, subtle 25%/50%/75% calibration ticks, and VoiceOver support.
+/// Telemetry bar with luminous gradient fill, top sheen, subtle 25%/50%/75% calibration ticks, and VoiceOver support.
 struct CockpitSegmentedBar: View {
     let percent: Int
     let color: Color
@@ -142,12 +168,19 @@ struct CockpitSegmentedBar: View {
     let accessibilityLabel: String
     let accessibilityValue: String
 
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tokenPilotSemanticPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.tokenPilotReduceMotionOverride) private var reduceMotionOverride
+    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
+    @Environment(\.tokenPilotReduceTransparencyOverride) private var reduceTransparencyOverride
 
     private var reduceMotion: Bool {
         reduceMotionOverride ?? systemReduceMotion
+    }
+
+    private var reduceTransparency: Bool {
+        reduceTransparencyOverride ?? systemReduceTransparency
     }
 
     private var clampedFraction: CGFloat {
@@ -157,6 +190,7 @@ struct CockpitSegmentedBar: View {
     var body: some View {
         GeometryReader { geometry in
             let width = geometry.size.width
+            let fillWidth = max(width * clampedFraction, clampedFraction > 0 ? height : 0)
             ZStack(alignment: .leading) {
                 Capsule()
                     .fill(palette.surface(.progressTrack))
@@ -164,12 +198,31 @@ struct CockpitSegmentedBar: View {
                 Capsule()
                     .fill(
                         LinearGradient(
-                            colors: [color.opacity(0.8), color],
+                            colors: [color.opacity(0.78), color],
                             startPoint: .leading,
                             endPoint: .trailing
                         )
                     )
-                    .frame(width: max(width * clampedFraction, clampedFraction > 0 ? height : 0))
+                    .overlay(
+                        Capsule()
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        Color.white.opacity(colorScheme == .dark ? 0.28 : 0.45),
+                                        Color.clear
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            )
+                    )
+                    .frame(width: fillWidth)
+                    .shadow(
+                        color: reduceTransparency || clampedFraction <= 0
+                            ? .clear
+                            : color.opacity(colorScheme == .dark ? 0.34 : 0.14),
+                        radius: 4
+                    )
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: clampedFraction)
 
                 if showThresholdTicks, width > 40 {
@@ -200,33 +253,38 @@ struct CockpitTelemetryCell: Identifiable {
 }
 
 /// Compact 2- or 3-column instrument readout strip inside hero cards.
-/// Defaults to `frameless: true` (hairline-divided open HUD band) to avoid heavy nested boxes.
+/// Defaults to `frameless: true` (sculpted recessed micro-HUD wells).
 struct CockpitTelemetryStrip: View {
     let cells: [CockpitTelemetryCell]
     var frameless: Bool = true
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
         if !cells.isEmpty {
             if frameless {
-                VStack(spacing: 0) {
-                    Rectangle()
-                        .fill(palette.separatorColor)
-                        .frame(height: 0.75)
-
-                    HStack(spacing: 0) {
-                        ForEach(Array(cells.enumerated()), id: \.element.id) { index, cell in
-                            if index > 0 {
-                                Rectangle()
-                                    .fill(palette.separatorColor)
-                                    .frame(width: 0.75)
-                                    .padding(.vertical, TokenPilotDesign.Spacing.xs)
-                            }
-                            cellContent(cell)
-                                .padding(.leading, index == 0 ? 0 : TokenPilotDesign.Spacing.md)
-                                .padding(.trailing, index == cells.count - 1 ? 0 : TokenPilotDesign.Spacing.sm)
-                                .padding(.top, TokenPilotDesign.Spacing.sm)
-                        }
+                HStack(spacing: 6) {
+                    ForEach(cells) { cell in
+                        cellContent(cell)
+                            .padding(.horizontal, 9)
+                            .padding(.vertical, 8)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(
+                                        colorScheme == .dark
+                                            ? Color.white.opacity(0.038)
+                                            : Color(red: 0.08, green: 0.14, blue: 0.28).opacity(0.035)
+                                    )
+                            )
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .stroke(
+                                        colorScheme == .dark
+                                            ? Color.white.opacity(0.075)
+                                            : palette.borderColor().opacity(0.6),
+                                        lineWidth: 0.75
+                                    )
+                            )
                     }
                 }
             } else {
@@ -385,6 +443,7 @@ struct CockpitSegmentedTabBar<Selection: Hashable>: View {
                         Image(systemName: item.systemImage)
                             .font(TokenPilotDesign.Typography.captionStrong)
                             .foregroundStyle(isSelected ? palette.status(.goal) : (isHovered ? palette.text(.primary) : palette.text(.secondary)))
+                            .shadow(color: isSelected && colorScheme == .dark ? palette.status(.goal).opacity(0.45) : .clear, radius: 4)
                             .accessibilityHidden(true)
 
                         Text(item.title)
@@ -393,27 +452,34 @@ struct CockpitSegmentedTabBar<Selection: Hashable>: View {
                             .minimumScaleFactor(0.82)
                     }
                     .frame(maxWidth: .infinity)
-                    .frame(height: 27)
+                    .frame(height: 29)
                     .foregroundStyle(isSelected || isHovered ? palette.text(.primary) : palette.text(.secondary))
                     .background {
                         if isSelected {
                             Capsule()
-                                .fill(palette.surface(.cardElevated))
-                                .overlay(
-                                    Capsule()
-                                        .stroke(palette.borderColor(emphasized: true), lineWidth: palette.borderWidth())
+                                .fill(
+                                    colorScheme == .dark
+                                        ? Color.white.opacity(0.11)
+                                        : Color.white.opacity(0.95)
                                 )
                                 .overlay(
                                     Capsule()
                                         .stroke(
                                             LinearGradient(
-                                                colors: [Color.white.opacity(colorScheme == .dark ? 0.16 : 0.4), Color.clear],
+                                                colors: [
+                                                    Color.white.opacity(colorScheme == .dark ? 0.24 : 0.85),
+                                                    palette.borderColor(emphasized: true)
+                                                ],
                                                 startPoint: .top,
                                                 endPoint: .bottom
                                             ),
-                                            lineWidth: 0.75
+                                            lineWidth: palette.borderWidth()
                                         )
-                                        .padding(0.5)
+                                )
+                                .shadow(
+                                    color: Color.black.opacity(colorScheme == .dark ? 0.32 : 0.09),
+                                    radius: 6,
+                                    y: 2
                                 )
                                 .matchedGeometryEffect(id: "activeTabCapsule", in: activeTabNamespace)
                         } else if isHovered {
@@ -435,11 +501,20 @@ struct CockpitSegmentedTabBar<Selection: Hashable>: View {
         .frame(maxWidth: .infinity)
         .background(
             Capsule()
-                .fill(palette.surface(.cardMuted))
+                .fill(
+                    colorScheme == .dark
+                        ? Color.black.opacity(0.32)
+                        : Color(red: 0.08, green: 0.14, blue: 0.28).opacity(0.055)
+                )
         )
         .overlay(
             Capsule()
-                .stroke(palette.borderColor(), lineWidth: palette.borderWidth())
+                .stroke(
+                    colorScheme == .dark
+                        ? Color.white.opacity(0.08)
+                        : palette.borderColor(),
+                    lineWidth: palette.borderWidth()
+                )
         )
     }
 }
@@ -453,6 +528,7 @@ struct CockpitPeriodSwitcher<Selection: Hashable, Content: View>: View {
     var padding: CGFloat = 3
     @ViewBuilder let content: (Selection, @escaping (Selection) -> Void) -> Content
 
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tokenPilotSemanticPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.tokenPilotReduceMotionOverride) private var reduceMotionOverride
@@ -477,11 +553,20 @@ struct CockpitPeriodSwitcher<Selection: Hashable, Content: View>: View {
         .frame(maxWidth: .infinity)
         .background(
             Capsule()
-                .fill(palette.surface(.cardMuted))
+                .fill(
+                    colorScheme == .dark
+                        ? Color.black.opacity(0.32)
+                        : Color(red: 0.08, green: 0.14, blue: 0.28).opacity(0.055)
+                )
         )
         .overlay(
             Capsule()
-                .stroke(palette.borderColor(), lineWidth: palette.borderWidth())
+                .stroke(
+                    colorScheme == .dark
+                        ? Color.white.opacity(0.08)
+                        : palette.borderColor(),
+                    lineWidth: palette.borderWidth()
+                )
         )
     }
 }
@@ -495,6 +580,7 @@ struct CockpitPeriodButton: View {
     let action: () -> Void
 
     @State private var isHovered = false
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
@@ -511,10 +597,29 @@ struct CockpitPeriodButton: View {
                 .background {
                     if isSelected {
                         Capsule()
-                            .fill(palette.surface(.cardElevated))
+                            .fill(
+                                colorScheme == .dark
+                                    ? Color.white.opacity(0.11)
+                                    : Color.white.opacity(0.95)
+                            )
                             .overlay(
                                 Capsule()
-                                    .stroke(palette.borderColor(emphasized: true), lineWidth: palette.borderWidth())
+                                    .stroke(
+                                        LinearGradient(
+                                            colors: [
+                                                Color.white.opacity(colorScheme == .dark ? 0.22 : 0.85),
+                                                palette.borderColor(emphasized: true)
+                                            ],
+                                            startPoint: .top,
+                                            endPoint: .bottom
+                                        ),
+                                        lineWidth: palette.borderWidth()
+                                    )
+                            )
+                            .shadow(
+                                color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.08),
+                                radius: 5,
+                                y: 2
                             )
                     } else if isHovered {
                         Capsule()

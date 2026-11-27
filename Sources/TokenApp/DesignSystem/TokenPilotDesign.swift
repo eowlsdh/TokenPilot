@@ -163,7 +163,9 @@ enum TokenPilotDesign {
         static let metricLargeUnit = Font.system(size: 17, weight: .semibold, design: .rounded)
         static let cockpitHero = Font.system(size: 36, weight: .bold, design: .rounded)
         static let heroDisplay = Font.system(size: 44, weight: .bold, design: .rounded)
+        static let heroStage = Font.system(size: 50, weight: .bold, design: .rounded)
         static let summaryHero = Font.system(size: 30, weight: .bold, design: .rounded)
+        static let summaryStage = Font.system(size: 36, weight: .bold, design: .rounded)
         static let cockpitTag = Font.system(size: 9.5, weight: .bold, design: .monospaced)
         static let badge = Font.system(size: 11, weight: .semibold)
         /// Chart axis ticks and heatmap month labels. Was 7-8pt inline, which is below the floor
@@ -190,8 +192,8 @@ enum TokenPilotDesign {
         static let xs: CGFloat = 5
         static let sm: CGFloat = 8
         static let md: CGFloat = 10
-        static let card: CGFloat = 14
-        static let lg: CGFloat = 16
+        static let card: CGFloat = 16
+        static let lg: CGFloat = 20
     }
 
     // Semantic, system-aware palette. Values are intentionally quiet; status is the only high-chroma layer.
@@ -827,6 +829,111 @@ struct VisualEffectBackground: NSViewRepresentable {
     }
 }
 
+/// Atmospheric Obsidian Studio / Alabaster Tahoe backdrop layered over behind-window vibrancy.
+struct CockpitAmbientBackdrop: View {
+    var accentColor: Color = TokenPilotDesign.goal
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
+    @Environment(\.tokenPilotReduceTransparencyOverride) private var reduceTransparencyOverride
+
+    private var reduceTransparency: Bool {
+        reduceTransparencyOverride ?? systemReduceTransparency
+    }
+
+    var body: some View {
+        if reduceTransparency {
+            TokenPilotDesign.background
+        } else {
+            ZStack {
+                baseGradient
+                topTrailingAurora
+                bottomLeadingAtmosphericWash
+                if colorScheme == .dark {
+                    microDotMatrix
+                }
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+    }
+
+    private var baseGradient: some View {
+        Group {
+            if colorScheme == .dark {
+                LinearGradient(
+                    colors: [
+                        Color(red: 0x06 / 255, green: 0x09 / 255, blue: 0x11 / 255).opacity(0.80),
+                        Color(red: 0x0B / 255, green: 0x11 / 255, blue: 0x1E / 255).opacity(0.72),
+                        Color(red: 0x07 / 255, green: 0x0A / 255, blue: 0x13 / 255).opacity(0.84)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            } else {
+                LinearGradient(
+                    colors: [
+                        Color(red: 0xF7 / 255, green: 0xF9 / 255, blue: 0xFD / 255).opacity(0.86),
+                        Color(red: 0xED / 255, green: 0xF2 / 255, blue: 0xFA / 255).opacity(0.80),
+                        Color(red: 0xF5 / 255, green: 0xF7 / 255, blue: 0xFC / 255).opacity(0.88)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            }
+        }
+    }
+
+    private var topTrailingAurora: some View {
+        RadialGradient(
+            colors: colorScheme == .dark
+                ? [accentColor.opacity(0.22), accentColor.opacity(0.06), .clear]
+                : [accentColor.opacity(0.13), accentColor.opacity(0.03), .clear],
+            center: .topTrailing,
+            startRadius: 10,
+            endRadius: 290
+        )
+    }
+
+    private var bottomLeadingAtmosphericWash: some View {
+        Group {
+            if colorScheme == .dark {
+                RadialGradient(
+                    colors: [Color(red: 0.22, green: 0.48, blue: 0.96).opacity(0.11), .clear],
+                    center: .bottomLeading,
+                    startRadius: 8,
+                    endRadius: 260
+                )
+            } else {
+                RadialGradient(
+                    colors: [Color(red: 0.30, green: 0.58, blue: 0.98).opacity(0.08), .clear],
+                    center: .topLeading,
+                    startRadius: 8,
+                    endRadius: 240
+                )
+            }
+        }
+    }
+
+    private var microDotMatrix: some View {
+        Canvas { context, size in
+            let step: CGFloat = 18
+            let maxY = min(size.height, 190)
+            let dotColor = Color.white.opacity(0.035)
+            var y: CGFloat = 10
+            while y < maxY {
+                var x: CGFloat = 12
+                while x < size.width {
+                    let rect = CGRect(x: x, y: y, width: 1.2, height: 1.2)
+                    context.fill(Path(ellipseIn: rect), with: .color(dotColor))
+                    x += step
+                }
+                y += step
+            }
+        }
+    }
+}
+
 /// Native utility surface with an opaque semantic fallback when Reduce Transparency is enabled.
 /// The single surface every card in the app sits on.
 ///
@@ -849,6 +956,7 @@ struct GlassSurface: ViewModifier {
     var cornerRadius: CGFloat = TokenPilotDesign.Radius.md
     var surface: TokenPilotDesign.Surface = .card
 
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
     @Environment(\.tokenPilotReduceTransparencyOverride) private var reduceTransparencyOverride
     @Environment(\.tokenPilotSemanticPalette) private var palette
@@ -877,17 +985,61 @@ struct GlassSurface: ViewModifier {
                     .stroke(
                         LinearGradient(
                             colors: [
-                                Color.white.opacity(surface == .cardElevated ? 0.22 : 0.12),
-                                Color.white.opacity(0.03),
+                                Color.white.opacity(topRimOpacity),
+                                Color.white.opacity(colorScheme == .dark ? 0.04 : 0.14),
                                 Color.clear
                             ],
                             startPoint: .top,
                             endPoint: .bottom
                         ),
-                        lineWidth: 0.75
+                        lineWidth: surface == .cardElevated ? 0.95 : 0.75
                     )
                     .padding(1)
             }
+        }
+        .shadow(
+            color: reduceTransparency ? .clear : elevationShadowColor,
+            radius: elevationShadowRadius,
+            x: 0,
+            y: elevationShadowY
+        )
+    }
+
+    private var topRimOpacity: Double {
+        if colorScheme == .dark {
+            return surface == .cardElevated ? 0.28 : 0.15
+        }
+        return surface == .cardElevated ? 0.90 : 0.65
+    }
+
+    private var elevationShadowColor: Color {
+        if colorScheme == .dark {
+            switch surface {
+            case .cardElevated: return Color.black.opacity(0.42)
+            case .card: return Color.black.opacity(0.24)
+            default: return .clear
+            }
+        }
+        switch surface {
+        case .cardElevated: return Color(red: 0.06, green: 0.10, blue: 0.20).opacity(0.08)
+        case .card: return Color(red: 0.06, green: 0.10, blue: 0.20).opacity(0.05)
+        default: return .clear
+        }
+    }
+
+    private var elevationShadowRadius: CGFloat {
+        switch surface {
+        case .cardElevated: return colorScheme == .dark ? 16 : 14
+        case .card: return colorScheme == .dark ? 8 : 6
+        default: return 0
+        }
+    }
+
+    private var elevationShadowY: CGFloat {
+        switch surface {
+        case .cardElevated: return colorScheme == .dark ? 7 : 5
+        case .card: return colorScheme == .dark ? 3 : 2
+        default: return 0
         }
     }
 

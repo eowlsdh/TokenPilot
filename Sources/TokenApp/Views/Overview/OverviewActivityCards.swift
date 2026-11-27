@@ -323,24 +323,33 @@ struct AlertsStatusRow: View {
     var resumeActionLabel: String = ""
     var onResume: (() -> Void)? = nil
 
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.tokenPilotSemanticPalette) private var palette
+
     var body: some View {
+        let bellColor = isSnoozed ? palette.status(.warning) : palette.status(.calm)
         GlassCard(
             padding: TokenPilotDesign.Spacing.md,
             surface: .cardMuted,
             cornerRadius: TokenPilotDesign.Radius.md
         ) {
             HStack(spacing: TokenPilotDesign.Spacing.md) {
-                Image(systemName: isSnoozed ? "bell.slash" : "bell.badge")
-                    .font(TokenPilotDesign.Typography.captionStrong)
-                    .foregroundStyle(isSnoozed ? TokenPilotDesign.status(.warning) : TokenPilotDesign.text(.secondary))
-                    .accessibilityHidden(true)
+                ZStack {
+                    Circle()
+                        .fill(bellColor.opacity(colorScheme == .dark ? 0.16 : 0.12))
+                        .frame(width: 26, height: 26)
+                    Image(systemName: isSnoozed ? "bell.slash.fill" : "bell.badge.fill")
+                        .font(TokenPilotDesign.Typography.captionStrong)
+                        .foregroundStyle(bellColor)
+                }
+                .accessibilityHidden(true)
 
                 Text(text)
                     .font(TokenPilotDesign.Typography.caption)
                     .monospacedDigit()
-                    .foregroundStyle(TokenPilotDesign.text(.secondary))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.72)
+                    .foregroundStyle(palette.text(.secondary))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.75)
 
                 Spacer(minLength: 0)
 

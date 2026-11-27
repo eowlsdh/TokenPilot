@@ -4,6 +4,7 @@ import TokenCore
 struct HistoryRequestTrendCard: View {
     let trend: RequestHistoryTrend
     @ObservedObject var model: TokenPilotViewModel
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tokenPilotSemanticPalette) private var palette
 
     private var peakCount: Int {
@@ -51,6 +52,7 @@ struct HistoryRequestTrendCard: View {
                                             )
                                         )
                                         .frame(height: max(geometry.size.height * fillRatio(bar), bar.requestCount > 0 ? 3 : 1))
+                                        .shadow(color: palette.status(.calm).opacity(isPeak ? 0.35 : 0), radius: 4)
                                 }
                                 .frame(maxWidth: .infinity)
                             }
@@ -75,6 +77,19 @@ struct HistoryRequestTrendCard: View {
                     }
                     .padding(.top, TokenPilotDesign.Spacing.xxs)
                 }
+                .padding(10)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(
+                            colorScheme == .dark
+                                ? Color.black.opacity(0.22)
+                                : Color(red: 0.08, green: 0.14, blue: 0.28).opacity(0.03)
+                        )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(palette.borderColor().opacity(0.6), lineWidth: 0.75)
+                )
 
                 if !summaryText.isEmpty {
                     Text(summaryText)
@@ -103,6 +118,7 @@ struct HistoryMonthlyTrendCard: View {
     let bars: [MonthlyUsageBar]
     @ObservedObject var model: TokenPilotViewModel
     @State private var hoveredMonthLabel: String?
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tokenPilotSemanticPalette) private var palette
 
     private var peakTokens: Int {
@@ -152,6 +168,19 @@ struct HistoryMonthlyTrendCard: View {
                     }
                     .frame(height: 44)
                 }
+                .padding(10)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(
+                            colorScheme == .dark
+                                ? Color.black.opacity(0.22)
+                                : Color(red: 0.08, green: 0.14, blue: 0.28).opacity(0.03)
+                        )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(palette.borderColor().opacity(0.6), lineWidth: 0.75)
+                )
 
                 Text(summaryText)
                     .font(TokenPilotDesign.Typography.caption)
@@ -257,6 +286,7 @@ struct HistoryHourlyActivityCard: View {
     let summary: HourlyActivitySummary
     @ObservedObject var model: TokenPilotViewModel
     @State private var hoveredHour: Int?
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
@@ -304,6 +334,10 @@ struct HistoryHourlyActivityCard: View {
                                 )
                                 .frame(maxWidth: .infinity)
                                 .frame(height: hourHeight(bucket, peak: peak))
+                                .shadow(
+                                    color: isHovered ? palette.status(.calm).opacity(0.45) : .clear,
+                                    radius: 4
+                                )
                                 .contentShape(Rectangle())
                                 .onHover { hovering in
                                     hoveredHour = hovering ? bucket.hour : (hoveredHour == bucket.hour ? nil : hoveredHour)
@@ -336,6 +370,19 @@ struct HistoryHourlyActivityCard: View {
                     }
                     .padding(.top, TokenPilotDesign.Spacing.xxs)
                 }
+                .padding(10)
+                .background(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(
+                            colorScheme == .dark
+                                ? Color.black.opacity(0.22)
+                                : Color(red: 0.08, green: 0.14, blue: 0.28).opacity(0.03)
+                        )
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .stroke(palette.borderColor().opacity(0.6), lineWidth: 0.75)
+                )
 
                 Text(model.t("Hours in local time."))
                     .font(TokenPilotDesign.Typography.caption)

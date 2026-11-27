@@ -3,6 +3,7 @@ import TokenCore
 
 struct HistoryUsageSummaryCard: View {
     @ObservedObject var model: TokenPilotViewModel
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
@@ -29,7 +30,7 @@ struct HistoryUsageSummaryCard: View {
                     )
                 }
 
-                HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
+                HStack(alignment: .center, spacing: TokenPilotDesign.Spacing.md) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.t("Total tokens"))
                             .font(TokenPilotDesign.Typography.micro)
@@ -37,10 +38,20 @@ struct HistoryUsageSummaryCard: View {
                             .lineLimit(1)
 
                         Text(TokenPilotFormatters.compactNumber(metrics.totalTokens))
-                            .font(TokenPilotDesign.Typography.summaryHero)
+                            .font(TokenPilotDesign.Typography.summaryStage)
+                            .tracking(-1.0)
                             .monospacedDigit()
                             .contentTransition(.numericText())
-                            .foregroundStyle(palette.text(.primary))
+                            .foregroundStyle(
+                                LinearGradient(
+                                    colors: [
+                                        colorScheme == .dark ? Color.white.opacity(0.96) : palette.text(.primary),
+                                        heroGlow
+                                    ],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                     }
@@ -61,6 +72,16 @@ struct HistoryUsageSummaryCard: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(
+                        Capsule()
+                            .fill(colorScheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.04))
+                    )
+                    .overlay(
+                        Capsule()
+                            .stroke(palette.borderColor(), lineWidth: 0.75)
+                    )
                 }
 
                 CockpitTokenCompositionBar(
