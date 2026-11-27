@@ -20,14 +20,22 @@ public final class DataSourceConnectionService: @unchecked Sendable {
     }
 
     public func checkAll(settings: AppSettings) async -> [ProviderDataSource] {
+        await checkAll(settings: settings, existingSnapshots: [:])
+    }
+
+    public func checkAll(settings: AppSettings, existingSnapshots: [Provider: ProviderSnapshot]) async -> [ProviderDataSource] {
         var sources: [ProviderDataSource] = []
         for provider in Provider.allCases {
-            sources.append(await check(settings: settings, provider: provider))
+            sources.append(await check(settings: settings, provider: provider, existingSnapshot: existingSnapshots[provider]))
         }
         return sources
     }
 
     public func check(settings: AppSettings, provider: Provider) async -> ProviderDataSource {
+        await check(settings: settings, provider: provider, existingSnapshot: nil)
+    }
+
+    public func check(settings: AppSettings, provider: Provider, existingSnapshot: ProviderSnapshot?) async -> ProviderDataSource {
         if provider == .xai {
             return classifyXAI(settings: settings)
         }
@@ -50,9 +58,14 @@ public final class DataSourceConnectionService: @unchecked Sendable {
         case .claude:
             let projectRoots = claudeProjectRoots(from: candidates)
             let useProjectFallback = shouldUseClaudeProjectFallback(settings: settings)
-            let snapshot = await ClaudeStatuslineAdapter(
-                fallbackProjectRoots: useProjectFallback && !projectRoots.isEmpty ? projectRoots : nil
-            ).snapshot(settings: settings)
+            let snapshot: ProviderSnapshot
+            if let existingSnapshot {
+                snapshot = existingSnapshot
+            } else {
+                snapshot = await ClaudeStatuslineAdapter(
+                    fallbackProjectRoots: useProjectFallback && !projectRoots.isEmpty ? projectRoots : nil
+                ).snapshot(settings: settings)
+            }
             return classifyFileBackedProvider(
                 provider: provider,
                 settings: settings,
@@ -62,7 +75,12 @@ public final class DataSourceConnectionService: @unchecked Sendable {
             )
         case .gemini:
             let geminiSources = geminiInputURLs(from: candidates)
-            let snapshot = await GeminiTelemetryAdapter(logURLs: geminiSources).snapshot(settings: settings)
+            let snapshot: ProviderSnapshot
+            if let existingSnapshot {
+                snapshot = existingSnapshot
+            } else {
+                snapshot = await GeminiTelemetryAdapter(logURLs: geminiSources).snapshot(settings: settings)
+            }
             return classifyFileBackedProvider(
                 provider: provider,
                 settings: settings,
@@ -72,7 +90,12 @@ public final class DataSourceConnectionService: @unchecked Sendable {
             )
         case .codex:
             let roots = codexSessionRoots(from: candidates)
-            let snapshot = await CodexLocalSessionAdapter(sessionRoots: roots.isEmpty ? nil : roots).snapshot(settings: settings)
+            let snapshot: ProviderSnapshot
+            if let existingSnapshot {
+                snapshot = existingSnapshot
+            } else {
+                snapshot = await CodexLocalSessionAdapter(sessionRoots: roots.isEmpty ? nil : roots).snapshot(settings: settings)
+            }
             return classifyCodex(settings: settings, candidates: candidates, snapshot: snapshot)
         case .deepseek:
             return classifyDeepSeek(settings: settings)
@@ -81,10 +104,15 @@ public final class DataSourceConnectionService: @unchecked Sendable {
         case .opencode:
             let databases = openCodeDatabaseURLs(from: candidates)
             let legacyRoots = openCodeLegacyRoots(from: candidates)
-            let snapshot = await OpenCodeSessionAdapter(
-                databaseURLs: databases.isEmpty ? nil : databases,
-                legacyMessageRoots: legacyRoots.isEmpty ? nil : legacyRoots
-            ).snapshot(settings: settings)
+            let snapshot: ProviderSnapshot
+            if let existingSnapshot {
+                snapshot = existingSnapshot
+            } else {
+                snapshot = await OpenCodeSessionAdapter(
+                    databaseURLs: databases.isEmpty ? nil : databases,
+                    legacyMessageRoots: legacyRoots.isEmpty ? nil : legacyRoots
+                ).snapshot(settings: settings)
+            }
             return classifyFileBackedProvider(
                 provider: provider,
                 settings: settings,
@@ -94,9 +122,14 @@ public final class DataSourceConnectionService: @unchecked Sendable {
             )
         case .kiro:
             let roots = kiroSessionRoots(from: candidates)
-            let snapshot = await KiroLocalSessionAdapter(
-                sessionRoots: roots.isEmpty ? nil : roots
-            ).snapshot(settings: settings)
+            let snapshot: ProviderSnapshot
+            if let existingSnapshot {
+                snapshot = existingSnapshot
+            } else {
+                snapshot = await KiroLocalSessionAdapter(
+                    sessionRoots: roots.isEmpty ? nil : roots
+                ).snapshot(settings: settings)
+            }
             return classifyFileBackedProvider(
                 provider: provider,
                 settings: settings,
@@ -106,9 +139,14 @@ public final class DataSourceConnectionService: @unchecked Sendable {
             )
         case .commandcode:
             let roots = commandCodeProjectRoots(from: candidates)
-            let snapshot = await CommandCodeLocalSessionAdapter(
-                projectRoots: roots.isEmpty ? nil : roots
-            ).snapshot(settings: settings)
+            let snapshot: ProviderSnapshot
+            if let existingSnapshot {
+                snapshot = existingSnapshot
+            } else {
+                snapshot = await CommandCodeLocalSessionAdapter(
+                    projectRoots: roots.isEmpty ? nil : roots
+                ).snapshot(settings: settings)
+            }
             return classifyFileBackedProvider(
                 provider: provider,
                 settings: settings,

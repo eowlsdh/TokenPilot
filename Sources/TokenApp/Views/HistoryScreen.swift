@@ -104,22 +104,21 @@ struct HistoryScreen: View {
                 )
                 .accessibilityAddTraits(.isHeader)
 
-                Picker(
-                    model.t("Period"),
+                CockpitPeriodSwitcher(
                     selection: Binding(
                         get: { model.selectedHistoryPeriod },
                         set: { model.selectHistoryPeriod($0) }
                     )
-                ) {
+                ) { current, select in
                     ForEach(HistoryPeriod.allCases) { period in
-                        Text(model.t(period.label)).tag(period)
+                        CockpitPeriodButton(
+                            title: model.t(period.label),
+                            isSelected: current == period,
+                            action: { select(period) }
+                        )
                     }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(height: 28)
                 .accessibilityLabel(model.t("Period"))
-                .focusable()
 
                 if model.availableHistoryProviders.count > 1 || model.selectedHistoryProvider != nil {
                     historyProviderFilterBar
@@ -248,19 +247,12 @@ struct HistoryScreen: View {
     @ViewBuilder
     private func historyFilterButton(provider: Provider?, label: String) -> some View {
         let isSelected = model.selectedHistoryProvider == provider
-        if isSelected {
-            Button(label) {
-                model.selectHistoryProvider(provider)
-            }
-            .tokenPilotProminentGlassButton(tint: TokenPilotDesign.trust)
-            .controlSize(.small)
-        } else {
-            Button(label) {
-                model.selectHistoryProvider(provider)
-            }
-            .tokenPilotGlassButton()
-            .controlSize(.small)
-        }
+        CockpitFilterPill(
+            title: label,
+            accentColor: provider.map { TokenPilotDesign.accent(for: $0) },
+            isSelected: isSelected,
+            action: { model.selectHistoryProvider(provider) }
+        )
     }
 }
 
@@ -349,9 +341,10 @@ struct CurrentCapacitySignalCard: View {
             }
 
             if let progressPercent = item.progressPercent {
-                ProgressLine(
+                CockpitSegmentedBar(
                     percent: progressPercent,
                     color: item.progressColor,
+                    height: 6,
                     accessibilityLabel: item.title(language: model.settings.localization.language),
                     accessibilityValue: item.progressAccessibilityValue(language: model.settings.localization.language)
                 )
@@ -452,22 +445,12 @@ struct CurrentCapacitySignalCard: View {
     @ViewBuilder
     private func actionControl(for item: CapacityDisplayItem) -> some View {
         if actionIsButton(item) {
-            Button {
-                performAction(for: item)
-            } label: {
-                Label {
-                    Text(actionTitle(for: item))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.78)
-                } icon: {
-                    Image(systemName: actionIcon(for: item))
-                }
-                .font(TokenPilotDesign.Typography.micro)
-            }
-            .tokenPilotGlassButton()
-            .controlSize(.small)
+            CockpitActionButton(
+                title: actionTitle(for: item),
+                systemImage: actionIcon(for: item),
+                action: { performAction(for: item) }
+            )
             .accessibilityLabel("\(model.t("Action")): \(actionTitle(for: item))")
-            .focusable()
         }
     }
 
@@ -482,7 +465,6 @@ struct CurrentCapacitySignalCard: View {
             "\(model.t("Action")): \(actionTitle(for: item))"
         ].joined(separator: ", ")
     }
-
 
     private func actionIcon(for item: CapacityDisplayItem) -> String {
         switch item.assessment.actionKey {
@@ -625,9 +607,10 @@ struct HistoryLimitSignalRow: View {
                 }
             }
 
-            ProgressLine(
+            CockpitSegmentedBar(
                 percent: shownPercent,
                 color: TokenPilotDesign.riskColor(sample.usedPercent),
+                height: 6,
                 accessibilityLabel: limitTitle,
                 accessibilityValue: progressAccessibilityValue
             )
@@ -695,6 +678,7 @@ struct HistorySevenDayTrendCard: View {
     let bars: [DailyUsageBar]
     @ObservedObject var model: TokenPilotViewModel
     @State private var hoveredBarID: String?
+    @Environment(\.tokenPilotSemanticPalette) private var palette
 
     private var peakTokens: Int {
         max(bars.map(\.tokens).max() ?? 0, 1)
@@ -710,11 +694,11 @@ struct HistorySevenDayTrendCard: View {
 
     var body: some View {
         GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
-            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.lg) {
+            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
                 HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
                     Label(model.t("Last 7 days"), systemImage: "chart.bar")
                         .font(TokenPilotDesign.Typography.cardTitle)
-                        .foregroundStyle(TokenPilotDesign.textPrimary)
+                        .foregroundStyle(palette.text(.primary))
                         .lineLimit(1)
 
                     Spacer(minLength: 0)
@@ -739,12 +723,12 @@ struct HistorySevenDayTrendCard: View {
                         }
                     }
                 }
-                .frame(height: 38)
+                .frame(height: 50)
 
                 Text(summaryText)
                     .font(TokenPilotDesign.Typography.caption)
                     .monospacedDigit()
-                    .foregroundStyle(hoveredBar == nil ? TokenPilotDesign.textSecondary : TokenPilotDesign.textPrimary)
+                    .foregroundStyle(hoveredBar == nil ? palette.text(.secondary) : palette.text(.primary))
                     .lineLimit(1)
             }
         }
@@ -775,6 +759,7 @@ struct HistorySevenDayTrendCard: View {
 
 private struct HistoryTrendBar: View {
     @Environment(\.tokenPilotLanguage) private var language
+    @Environment(\.tokenPilotSemanticPalette) private var palette
     let bar: DailyUsageBar
     let peakTokens: Int
     let isPeak: Bool
@@ -783,243 +768,45 @@ private struct HistoryTrendBar: View {
     private var fillRatio: Double {
         // Keep a visible floor so an active-but-tiny day is never mistaken for an idle day.
         guard bar.tokens > 0 else { return 0 }
-        return max(Double(bar.tokens) / Double(peakTokens), 0.06)
+        return max(Double(bar.tokens) / Double(peakTokens), 0.08)
     }
 
     var body: some View {
-        VStack(spacing: TokenPilotDesign.Spacing.xxs) {
+        VStack(spacing: 0) {
             GeometryReader { geometry in
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
                     RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
                         .fill(barFill)
-                        .frame(height: max(geometry.size.height * fillRatio, bar.tokens > 0 ? 2 : 1))
+                        .frame(height: max(geometry.size.height * fillRatio, bar.tokens > 0 ? 3 : 1))
                 }
                 .frame(maxWidth: .infinity)
             }
 
+            Rectangle()
+                .fill(palette.separatorColor)
+                .frame(height: 0.5)
+                .padding(.top, 2)
+
             Text(LocalizedDateLabels.weekday(englishAbbreviation: bar.dayLabel, language: language))
                 .font(TokenPilotDesign.Typography.micro)
-                .foregroundStyle(isHovered ? TokenPilotDesign.textPrimary : TokenPilotDesign.textSecondary)
+                .foregroundStyle(isHovered ? palette.text(.primary) : palette.text(.secondary))
                 .lineLimit(1)
+                .padding(.top, TokenPilotDesign.Spacing.xxs)
         }
         .frame(maxWidth: .infinity)
+        .background(
+            RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xs, style: .continuous)
+                .fill(isHovered ? palette.surface(.chip).opacity(0.55) : Color.clear)
+        )
         .contentShape(Rectangle())
     }
 
     private var barFill: Color {
         if isHovered {
-            return TokenPilotDesign.calm
+            return palette.status(.calm)
         }
-        return isPeak ? TokenPilotDesign.calm : TokenPilotDesign.trust.opacity(0.55)
-    }
-}
-
-struct HistoryRequestTrendCard: View {
-    let trend: RequestHistoryTrend
-    @ObservedObject var model: TokenPilotViewModel
-
-    private var peakCount: Int {
-        max(trend.days.map(\.requestCount).max() ?? 0, 1)
-    }
-
-    var body: some View {
-        GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
-            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.lg) {
-                HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
-                    Label(model.t("Requests trend"), systemImage: "bolt.badge.clock")
-                        .font(TokenPilotDesign.Typography.cardTitle)
-                        .foregroundStyle(TokenPilotDesign.textPrimary)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 0)
-
-                    Text(TokenPilotFormatters.compactNumber(trend.totalRequests))
-                        .font(TokenPilotDesign.Typography.metricCompact)
-                        .monospacedDigit()
-                        .foregroundStyle(TokenPilotDesign.textSecondary)
-                        .lineLimit(1)
-                }
-
-                HStack(alignment: .bottom, spacing: TokenPilotDesign.Spacing.sm) {
-                    ForEach(trend.days) { bar in
-                        VStack(spacing: TokenPilotDesign.Spacing.xxs) {
-                            GeometryReader { geometry in
-                                VStack(spacing: 0) {
-                                    Spacer(minLength: 0)
-                                    RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
-                                        .fill(bar.requestCount == peakCount && bar.requestCount > 0 ? TokenPilotDesign.calm : TokenPilotDesign.trust.opacity(0.55))
-                                        .frame(height: max(geometry.size.height * fillRatio(bar), bar.requestCount > 0 ? 2 : 1))
-                                }
-                                .frame(maxWidth: .infinity)
-                            }
-
-                            Text(LocalizedDateLabels.weekday(englishAbbreviation: bar.dayLabel, language: model.settings.localization.language))
-                                .font(TokenPilotDesign.Typography.micro)
-                                .foregroundStyle(TokenPilotDesign.textSecondary)
-                                .lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                }
-                .frame(height: 38)
-
-                if !summaryText.isEmpty {
-                    Text(summaryText)
-                        .font(TokenPilotDesign.Typography.caption)
-                        .foregroundStyle(TokenPilotDesign.textSecondary)
-                        .lineLimit(1)
-                }
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(model.t("Requests trend")), \(TokenPilotFormatters.compactNumber(trend.totalRequests))")
-    }
-
-    private func fillRatio(_ bar: DailyRequestBar) -> Double {
-        guard bar.requestCount > 0 else { return 0 }
-        return max(Double(bar.requestCount) / Double(peakCount), 0.06)
-    }
-
-    private var summaryText: String {
-        guard let peak = trend.peakDayLabel else { return "" }
-        return "\(model.t("Peak")): \(LocalizedDateLabels.weekday(englishAbbreviation: peak, language: model.settings.localization.language))"
-    }
-}
-
-struct HistoryMonthlyTrendCard: View {
-    let bars: [MonthlyUsageBar]
-    @ObservedObject var model: TokenPilotViewModel
-    @State private var hoveredMonthLabel: String?
-
-    private var peakTokens: Int {
-        max(bars.map(\.tokens).max() ?? 0, 1)
-    }
-
-    private var total: Int {
-        bars.reduce(0) { $0 + $1.tokens }
-    }
-
-    private var activeMonths: Int {
-        bars.filter { $0.tokens > 0 }.count
-    }
-
-    var body: some View {
-        GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
-            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.lg) {
-                HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
-                    Label(model.t("Monthly trend"), systemImage: "chart.bar.xaxis")
-                        .font(TokenPilotDesign.Typography.cardTitle)
-                        .foregroundStyle(TokenPilotDesign.textPrimary)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 0)
-
-                    SemanticChip(
-                        label: TokenPilotFormatters.compactNumber(total),
-                        systemImage: "number",
-                        role: .neutral
-                    )
-                }
-
-                // Twelve bars share the card's width. In a horizontal scroll view each sized itself to
-                // its label ("10월 '25"), nine fitted, and the rest ran off the card with no visible
-                // way to scroll to them.
-                HStack(alignment: .bottom, spacing: TokenPilotDesign.Spacing.xs) {
-                    ForEach(bars) { bar in
-                        HistoryMonthlyBar(
-                            bar: bar,
-                            peakTokens: peakTokens,
-                            isPeak: bar.tokens == peakTokens && bar.tokens > 0,
-                            isHovered: hoveredMonthLabel == bar.monthLabel,
-                            model: model
-                        )
-                        .onHover { hovering in
-                            hoveredMonthLabel = hovering ? bar.monthLabel : (hoveredMonthLabel == bar.monthLabel ? nil : hoveredMonthLabel)
-                        }
-                    }
-                }
-                .frame(height: 38)
-
-                Text(summaryText)
-                    .font(TokenPilotDesign.Typography.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(hoveredBar == nil ? TokenPilotDesign.textSecondary : TokenPilotDesign.textPrimary)
-                    .lineLimit(1)
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(accessibilitySummary)
-    }
-
-    private var hoveredBar: MonthlyUsageBar? {
-        guard let hoveredMonthLabel else { return nil }
-        return bars.first { $0.monthLabel == hoveredMonthLabel }
-    }
-
-    private var summaryText: String {
-        if let bar = hoveredBar {
-            return "\(bar.monthLabel) · \(TokenPilotFormatters.compactNumber(bar.tokens)) \(model.t("tok"))"
-        }
-        return "\(activeMonths)/\(bars.count) \(model.t("active months"))"
-    }
-
-    private var accessibilitySummary: String {
-        let detail = bars
-            .map { "\($0.monthLabel) \(TokenPilotFormatters.compactNumber($0.tokens))" }
-            .joined(separator: ", ")
-        return "\(model.t("Monthly trend")), \(TokenPilotFormatters.compactNumber(total)), \(detail)"
-    }
-}
-
-private struct HistoryMonthlyBar: View {
-    let bar: MonthlyUsageBar
-    let peakTokens: Int
-    let isPeak: Bool
-    var isHovered: Bool = false
-    /// The year is spelled only at January, where it changes; on the first bar it did not fit.
-    var showsYear = false
-    @ObservedObject var model: TokenPilotViewModel
-
-    private var fillRatio: Double {
-        guard bar.tokens > 0 else { return 0 }
-        return max(Double(bar.tokens) / Double(peakTokens), 0.06)
-    }
-
-    var body: some View {
-        VStack(spacing: TokenPilotDesign.Spacing.xxs) {
-            GeometryReader { geometry in
-                VStack(spacing: 0) {
-                    Spacer(minLength: 0)
-                    RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
-                        .fill((isHovered || isPeak) ? TokenPilotDesign.calm : TokenPilotDesign.trust.opacity(0.55))
-                        .frame(height: max(geometry.size.height * fillRatio, bar.tokens > 0 ? 2 : 1))
-                }
-                .frame(maxWidth: .infinity)
-            }
-
-            Text(monthLabelText)
-                .font(TokenPilotDesign.Typography.micro)
-                .foregroundStyle(isHovered ? TokenPilotDesign.textPrimary : TokenPilotDesign.textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .frame(maxWidth: .infinity)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(bar.monthLabel), \(TokenPilotFormatters.compactNumber(bar.tokens)) \(model.t("tok"))")
-    }
-
-    private var monthLabelText: String {
-        let parts = bar.monthLabel.split(separator: "-")
-        guard parts.count == 2, let year = parts.first, let month = parts.last else { return bar.monthLabel }
-        let shortMonth = monthName(Int(month))
-        return showsYear || Int(month) == 1 ? "\(shortMonth) '\(year.suffix(2))" : shortMonth
-    }
-
-    private func monthName(_ month: Int?) -> String {
-        LocalizedDateLabels.monthAbbreviation(monthNumber: month, language: model.settings.localization.language)
+        return isPeak ? palette.status(.calm) : palette.status(.trust).opacity(0.62)
     }
 }
 
@@ -1027,13 +814,12 @@ struct HistoryHeatmapCard: View {
     let cells: [UsageHeatCell]
     @ObservedObject var model: TokenPilotViewModel
     @State private var hoveredCell: UsageHeatCell?
+    @Environment(\.tokenPilotSemanticPalette) private var palette
 
     private var grid: [[UsageHeatCell]] {
         guard !cells.isEmpty else { return [] }
         let calendar = Calendar.current
         // Group by ISO week so columns are Mon..Sun like GitHub's contribution graph.
-        // One shared formatter and one keyed lookup. This built a DateFormatter per cell and, for
-        // each of the 84 slots, flattened every group and scanned it — on every body pass.
         let grouped = Dictionary(grouping: cells) { cell -> Date in
             let date = Self.dateFormatter.date(from: cell.dateKey) ?? Date()
             return calendar.date(from: calendar.dateComponents([.yearForWeekOfYear, .weekOfYear], from: date)) ?? date
@@ -1063,31 +849,36 @@ struct HistoryHeatmapCard: View {
         let weeks = grid
         return GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
             VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
-                HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
+                HStack(alignment: .center, spacing: TokenPilotDesign.Spacing.md) {
                     Label(model.t("Activity heatmap"), systemImage: "square.grid.3x3.fill")
                         .font(TokenPilotDesign.Typography.cardTitle)
-                        .foregroundStyle(TokenPilotDesign.textPrimary)
+                        .foregroundStyle(palette.text(.primary))
                         .lineLimit(1)
 
                     Spacer(minLength: 0)
 
-                    Picker(model.t("Heatmap range"), selection: $model.heatmapWeeks) {
-                        Text(String(format: model.t("%dw"), 4)).tag(4)
-                        Text(String(format: model.t("%dw"), 8)).tag(8)
-                        Text(String(format: model.t("%dw"), 12)).tag(12)
+                    CockpitPeriodSwitcher(
+                        selection: $model.heatmapWeeks,
+                        spacing: 2,
+                        padding: 2
+                    ) { current, select in
+                        ForEach([4, 8, 12], id: \.self) { weekCount in
+                            CockpitPeriodButton(
+                                title: String(format: model.t("%dw"), weekCount),
+                                isSelected: current == weekCount,
+                                height: 22,
+                                compact: true,
+                                action: { select(weekCount) }
+                            )
+                        }
                     }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .frame(maxWidth: 150)
+                    .frame(width: 126)
+                    .accessibilityLabel(model.t("Heatmap range"))
                 }
 
                 if weeks.isEmpty {
                     EmptyInlineState(text: model.t("Local activity, not provider quota"))
                 } else {
-                    // Columns share the card's width, cells square up to 20 pt. Fixed 9 pt cells in a
-                    // scroll view left 60% of the card empty, and each month label, squeezed into
-                    // its 9 pt column, showed only "…". A label now runs on over the columns after
-                    // it, which are blank until the next month starts.
                     HStack(alignment: .top, spacing: TokenPilotDesign.Spacing.xxs) {
                         ForEach(weeks.indices, id: \.self) { column in
                             VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.xxs) {
@@ -1102,13 +893,25 @@ struct HistoryHeatmapCard: View {
                         }
                     }
 
-                    Text(heatmapSummaryText)
-                        .font(TokenPilotDesign.Typography.caption)
-                        .monospacedDigit()
-                        .foregroundStyle(hoveredCell == nil ? TokenPilotDesign.textTertiary : TokenPilotDesign.textPrimary)
-                        .lineLimit(1)
-                }
+                    HStack(spacing: TokenPilotDesign.Spacing.md) {
+                        Text(heatmapSummaryText)
+                            .font(TokenPilotDesign.Typography.caption)
+                            .monospacedDigit()
+                            .foregroundStyle(hoveredCell == nil ? palette.text(.tertiary) : palette.text(.primary))
+                            .lineLimit(1)
 
+                        Spacer(minLength: 0)
+
+                        HStack(spacing: 3) {
+                            ForEach(0..<5, id: \.self) { level in
+                                RoundedRectangle(cornerRadius: 1.5, style: .continuous)
+                                    .fill(heatColor(level: level))
+                                    .frame(width: 7, height: 7)
+                            }
+                        }
+                        .accessibilityHidden(true)
+                    }
+                }
             }
         }
         .accessibilityElement(children: .combine)
@@ -1137,7 +940,7 @@ struct HistoryHeatmapCard: View {
         } else {
             Text(month ?? "")
                 .font(TokenPilotDesign.Typography.axis)
-                .foregroundStyle(TokenPilotDesign.textTertiary)
+                .foregroundStyle(palette.text(.tertiary))
                 .lineLimit(1)
         }
     }
@@ -1166,7 +969,7 @@ struct HistoryHeatmapCard: View {
                 .fill(heatColor(level: cell.level))
                 .overlay(
                     RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
-                        .stroke(TokenPilotDesign.textPrimary.opacity(isHovered ? 0.85 : 0), lineWidth: 1)
+                        .stroke(palette.text(.primary).opacity(isHovered ? 0.85 : 0), lineWidth: 1)
                 )
                 .aspectRatio(1, contentMode: .fit)
                 .onHover { hovering in
@@ -1175,146 +978,23 @@ struct HistoryHeatmapCard: View {
                 .help("\(cell.dateKey): \(TokenPilotFormatters.compactNumber(cell.tokens)) tok")
         } else {
             RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
-                .fill(TokenPilotDesign.surface(.separator).opacity(0.4))
+                .fill(palette.surface(.separator).opacity(0.4))
                 .aspectRatio(1, contentMode: .fit)
         }
     }
 
     private func heatColor(level: Int) -> Color {
         switch level {
-        case 0: return TokenPilotDesign.surface(.separator).opacity(0.5)
-        case 1: return TokenPilotDesign.trust.opacity(0.30)
-        case 2: return TokenPilotDesign.trust.opacity(0.50)
-        case 3: return TokenPilotDesign.trust.opacity(0.72)
-        default: return TokenPilotDesign.calm.opacity(0.85)
+        case 0: return palette.surface(.separator).opacity(0.5)
+        case 1: return palette.status(.trust).opacity(0.30)
+        case 2: return palette.status(.trust).opacity(0.50)
+        case 3: return palette.status(.trust).opacity(0.72)
+        default: return palette.status(.calm).opacity(0.85)
         }
     }
 
     private var accessibilitySummary: String {
         "\(model.t("Activity heatmap")), \(model.heatmapWeeks)w, \(TokenPilotFormatters.compactNumber(totalTokens)) tok"
-    }
-}
-
-    struct HistoryModelBreakdownCard: View {
-        let shares: [ModelUsageShare]
-        @ObservedObject var model: TokenPilotViewModel
-
-        @State private var showingAllModels = false
-    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
-    @Environment(\.tokenPilotReduceMotionOverride) private var reduceMotionOverride
-
-    private var reduceMotion: Bool {
-        reduceMotionOverride ?? systemReduceMotion
-    }
-
-        private var visibleShares: [ModelUsageShare] {
-            showingAllModels ? Array(shares.prefix(12)) : Array(shares.prefix(4))
-        }
-
-        private var hasMore: Bool { shares.count > 4 }
-
-    var body: some View {
-        GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
-            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.lg) {
-                HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
-                    Label(model.t("Models"), systemImage: "cpu")
-                        .font(TokenPilotDesign.Typography.cardTitle)
-                        .foregroundStyle(TokenPilotDesign.textPrimary)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 0)
-
-                    SemanticChip(
-                        label: "\(shares.count)",
-                        systemImage: "list.number",
-                        role: .neutral
-                    )
-                }
-
-                VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
-                    ForEach(visibleShares) { share in
-                        HistoryModelRow(share: share, model: model)
-                    }
-                }
-
-                if hasMore {
-                    // A text-only 11pt strip that the keyboard never reached and that animated under
-                    // Reduce Motion: the rows past the fifth were unreachable without a trackpad.
-                    Button {
-                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) { showingAllModels.toggle() }
-                    } label: {
-                        Text(showingAllModels ? model.t("Show fewer models") : model.t("Show all models"))
-                            .padding(.vertical, TokenPilotDesign.Spacing.sm)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .font(TokenPilotDesign.Typography.caption)
-                    .foregroundStyle(TokenPilotDesign.calm)
-                    .focusable()
-                }
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(model.t("Models"))
-    }
-}
-
-private struct HistoryModelRow: View {
-    let share: ModelUsageShare
-    @ObservedObject var model: TokenPilotViewModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.xs) {
-            HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.sm) {
-                Circle()
-                    .fill(TokenPilotDesign.accent(for: share.provider))
-                    .frame(width: 7, height: 7)
-
-                Text(share.model)
-                    .font(TokenPilotDesign.Typography.label)
-                    .foregroundStyle(TokenPilotDesign.textPrimary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-
-                Spacer(minLength: TokenPilotDesign.Spacing.sm)
-
-                Text(TokenPilotFormatters.compactNumber(share.tokens))
-                    .font(TokenPilotDesign.Typography.metric)
-                    .monospacedDigit()
-                    .foregroundStyle(TokenPilotDesign.textPrimary)
-            }
-
-            HStack(spacing: TokenPilotDesign.Spacing.sm) {
-                ProgressView(value: Double(share.tokenPercent), total: 100)
-                    .progressViewStyle(.linear)
-                    .tint(TokenPilotDesign.accent(for: share.provider))
-                    .frame(height: 3)
-
-                Text("\(share.tokenPercent)%")
-                    .font(TokenPilotDesign.Typography.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(TokenPilotDesign.textSecondary)
-                    .frame(width: 34, alignment: .trailing)
-            }
-
-            Text(detailText)
-                .font(TokenPilotDesign.Typography.caption)
-                .foregroundStyle(TokenPilotDesign.textSecondary)
-                .lineLimit(1)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(share.model), \(share.tokenPercent)%, \(detailText)")
-    }
-
-    private var detailText: String {
-        var parts = [
-            model.providerDisplayName(share.provider),
-            "\(share.requestCount) \(model.t("Requests"))"
-        ]
-        if let cost = share.estimatedCostUSD, cost > 0 {
-            parts.append("\(model.formattedCost(cost)) \(model.t("est."))")
-        }
-        return parts.joined(separator: " · ")
     }
 }
 
@@ -1325,6 +1005,7 @@ struct HistoryProjectBreakdownCard: View {
     @State private var showingAllProjects = false
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.tokenPilotReduceMotionOverride) private var reduceMotionOverride
+    @Environment(\.tokenPilotSemanticPalette) private var palette
 
     private var reduceMotion: Bool {
         reduceMotionOverride ?? systemReduceMotion
@@ -1342,7 +1023,7 @@ struct HistoryProjectBreakdownCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
                     Label(model.t("Projects"), systemImage: "folder")
                         .font(TokenPilotDesign.Typography.cardTitle)
-                        .foregroundStyle(TokenPilotDesign.textPrimary)
+                        .foregroundStyle(palette.text(.primary))
                         .lineLimit(1)
 
                     Spacer(minLength: 0)
@@ -1361,8 +1042,6 @@ struct HistoryProjectBreakdownCard: View {
                 }
 
                 if hasMore {
-                    // A text-only 11pt strip that the keyboard never reached and that animated under
-                    // Reduce Motion: the rows past the fifth were unreachable without a trackpad.
                     Button {
                         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.18)) { showingAllProjects.toggle() }
                     } label: {
@@ -1372,7 +1051,7 @@ struct HistoryProjectBreakdownCard: View {
                     }
                     .buttonStyle(.plain)
                     .font(TokenPilotDesign.Typography.caption)
-                    .foregroundStyle(TokenPilotDesign.calm)
+                    .foregroundStyle(palette.status(.calm))
                     .focusable()
                 }
             }
@@ -1385,17 +1064,19 @@ struct HistoryProjectBreakdownCard: View {
 private struct HistoryProjectRow: View {
     let share: ProjectUsageShare
     @ObservedObject var model: TokenPilotViewModel
+    @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
+        let accent = palette.accent(for: share.provider)
         VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.xs) {
             HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.sm) {
                 Circle()
-                    .fill(TokenPilotDesign.accent(for: share.provider))
+                    .fill(accent)
                     .frame(width: 7, height: 7)
 
                 Text(share.label)
                     .font(TokenPilotDesign.Typography.label)
-                    .foregroundStyle(TokenPilotDesign.textPrimary)
+                    .foregroundStyle(palette.text(.primary))
                     .lineLimit(1)
                     .truncationMode(.middle)
 
@@ -1404,25 +1085,29 @@ private struct HistoryProjectRow: View {
                 Text(TokenPilotFormatters.compactNumber(share.tokens))
                     .font(TokenPilotDesign.Typography.metric)
                     .monospacedDigit()
-                    .foregroundStyle(TokenPilotDesign.textPrimary)
+                    .foregroundStyle(palette.text(.primary))
             }
 
             HStack(spacing: TokenPilotDesign.Spacing.sm) {
-                ProgressView(value: Double(share.tokenPercent), total: 100)
-                    .progressViewStyle(.linear)
-                    .tint(TokenPilotDesign.accent(for: share.provider))
-                    .frame(height: 3)
+                CockpitSegmentedBar(
+                    percent: share.tokenPercent,
+                    color: accent,
+                    height: 5,
+                    showThresholdTicks: false,
+                    accessibilityLabel: share.label,
+                    accessibilityValue: "\(share.tokenPercent)%"
+                )
 
                 Text("\(share.tokenPercent)%")
                     .font(TokenPilotDesign.Typography.caption)
                     .monospacedDigit()
-                    .foregroundStyle(TokenPilotDesign.textSecondary)
+                    .foregroundStyle(palette.text(.secondary))
                     .frame(width: 34, alignment: .trailing)
             }
 
             Text(detailText)
                 .font(TokenPilotDesign.Typography.caption)
-                .foregroundStyle(TokenPilotDesign.textSecondary)
+                .foregroundStyle(palette.text(.secondary))
                 .lineLimit(1)
         }
         .accessibilityElement(children: .combine)
@@ -1438,602 +1123,6 @@ private struct HistoryProjectRow: View {
             parts.append("\(model.formattedCost(cost)) \(model.t("est."))")
         }
         return parts.joined(separator: " · ")
-    }
-}
-
-struct HistoryUsageSummaryCard: View {
-    @ObservedObject var model: TokenPilotViewModel
-
-    var body: some View {
-        GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
-            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.lg) {
-                HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
-                    Label(model.t("Usage event summary"), systemImage: "number")
-                        .font(TokenPilotDesign.Typography.cardTitle)
-                        .foregroundStyle(TokenPilotDesign.textPrimary)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 0)
-
-                    SemanticChip(
-                        label: model.t(model.selectedHistoryPeriod.label),
-                        systemImage: "calendar",
-                        role: .neutral
-                    )
-                }
-
-                LazyVGrid(
-                    columns: [
-                        GridItem(.flexible(), spacing: TokenPilotDesign.Spacing.md),
-                        GridItem(.flexible(), spacing: TokenPilotDesign.Spacing.md)
-                    ],
-                    alignment: .leading,
-                    spacing: TokenPilotDesign.Spacing.md
-                ) {
-                    HistoryUsageMetricTile(
-                        label: model.t("Total tokens"),
-                        value: TokenPilotFormatters.compactNumber(metrics.totalTokens)
-                    )
-                    HistoryUsageMetricTile(
-                        label: model.t("Requests"),
-                        value: "\(metrics.requestCount)"
-                    )
-                    HistoryUsageMetricTile(
-                        label: model.t("Input"),
-                        value: TokenPilotFormatters.compactNumber(metrics.inputTokens)
-                    )
-                    HistoryUsageMetricTile(
-                        label: model.t("Output"),
-                        value: TokenPilotFormatters.compactNumber(metrics.outputTokens)
-                    )
-                    HistoryUsageMetricTile(
-                        label: model.t("Cache tokens"),
-                        value: TokenPilotFormatters.compactNumber(metrics.cacheTokens)
-                    )
-                    HistoryUsageMetricTile(
-                        label: model.t("Est. cost"),
-                        value: model.formattedCost(metrics.estimatedCostUSD)
-                    )
-                    HistoryUsageMetricTile(
-                        label: model.t("Most used"),
-                        value: metrics.mostUsedProvider.map { model.t($0.displayName) } ?? "—"
-                    )
-                    HistoryUsageMetricTile(
-                        label: model.t("Busiest hour"),
-                        value: metrics.busiestHour.map { "\($0):00" } ?? "—"
-                    )
-                }
-
-                if let coverageStart = model.historyCoverageStart {
-                    Label(
-                        String(format: model.t("Stored history begins %@. Earlier activity is not in these totals."), coverageStart.formatted(.dateTime.month().day().hour().minute())),
-                        systemImage: "clock.arrow.circlepath"
-                    )
-                    .font(TokenPilotDesign.Typography.caption)
-                    .foregroundStyle(TokenPilotDesign.text(.secondary))
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(model.t("Usage event summary"))
-        .accessibilityValue(accessibilitySummary)
-    }
-
-    private var metrics: UsageMetrics {
-        model.historyUsage.metrics
-    }
-
-    private var accessibilitySummary: String {
-        let mostUsed = metrics.mostUsedProvider.map { model.t($0.displayName) } ?? model.t("No data")
-        let busiestHour = metrics.busiestHour.map { "\($0):00" } ?? model.t("No data")
-        return [
-            "\(model.t("Period")) \(model.t(model.selectedHistoryPeriod.label))",
-            "\(model.t("Total tokens")) \(TokenPilotFormatters.compactNumber(metrics.totalTokens))",
-            "\(model.t("Input")) \(TokenPilotFormatters.compactNumber(metrics.inputTokens))",
-            "\(model.t("Output")) \(TokenPilotFormatters.compactNumber(metrics.outputTokens))",
-            "\(model.t("Cache tokens")) \(TokenPilotFormatters.compactNumber(metrics.cacheTokens))",
-            "\(model.t("Requests")) \(metrics.requestCount)",
-            "\(model.t("Most used")) \(mostUsed)",
-            "\(model.t("Busiest hour")) \(busiestHour)"
-        ].joined(separator: ", ")
-    }
-}
-
-struct HistoryHourlyActivityCard: View {
-    let summary: HourlyActivitySummary
-    @ObservedObject var model: TokenPilotViewModel
-
-    var body: some View {
-        GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
-            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
-                HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
-                    Label(model.t("Hourly activity"), systemImage: "clock.badge")
-                        .font(TokenPilotDesign.Typography.cardTitle)
-                        .foregroundStyle(TokenPilotDesign.textPrimary)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 0)
-
-                    if let peakHour = summary.peakHour {
-                        Text("\(model.t("Peak")) \(peakHour):00")
-                            .font(TokenPilotDesign.Typography.metricSmall)
-                            .monospacedDigit()
-                            .foregroundStyle(TokenPilotDesign.calm)
-                            .lineLimit(1)
-                    }
-                }
-
-                let peak = summary.buckets.map(\.tokens).max() ?? 0
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .bottom, spacing: TokenPilotDesign.Spacing.xxs) {
-                        ForEach(summary.buckets, id: \.hour) { bucket in
-                            VStack(spacing: TokenPilotDesign.Spacing.xxs) {
-                                RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
-                                    .fill(hourColor(bucket, peak: peak))
-                                    .frame(width: 8, height: hourHeight(bucket, peak: peak))
-                                if bucket.hour % 6 == 0 {
-                                    Text("\(bucket.hour)")
-                                        .font(TokenPilotDesign.Typography.axis)
-                                        .foregroundStyle(TokenPilotDesign.textTertiary)
-                                        .lineLimit(1)
-                                } else {
-                                    Color.clear.frame(height: 9)
-                                }
-                            }
-                            .accessibilityElement(children: .combine)
-                            .accessibilityLabel("\(bucket.hour):00, \(TokenPilotFormatters.compactNumber(bucket.tokens)) \(model.t("tok"))")
-                        }
-                    }
-                }
-
-                Text(model.t("Hours in local time."))
-                    .font(TokenPilotDesign.Typography.caption)
-                    .foregroundStyle(TokenPilotDesign.textTertiary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-            }
-        }
-        .accessibilityElement(children: .contain)
-    }
-
-    private func hourHeight(_ bucket: HourlyActivityBucket, peak: Int) -> CGFloat {
-        guard peak > 0 else { return 2 }
-        let ratio = Double(bucket.tokens) / Double(peak)
-        return max(CGFloat(ratio) * 40, 2)
-    }
-
-    /// Intensity, not risk. The busiest hour is by definition at ratio 1.0, so painting the top of
-    /// the ramp in the danger colour meant a normal working afternoon rendered in the same red the
-    /// card above uses for "Critical" quota. This is the heatmap's ramp: it says *how much*, and
-    /// leaves *how risky* to the surfaces that actually know.
-    private func hourColor(_ bucket: HourlyActivityBucket, peak: Int) -> Color {
-        let ratio = peak > 0 ? Double(bucket.tokens) / Double(peak) : 0
-        return TokenPilotDesign.activityIntensity(ratio)
-    }
-}
-
-struct HistoryFiveHourBlocksCard: View {
-    let blocks: [FiveHourUsageBlock]
-    @ObservedObject var model: TokenPilotViewModel
-
-    var body: some View {
-        GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
-            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
-                HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
-                    Label(model.t("5-hour blocks"), systemImage: "clock.fill")
-                        .font(TokenPilotDesign.Typography.cardTitle)
-                        .foregroundStyle(TokenPilotDesign.textPrimary)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 0)
-                }
-
-                let peak = blocks.map(\.tokens).max() ?? 0
-                ForEach(Array(blocks.suffix(12).enumerated()), id: \.element.id) { index, block in
-                    HStack(alignment: .center, spacing: TokenPilotDesign.Spacing.sm) {
-                        // Proportional: "9월 28일 오후 8:00" is mostly words, and the metric face spread them.
-                        Text(blockTimeText(block.start))
-                            .font(TokenPilotDesign.Typography.captionStrong)
-                            .monospacedDigit()
-                            .foregroundStyle(TokenPilotDesign.textSecondary)
-                            .frame(width: 108, alignment: .leading)
-                            .lineLimit(1)
-
-                        GeometryReader { proxy in
-                            ZStack(alignment: .leading) {
-                                Capsule()
-                                    .fill(TokenPilotDesign.surface(.separator))
-                                    .frame(width: proxy.size.width)
-                                Capsule()
-                                    .fill(blockColor(block, peak: peak))
-                                    .frame(width: max(proxy.size.width * blockWidth(block, peak: peak), 2))
-                            }
-                        }
-                        .frame(height: 8)
-
-                        Text(TokenPilotFormatters.compactNumber(block.tokens))
-                            .font(TokenPilotDesign.Typography.metricSmall)
-                            .monospacedDigit()
-                            .foregroundStyle(TokenPilotDesign.textPrimary)
-                            .frame(width: 56, alignment: .trailing)
-                            .lineLimit(1)
-                    }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityLabel("\(blockTimeText(block.start)), \(TokenPilotFormatters.compactNumber(block.tokens)) \(model.t("tok"))")
-                }
-
-                Text(model.t("Fixed 5-hour buckets aligned to local midnight, oldest first."))
-                    .font(TokenPilotDesign.Typography.caption)
-                    .foregroundStyle(TokenPilotDesign.textTertiary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-            }
-        }
-        .accessibilityElement(children: .contain)
-    }
-
-    private func blockTimeText(_ start: Date) -> String {
-        LocalizedDateLabels.dayAndTime(for: start, language: model.settings.localization.language)
-    }
-
-    private func blockWidth(_ block: FiveHourUsageBlock, peak: Int) -> Double {
-        guard peak > 0 else { return 0 }
-        return Double(block.tokens) / Double(peak)
-    }
-
-    /// See `hourColor`: these bars report volume, and the app's risk colours belong to quota.
-    private func blockColor(_ block: FiveHourUsageBlock, peak: Int) -> Color {
-        let ratio = peak > 0 ? Double(block.tokens) / Double(peak) : 0
-        return TokenPilotDesign.activityIntensity(ratio)
-    }
-}
-
-struct HistoryCostEfficiencyCard: View {
-    let efficiency: CostEfficiencySummary
-    @ObservedObject var model: TokenPilotViewModel
-
-    var body: some View {
-        GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
-            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
-                HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
-                    Label(model.t("Cost efficiency"), systemImage: "centsign.circle")
-                        .font(TokenPilotDesign.Typography.cardTitle)
-                        .foregroundStyle(TokenPilotDesign.textPrimary)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 0)
-
-                    if let costPerRequest = efficiency.costPerRequestUSD {
-                        Text("\(model.formattedCost(costPerRequest)) / \(model.t("request"))")
-                            .font(TokenPilotDesign.Typography.metricSmall)
-                            .monospacedDigit()
-                            .foregroundStyle(TokenPilotDesign.textSecondary)
-                            .lineLimit(1)
-                    }
-                }
-
-                LazyVGrid(
-                    columns: [
-                        GridItem(.flexible(), spacing: TokenPilotDesign.Spacing.md),
-                        GridItem(.flexible(), spacing: TokenPilotDesign.Spacing.md),
-                        GridItem(.flexible(), spacing: TokenPilotDesign.Spacing.md)
-                    ],
-                    alignment: .leading,
-                    spacing: TokenPilotDesign.Spacing.md
-                ) {
-                    HistoryUsageMetricTile(
-                        label: model.t("Per request"),
-                        value: tokensPerRequestText
-                    )
-                    HistoryUsageMetricTile(
-                        label: model.t("Output share"),
-                        value: "\(outputRatioPercent)%"
-                    )
-                    HistoryUsageMetricTile(
-                        label: model.t("Total cost"),
-                        value: totalCostText
-                    )
-                }
-
-                Text(model.t("Averages over local activity; recorded cost only. Not provider quota."))
-                    .font(TokenPilotDesign.Typography.caption)
-                    .foregroundStyle(TokenPilotDesign.textTertiary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(
-            "\(model.t("Cost efficiency")), \(model.t("Per request")) \(tokensPerRequestText), " +
-            "\(model.t("Output share")) \(outputRatioPercent)%, \(model.t("Total cost")) \(totalCostText)"
-        )
-    }
-
-    private var tokensPerRequestText: String {
-        guard efficiency.requestCount > 0 else { return "—" }
-        return TokenPilotFormatters.compactNumber(Int(efficiency.tokensPerRequest.rounded())) + " " + model.t("tok")
-    }
-
-    private var outputRatioPercent: Int {
-        Int((efficiency.outputTokenRatio * 100).rounded())
-    }
-
-    private var totalCostText: String {
-        guard let total = efficiency.totalCostUSD else { return "—" }
-        return model.formattedCost(total)
-    }
-}
-
-struct HistoryBudgetHistoryCard: View {
-    let trend: BudgetHistoryTrend
-    @ObservedObject var model: TokenPilotViewModel
-
-    var body: some View {
-        GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
-            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
-                HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
-                    Label(model.t("Budget history"), systemImage: "chart.bar.fill")
-                        .font(TokenPilotDesign.Typography.cardTitle)
-                        .foregroundStyle(TokenPilotDesign.textPrimary)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 0)
-
-                    Text("\(trend.exceededCount) \(model.t("exceeded"))")
-                        .font(TokenPilotDesign.Typography.metricSmall)
-                        .monospacedDigit()
-                        .foregroundStyle(trend.exceededCount > 0 ? TokenPilotDesign.status(.warning) : TokenPilotDesign.textSecondary)
-                        .lineLimit(1)
-                }
-
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(alignment: .bottom, spacing: TokenPilotDesign.Spacing.xxs) {
-                        ForEach(trend.days) { day in
-                            VStack(spacing: TokenPilotDesign.Spacing.xxs) {
-                                RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
-                                    .fill(budgetBarColor(day))
-                                    .frame(width: 10, height: budgetBarHeight(day))
-                                Text(LocalizedDateLabels.weekday(englishAbbreviation: day.dayLabel, language: model.settings.localization.language))
-                                    .font(TokenPilotDesign.Typography.axis)
-                                    .foregroundStyle(TokenPilotDesign.textTertiary)
-                                    .lineLimit(1)
-                            }
-                            .accessibilityElement(children: .combine)
-                            .accessibilityLabel("\(day.dayLabel), \(TokenPilotFormatters.compactNumber(day.tokens)) \(model.t("tok")), \(day.percent)%")
-                        }
-                    }
-                }
-                .frame(height: 34)
-                .padding(.top, TokenPilotDesign.Spacing.xxs)
-
-                Text(model.t("Daily local tokens vs the configured daily budget. Not provider quota."))
-                    .font(TokenPilotDesign.Typography.caption)
-                    .foregroundStyle(TokenPilotDesign.textTertiary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(
-            "\(model.t("Budget history")): \(trend.exceededCount) \(model.t("exceeded")), \(trend.activeDayCount) \(model.t("active days"))"
-        )
-    }
-
-    private func budgetBarHeight(_ day: DailyBudgetUsage) -> CGFloat {
-        guard day.hasActivity else { return 2 }
-        return max(CGFloat(day.percent) * 0.3, 2)
-    }
-
-    private func budgetBarColor(_ day: DailyBudgetUsage) -> Color {
-        guard day.hasActivity else { return TokenPilotDesign.surface(.separator).opacity(0.5) }
-        if day.exceeded { return TokenPilotDesign.status(.danger) }
-        if day.percent >= 80 { return TokenPilotDesign.status(.warning) }
-        return TokenPilotDesign.trust
-    }
-}
-
-struct HistoryProviderCacheCard: View {
-    let summary: ProviderCacheEfficiencySummary
-    @ObservedObject var model: TokenPilotViewModel
-
-    var body: some View {
-        GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
-            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
-                HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
-                    Label(model.t("Cache by provider"), systemImage: "square.stack.3d.up")
-                        .font(TokenPilotDesign.Typography.cardTitle)
-                        .foregroundStyle(TokenPilotDesign.textPrimary)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 0)
-                }
-
-                VStack(spacing: TokenPilotDesign.Spacing.sm) {
-                    ForEach(summary.providers.prefix(6)) { row in
-                        providerRow(row)
-                    }
-                }
-
-                Text(model.t("Share of context reads served from cache per provider. Local activity; cache discount ratios vary by provider."))
-                    .font(TokenPilotDesign.Typography.caption)
-                    .foregroundStyle(TokenPilotDesign.textTertiary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-            }
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(model.t("Cache by provider"))
-    }
-
-    private func providerRow(_ row: ProviderCacheEfficiency) -> some View {
-        HStack(spacing: TokenPilotDesign.Spacing.sm) {
-            Text(model.providerDisplayName(row.provider))
-                .font(TokenPilotDesign.Typography.caption.weight(.semibold))
-                .lineLimit(1)
-                .frame(width: 90, alignment: .leading)
-
-            GeometryReader { proxy in
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(TokenPilotDesign.surface(.separator))
-                        .frame(width: proxy.size.width)
-                    Capsule()
-                        .fill(hitRateColor(row.hitRate))
-                        .frame(width: max(proxy.size.width * CGFloat(row.hitRate), 2))
-                }
-            }
-            .frame(height: 8)
-
-            Text("\(Int((row.hitRate * 100).rounded()))%")
-                .font(TokenPilotDesign.Typography.metricSmall)
-                .monospacedDigit()
-                .foregroundStyle(hitRateColor(row.hitRate))
-                .frame(width: 34, alignment: .trailing)
-                .lineLimit(1)
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(model.providerDisplayName(row.provider)), \(Int((row.hitRate * 100).rounded()))%")
-    }
-
-    private func hitRateColor(_ rate: Double) -> Color {
-        if rate >= 0.6 { return TokenPilotDesign.calm }
-        if rate >= 0.3 { return TokenPilotDesign.status(.warning) }
-        return TokenPilotDesign.status(.danger)
-    }
-}
-
-struct HistoryCacheEfficiencyCard: View {
-    let efficiency: CacheEfficiencySummary
-    @ObservedObject var model: TokenPilotViewModel
-
-    var body: some View {
-        GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
-            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
-                HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
-                    Label(model.t("Cache efficiency"), systemImage: "arrow.triangle.2.circlepath")
-                        .font(TokenPilotDesign.Typography.cardTitle)
-                        .foregroundStyle(TokenPilotDesign.textPrimary)
-                        .lineLimit(1)
-
-                    Spacer(minLength: 0)
-
-                    Text(hitRateText)
-                        .font(TokenPilotDesign.Typography.metricCompact)
-                        .monospacedDigit()
-                        .foregroundStyle(hitRateColor)
-                        .lineLimit(1)
-                }
-
-                ProgressLine(
-                    percent: hitRatePercent,
-                    color: hitRateColor,
-                    accessibilityLabel: model.t("Cache hit rate"),
-                    accessibilityValue: "\(hitRatePercent)%"
-                )
-
-                HStack(spacing: TokenPilotDesign.Spacing.lg) {
-                    Text("\(model.t("Read")) \(TokenPilotFormatters.compactNumber(efficiency.cacheReadTokens))")
-                    Text("\(model.t("Write")) \(TokenPilotFormatters.compactNumber(efficiency.cacheCreationTokens))")
-                }
-                .font(TokenPilotDesign.Typography.caption)
-                .monospacedDigit()
-                .foregroundStyle(TokenPilotDesign.textSecondary)
-                .lineLimit(1)
-
-                if model.cacheTrend.days.contains(where: { $0.hasActivity }) {
-                    HStack(alignment: .bottom, spacing: TokenPilotDesign.Spacing.xxs) {
-                        ForEach(model.cacheTrend.days, id: \.dayLabel) { day in
-                            VStack(spacing: TokenPilotDesign.Spacing.xxs) {
-                                RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
-                                    .fill(trendBarColor(day))
-                                    .frame(width: 10, height: trendBarHeight(day))
-                                Text(LocalizedDateLabels.weekday(englishAbbreviation: day.dayLabel, language: model.settings.localization.language))
-                                    .font(TokenPilotDesign.Typography.axis)
-                                    .foregroundStyle(TokenPilotDesign.textTertiary)
-                                    .lineLimit(1)
-                            }
-                            .accessibilityElement(children: .combine)
-                            .accessibilityLabel("\(day.dayLabel), \(Int((day.hitRate * 100).rounded()))%")
-                        }
-                    }
-                    .padding(.top, TokenPilotDesign.Spacing.xxs)
-                }
-
-                if model.cacheTrend.isDegrading {
-                    Label(model.t("Cache hit rate is degrading"), systemImage: "exclamationmark.triangle.fill")
-                        .font(TokenPilotDesign.Typography.caption.weight(.semibold))
-                        .foregroundStyle(TokenPilotDesign.status(.warning))
-                        .lineLimit(1)
-                }
-
-                Text(model.t("Share of context reads served from cache. Local activity; cache discount ratios vary by provider."))
-                    .font(TokenPilotDesign.Typography.caption)
-                    .foregroundStyle(TokenPilotDesign.textTertiary)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.8)
-            }
-        }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(
-            "\(model.t("Cache efficiency")): \(hitRateText), " +
-            "\(model.t("Read")) \(TokenPilotFormatters.compactNumber(efficiency.cacheReadTokens)), " +
-            "\(model.t("Write")) \(TokenPilotFormatters.compactNumber(efficiency.cacheCreationTokens))"
-        )
-    }
-
-    private var hitRatePercent: Int {
-        Int((efficiency.cacheHitRate * 100).rounded())
-    }
-
-    private var hitRateText: String {
-        "\(hitRatePercent)%"
-    }
-
-    private var hitRateColor: Color {
-        switch hitRatePercent {
-        case 60...: return TokenPilotDesign.calm
-        case 30..<60: return TokenPilotDesign.status(.warning)
-        default: return TokenPilotDesign.textTertiary
-        }
-    }
-
-    private func trendBarHeight(_ day: DailyCacheRate) -> CGFloat {
-        guard day.hasActivity else { return 2 }
-        return max(CGFloat(day.hitRate) * 24, 2)
-    }
-
-    private func trendBarColor(_ day: DailyCacheRate) -> Color {
-        guard day.hasActivity else { return TokenPilotDesign.surface(.separator).opacity(0.5) }
-        if day.hitRate >= 0.6 { return TokenPilotDesign.calm }
-        if day.hitRate >= 0.3 { return TokenPilotDesign.status(.warning) }
-        return TokenPilotDesign.status(.danger)
-    }
-}
-
-struct HistoryUsageMetricTile: View {
-    let label: String
-    let value: String
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.xxs) {
-            MetricValueText(value: value, figureFont: TokenPilotDesign.Typography.metric, wordFont: TokenPilotDesign.Typography.metricWord)
-                .monospacedDigit()
-                .foregroundStyle(TokenPilotDesign.textPrimary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.72)
-
-            Text(label)
-                .font(TokenPilotDesign.Typography.caption)
-                .foregroundStyle(TokenPilotDesign.textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.82)
-        }
-        .padding(.horizontal, TokenPilotDesign.Spacing.sm)
-        .padding(.vertical, TokenPilotDesign.Spacing.sm)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(TokenPilotDesign.surface(.cardMuted))
-        .clipShape(RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.sm, style: .continuous))
     }
 }
 
@@ -2115,7 +1204,6 @@ struct HistoryUsageEventRow: View {
                         .lineLimit(1)
                 }
             }
-
         }
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilitySummary)
@@ -2169,67 +1257,69 @@ struct HistoryUsageEventRow: View {
     private var sourceLabel: String {
         model.t(HistorySourceLabelFormatter.localizationKey(for: event.dataSource))
     }
-
 }
 
 struct HistoryExportCard: View {
     @ObservedObject var model: TokenPilotViewModel
     @State private var showingSharePreview = false
+    @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
         GlassCard(padding: TokenPilotDesign.cardPaddingCompact, surface: .cardMuted) {
             VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
-                HStack(alignment: .center, spacing: TokenPilotDesign.Spacing.md) {
+                HStack(alignment: .center, spacing: TokenPilotDesign.Spacing.sm) {
                     Label(model.t("Export"), systemImage: "square.and.arrow.down")
                         .font(TokenPilotDesign.Typography.cardTitle)
-                        .foregroundStyle(TokenPilotDesign.textPrimary)
+                        .foregroundStyle(palette.text(.primary))
                         .lineLimit(1)
 
                     Spacer(minLength: 0)
 
-                    Picker(model.t("Format"), selection: $model.exportFormat) {
+                    CockpitPeriodSwitcher(
+                        selection: $model.exportFormat,
+                        spacing: 2,
+                        padding: 2
+                    ) { current, select in
                         ForEach(UsageExportFormat.allCases) { format in
-                            Text(format.rawValue.uppercased()).tag(format)
+                            CockpitPeriodButton(
+                                title: format.rawValue.uppercased(),
+                                isSelected: current == format,
+                                height: 24,
+                                compact: true,
+                                action: { select(format) }
+                            )
                         }
                     }
-                    .labelsHidden()
-                    .pickerStyle(.segmented)
-                    .frame(width: 112)
-                    .focusable()
+                    .frame(width: 108)
+                    .accessibilityLabel(model.t("Format"))
 
-                    Button(model.t("Export…")) { model.exportHistory() }
-                        .tokenPilotProminentGlassButton(tint: TokenPilotDesign.trust)
-                        .controlSize(.small)
-                        .focusable()
+                    CockpitActionButton(
+                        title: model.t("Export…"),
+                        tint: palette.status(.goal),
+                        isProminent: true,
+                        action: { model.exportHistory() }
+                    )
                 }
 
                 Text(privacyCopy)
                     .font(TokenPilotDesign.Typography.caption)
-                    .foregroundStyle(TokenPilotDesign.textSecondary)
+                    .foregroundStyle(palette.text(.secondary))
                     .fixedSize(horizontal: false, vertical: true)
 
                 HStack(spacing: TokenPilotDesign.Spacing.sm) {
-                    Button {
-                        showingSharePreview = true
-                    } label: {
-                        Label(model.t("Preview & Save"), systemImage: "macwindow")
-                            .lineLimit(1)
-                    }
-                    .tokenPilotGlassButton()
-                    .controlSize(.small)
-                    .focusable()
+                    CockpitActionButton(
+                        title: model.t("Preview & Save"),
+                        systemImage: "macwindow",
+                        action: { showingSharePreview = true }
+                    )
 
                     Spacer(minLength: 0)
 
-                    Button {
-                        model.copyUsageShareCardToPasteboard()
-                    } label: {
-                        Label(model.t("Copy Share Card"), systemImage: "photo.on.rectangle.angled")
-                            .lineLimit(1)
-                    }
-                    .tokenPilotGlassButton()
-                    .controlSize(.small)
-                    .focusable()
+                    CockpitActionButton(
+                        title: model.t("Copy Share Card"),
+                        systemImage: "photo.on.rectangle.angled",
+                        action: { model.copyUsageShareCardToPasteboard() }
+                    )
                 }
             }
         }
@@ -2247,24 +1337,34 @@ struct HistoryExportCard: View {
 private struct ShareCardPreviewSheet: View {
     @ObservedObject var model: TokenPilotViewModel
     @Binding var isPresented: Bool
+    @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
         VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.lg) {
             HStack {
                 Text(model.t("Share Card Preview"))
                     .font(TokenPilotDesign.Typography.cardTitle)
-                    .foregroundStyle(TokenPilotDesign.text(.primary))
+                    .foregroundStyle(palette.text(.primary))
 
                 Spacer(minLength: 8)
 
-                Picker(model.t("Share Card Preview"), selection: $model.shareCardTheme) {
+                CockpitPeriodSwitcher(
+                    selection: $model.shareCardTheme,
+                    spacing: 2,
+                    padding: 2
+                ) { current, select in
                     ForEach(ShareCardTheme.allCases) { theme in
-                        Text(model.t(theme.labelKey)).tag(theme)
+                        CockpitPeriodButton(
+                            title: model.t(theme.labelKey),
+                            isSelected: current == theme,
+                            height: 24,
+                            compact: true,
+                            action: { select(theme) }
+                        )
                     }
                 }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .frame(width: 140)
+                .frame(width: 132)
+                .accessibilityLabel(model.t("Share Card Preview"))
             }
 
             UsageShareCardView(
@@ -2277,26 +1377,29 @@ private struct ShareCardPreviewSheet: View {
             .frame(width: 440, height: 245)
 
             HStack(spacing: TokenPilotDesign.Spacing.sm) {
-                Button(model.t("Save PNG…")) {
-                    model.saveUsageShareCardPNG(theme: model.shareCardTheme)
-                }
-                .tokenPilotGlassButton()
-                .controlSize(.small)
+                CockpitActionButton(
+                    title: model.t("Save PNG…"),
+                    systemImage: "square.and.arrow.down",
+                    action: { model.saveUsageShareCardPNG(theme: model.shareCardTheme) }
+                )
 
-                Button(model.t("Copy Share Card")) {
-                    model.copyUsageShareCardToPasteboard(theme: model.shareCardTheme)
-                    isPresented = false
-                }
-                .tokenPilotProminentGlassButton(tint: TokenPilotDesign.trust)
-                .controlSize(.small)
+                CockpitActionButton(
+                    title: model.t("Copy Share Card"),
+                    systemImage: "photo.on.rectangle.angled",
+                    tint: palette.status(.goal),
+                    isProminent: true,
+                    action: {
+                        model.copyUsageShareCardToPasteboard(theme: model.shareCardTheme)
+                        isPresented = false
+                    }
+                )
 
                 Spacer(minLength: 0)
 
-                Button(model.t("Done")) {
-                    isPresented = false
-                }
-                .tokenPilotGlassButton()
-                .controlSize(.small)
+                CockpitActionButton(
+                    title: model.t("Done"),
+                    action: { isPresented = false }
+                )
             }
         }
         .padding(TokenPilotDesign.Spacing.xl)

@@ -4,29 +4,31 @@ import TokenCore
 struct TokenPilotSettingsWindowView: View {
     @ObservedObject var model: TokenPilotViewModel
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
-            if let message = model.bannerMessage {
-                HStack(spacing: TokenPilotDesign.Spacing.sm) {
-                    Image(systemName: model.bannerIsProblem ? "exclamationmark.triangle.fill" : "info.circle")
-                        .foregroundStyle(model.bannerIsProblem ? TokenPilotDesign.status(.warning) : TokenPilotDesign.text(.secondary))
-                    Text(message)
-                        .font(TokenPilotDesign.Typography.caption)
-                        .foregroundStyle(TokenPilotDesign.text(.primary))
-                    Spacer(minLength: 8)
-                    Button(model.t("Dismiss")) { model.bannerMessage = nil }
-                        .buttonStyle(.plain)
-                        .font(TokenPilotDesign.Typography.caption)
-                }
-                .padding(.horizontal, TokenPilotDesign.Spacing.md)
-                .padding(.vertical, TokenPilotDesign.Spacing.sm)
-                .glassSurface(cornerRadius: TokenPilotDesign.Radius.md, surface: .cardMuted)
-            }
+    private var attentionCount: Int {
+        model.providerDiagnostics.filter { $0.status != .connected && $0.status != .disabled }.count
+    }
 
-            SettingsScreen(model: model, isStandaloneWindow: true)
+    private var hasEffectiveAlerts: Bool {
+        guard model.settings.globalNotificationsEnabled else { return false }
+        let macReady = model.settings.macOSNotificationsEnabled && model.settings.notificationPermissionStatus == .granted
+        let tgReady = model.settings.telegramNotificationsEnabled &&
+            model.settings.telegram.isEnabled &&
+            model.hasSavedTelegramToken &&
+            !model.settings.telegram.chatID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let dcReady = model.settings.discordNotificationsEnabled &&
+            model.settings.discord.isEnabled &&
+            model.hasSavedDiscordWebhook
+        return macReady || tgReady || dcReady
+    }
+
+    var body: some View {
+        SettingsSidebarWindow(
+            model: model,
+            attentionCount: attentionCount,
+            hasEffectiveAlerts: hasEffectiveAlerts
+        ) { category in
+            SettingsScreen(model: model, isStandaloneWindow: true, selectedCategory: category)
         }
-        .padding(TokenPilotDesign.Spacing.xl)
-        .frame(minWidth: 460, minHeight: 520)
         .environment(\.tokenPilotLanguage, model.settings.localization.language)
         .environment(\.tokenPilotPercentDisplay, model.settings.capacityPercentDisplay)
         .environment(\.locale, Locale(identifier: model.settings.localization.language.localeIdentifier ?? Locale.current.identifier))
@@ -41,24 +43,36 @@ struct TokenPilotSettingsWindowView: View {
 struct SettingsScreen: View {
     @ObservedObject var model: TokenPilotViewModel
     var isStandaloneWindow: Bool = false
+    var selectedCategory: SettingsWindowCategory? = nil
     @State private var scrollPosition = ScrollPosition(edge: .top)
 
     var body: some View {
-        ScrollView(.vertical, showsIndicators: false) {
-            LazyVStack(alignment: .leading, spacing: TokenPilotDesign.sectionSpacing) {
-                // Numbers used to imply a 1-6 sequence that two unnumbered sections interrupted.
-                // The order is now simply most-used first, and the titles carry no false steps.
-                consoleSummary
-                sourceSettings
-                setupGuide
-                notificationSettings
-                telegramSettings
-                discordSettings
-                generalSettings
-                languageSettings
-                privacySettings
+        Group {
+            if let selectedCategory {
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVStack(alignment: .leading, spacing: TokenPilotDesign.sectionSpacing) {
+                        categoryContent(selectedCategory)
+                    }
+                    .padding(.bottom, TokenPilotDesign.Spacing.xl)
+                }
+            } else {
+                ScrollView(.vertical, showsIndicators: false) {
+                    LazyVStack(alignment: .leading, spacing: TokenPilotDesign.sectionSpacing) {
+                        // Numbers used to imply a 1-6 sequence that two unnumbered sections interrupted.
+                        // The order is now simply most-used first, and the titles carry no false steps.
+                        consoleSummary
+                        sourceSettings
+                        setupGuide
+                        notificationSettings
+                        telegramSettings
+                        discordSettings
+                        generalSettings
+                        languageSettings
+                        privacySettings
+                    }
+                    .padding(.bottom, TokenPilotDesign.Spacing.xl)
+                }
             }
-            .padding(.bottom, TokenPilotDesign.Spacing.xl)
         }
         // Settings is rebuilt on every screen switch, so the scroll offset went back to the top
         // each time — past fourteen cards to get back to the one being edited. The offset lives
@@ -74,9 +88,29 @@ struct SettingsScreen: View {
             if let card = model.pendingSettingsCard {
                 model.pendingSettingsCard = nil
                 scrollPosition.scrollTo(id: card, anchor: .top)
-            } else if model.settingsScrollOffset > 0 {
+            } else if selectedCategory == nil && model.settingsScrollOffset > 0 {
                 scrollPosition.scrollTo(y: model.settingsScrollOffset)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func categoryContent(_ category: SettingsWindowCategory) -> some View {
+        switch category {
+        case .overview:
+            consoleSummary
+            setupGuide
+        case .sources:
+            sourceSettings
+        case .alerts:
+            notificationSettings
+            telegramSettings
+            discordSettings
+        case .general:
+            generalSettings
+            languageSettings
+        case .privacy:
+            privacySettings
         }
     }
 
@@ -90,14 +124,11 @@ struct SettingsScreen: View {
                     systemImage: "slider.horizontal.3"
                 ) {
                     if !isStandaloneWindow, let openWindow = model.onOpenSettingsWindow {
-                        Button {
-                            openWindow()
-                        } label: {
-                            Label(model.t("Open in Window"), systemImage: "macwindow.badge.plus")
-                                .lineLimit(1)
-                        }
-                        .tokenPilotGlassButton()
-                        .controlSize(.small)
+                        CockpitActionButton(
+                            title: model.t("Open in Window"),
+                            systemImage: "macwindow.badge.plus",
+                            action: openWindow
+                        )
                     }
                 }
 
@@ -450,11 +481,19 @@ struct SettingsScreen: View {
             // The three chips that opened this card repeated the header's subtitle word for word,
             // which the overview card above already says a third time.
             VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.section) {
-                HStack(spacing: TokenPilotDesign.Spacing.md) {
-                    Button(model.t("Auto-detect sources")) { Task { await model.checkAllConnections() } }
-                        .tokenPilotProminentGlassButton(tint: TokenPilotDesign.calm)
-                    Button(model.t("Refresh provider health")) { Task { await model.refresh() } }
-                        .tokenPilotGlassButton()
+                HStack(spacing: TokenPilotDesign.Spacing.sm) {
+                    CockpitActionButton(
+                        title: model.t("Auto-detect sources"),
+                        systemImage: "sparkle.magnifyingglass",
+                        tint: TokenPilotDesign.calm,
+                        isProminent: true,
+                        action: { Task { await model.checkAllConnections() } }
+                    )
+                    CockpitActionButton(
+                        title: model.t("Refresh provider health"),
+                        systemImage: "arrow.clockwise",
+                        action: { Task { await model.refresh() } }
+                    )
                 }
 
                 Text(model.t("Auto-detect checks local default metadata and user-selected files only. Diagnostics hide raw paths, raw events, prompts, responses, and secrets."))
@@ -688,6 +727,8 @@ struct SettingsScreen: View {
                     .foregroundStyle(TokenPilotDesign.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
 
+                IngestionDiagnosticsPanel(model: model)
+
                 if !model.capacityRefreshErrors.isEmpty {
                     capacityRefreshNotes
                 }
@@ -718,8 +759,13 @@ struct SettingsScreen: View {
                     providerStatusRow(provider)
                 }
 
-                Button(model.t("Check all providers")) { Task { await model.checkAllConnections() } }
-                    .tokenPilotProminentGlassButton(tint: TokenPilotDesign.calm)
+                CockpitActionButton(
+                    title: model.t("Check all providers"),
+                    systemImage: "stethoscope",
+                    tint: TokenPilotDesign.calm,
+                    isProminent: true,
+                    action: { Task { await model.checkAllConnections() } }
+                )
             }
         }
     }
@@ -749,11 +795,13 @@ struct SettingsScreen: View {
                 .font(TokenPilotDesign.Typography.explanation)
                 .foregroundStyle(TokenPilotDesign.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Button(model.t("Copy Setup Script")) { model.copyToClipboard(claudeStatuslineSnippet) }
-                .tokenPilotGlassButton()
-            Button(model.t("Check Connection")) { Task { await model.checkConnection(.claude) } }
-                .tokenPilotGlassButton()
-                .accessibilityLabel("\(model.providerDisplayName(.claude)), \(model.t("Check Connection"))")
+            StatuslineBridgeInstallCard(target: .claude, snippet: claudeStatuslineSnippet, model: model)
+            CockpitActionButton(
+                title: model.t("Check Connection"),
+                systemImage: "checkmark.circle",
+                action: { Task { await model.checkConnection(.claude) } }
+            )
+            .accessibilityLabel("\(model.providerDisplayName(.claude)), \(model.t("Check Connection"))")
             sourceGrantRow(.claude)
             TokenPilotSeparator()
             Text(model.t("Experimental server usage"))
@@ -794,9 +842,13 @@ struct SettingsScreen: View {
                 Stepper(String(format: model.t("Custom: %@"), model.settings.geminiDailyRequestCap.formatted()), value: $model.settings.geminiDailyRequestCap, in: 1...20_000, step: 100)
                     .monospacedDigit()
             }
-            Button(model.t("Check Connection")) { Task { await model.checkConnection(.gemini) } }
-                .tokenPilotGlassButton()
-                .accessibilityLabel("\(model.providerDisplayName(.gemini)), \(model.t("Check Connection"))")
+            StatuslineBridgeInstallCard(target: .antigravity, snippet: geminiSettingsSnippet, model: model)
+            CockpitActionButton(
+                title: model.t("Check Connection"),
+                systemImage: "checkmark.circle",
+                action: { Task { await model.checkConnection(.gemini) } }
+            )
+            .accessibilityLabel("\(model.providerDisplayName(.gemini)), \(model.t("Check Connection"))")
         }
     }
 
@@ -2460,31 +2512,12 @@ struct SettingsScreen: View {
     /// on and off differ in more than the text colour.
     private func providerToggle(_ provider: Provider) -> some View {
         let isOn = model.isProviderEnabled(provider)
-        return Toggle(
-            isOn: Binding(
-                get: { model.isProviderEnabled(provider) },
-                set: { model.setProvider(provider, isEnabled: $0) }
-            )
-        ) {
-            HStack(spacing: TokenPilotDesign.Spacing.sm) {
-                ProviderSignatureMark(provider: provider, size: 16)
-                    .saturation(isOn ? 1 : 0)
-                    .opacity(isOn ? 1 : 0.45)
-                Text(model.providerDisplayName(provider))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                Spacer(minLength: 0)
-                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
-                    .font(TokenPilotDesign.Typography.caption)
-                    .foregroundStyle(isOn ? TokenPilotDesign.calm : TokenPilotDesign.text(.tertiary))
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .toggleStyle(.button)
-        .tokenPilotGlassButton()
-        .foregroundStyle(isOn ? TokenPilotDesign.text(.primary) : TokenPilotDesign.text(.secondary))
-        .frame(maxWidth: .infinity)
-        .accessibilityLabel(model.providerDisplayName(provider))
+        return SettingsProviderToggleTile(
+            provider: provider,
+            title: model.providerDisplayName(provider),
+            isOn: isOn,
+            action: { model.setProvider(provider, isEnabled: !isOn) }
+        )
     }
 
 
@@ -3022,13 +3055,18 @@ struct GuideCard: View {
                     .lineLimit(2)
                     .truncationMode(.middle)
             }
-            HStack {
-                Button(primaryAction, action: onPrimary)
-                    .tokenPilotGlassButton()
-                    .accessibilityLabel("\(title), \(primaryAction)")
+            HStack(spacing: TokenPilotDesign.Spacing.sm) {
+                CockpitActionButton(
+                    title: primaryAction,
+                    action: onPrimary
+                )
+                .accessibilityLabel("\(title), \(primaryAction)")
                 if copyText != nil, let onCopy {
-                    Button(localized("Copy", language: language), action: onCopy)
-                        .tokenPilotGlassButton()
+                    CockpitActionButton(
+                        title: localized("Copy", language: language),
+                        systemImage: "doc.on.doc",
+                        action: onCopy
+                    )
                 }
                 Spacer()
             }
@@ -3036,5 +3074,57 @@ struct GuideCard: View {
         .padding(TokenPilotDesign.Spacing.md)
         .glassSurface(cornerRadius: TokenPilotDesign.Radius.lg, surface: .cardMuted)
         .clipShape(RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.lg, style: .continuous))
+    }
+}
+
+private struct SettingsProviderToggleTile: View {
+    let provider: Provider
+    let title: String
+    let isOn: Bool
+    let action: () -> Void
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.tokenPilotSemanticPalette) private var palette
+
+    var body: some View {
+        let accent = palette.accent(for: provider)
+        Button(action: action) {
+            HStack(spacing: TokenPilotDesign.Spacing.sm) {
+                ProviderSignatureMark(provider: provider, size: 16)
+                    .saturation(isOn ? 1 : 0)
+                    .opacity(isOn ? 1 : 0.45)
+
+                Text(title)
+                    .font(TokenPilotDesign.Typography.label.weight(isOn ? .semibold : .medium))
+                    .foregroundStyle(isOn ? palette.text(.primary) : palette.text(.secondary))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+
+                Spacer(minLength: 0)
+
+                Image(systemName: isOn ? "checkmark.circle.fill" : "circle")
+                    .font(TokenPilotDesign.Typography.caption)
+                    .foregroundStyle(isOn ? accent : palette.text(.tertiary))
+            }
+            .padding(.horizontal, TokenPilotDesign.Spacing.md)
+            .padding(.vertical, 7)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(
+                RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.sm, style: .continuous)
+                    .fill(isOn ? (colorScheme == .dark ? palette.surface(.cardElevated) : palette.surface(.card)) : palette.surface(.cardMuted))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.sm, style: .continuous)
+                    .stroke(
+                        isOn ? accent.opacity(0.7) : palette.borderColor(),
+                        lineWidth: palette.borderWidth(emphasized: isOn)
+                    )
+            )
+            .contentShape(RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.sm, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .focusable()
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(isOn ? [.isSelected] : [])
     }
 }

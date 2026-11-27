@@ -29,6 +29,7 @@ public enum TokenPilotCLICommand: Equatable, Sendable {
     case audit(includesJSON: Bool = false, since: Date? = nil, until: Date? = nil, days: Int? = nil, timeZone: TimeZone? = nil, project: String? = nil, sections: [HistoryPeriod]? = nil, includesCSV: Bool = false, instances: Bool = false, includesMarkdown: Bool = false, provider: Provider? = nil, model: String? = nil)
     case blocks(includesJSON: Bool = false, active: Bool = false, recent: Bool = false, timeZone: TimeZone? = nil, since: Date? = nil, until: Date? = nil, days: Int? = nil, includesCSV: Bool = false, includesMarkdown: Bool = false, provider: Provider? = nil, watch: Bool = false, watchIntervalSeconds: Int = TokenPilotCLIService.defaultWatchIntervalSeconds)
     case statusline(components: [StatuslineComponent], provider: Provider? = nil, colorized: Bool = true, timeZone: TimeZone? = nil)
+    case diagnose(includesJSON: Bool = false)
     case help
 }
 
@@ -90,8 +91,8 @@ public enum TokenPilotCLIService {
     public static func isCLIInvocation(_ arguments: [String]) -> Bool {
         guard let first = arguments.first else { return false }
         return first == "export" || first == "summary" || first == "stats" || first == "report" ||
-            first == "audit" || first == "blocks" || first == "statusline" || first == "help" ||
-            first == "-h" || first == "--help"
+            first == "audit" || first == "blocks" || first == "statusline" || first == "diagnose" ||
+            first == "help" || first == "-h" || first == "--help"
     }
 
     public static func parse(arguments: [String]) -> Result<TokenPilotCLICommand, TokenPilotCLIError> {
@@ -113,11 +114,26 @@ public enum TokenPilotCLIService {
             return parseBlocks(Array(arguments.dropFirst()))
         case "statusline":
             return parseStatusline(Array(arguments.dropFirst()))
+        case "diagnose":
+            return parseDiagnose(Array(arguments.dropFirst()))
         case "export":
             return parseExport(Array(arguments.dropFirst()))
         default:
             return .failure(.unknownCommand(command))
         }
+    }
+
+    private static func parseDiagnose(_ flags: [String]) -> Result<TokenPilotCLICommand, TokenPilotCLIError> {
+        var includesJSON = false
+        for flag in flags {
+            switch flag {
+            case "--json":
+                includesJSON = true
+            default:
+                return .failure(.unknownCommand(flag))
+            }
+        }
+        return .success(.diagnose(includesJSON: includesJSON))
     }
 
     private static func parseAudit(_ flags: [String]) -> Result<TokenPilotCLICommand, TokenPilotCLIError> {
@@ -975,6 +991,7 @@ public enum TokenPilotCLIService {
           TokenPilot audit [--json|--csv|--md] [--sections today,last7Days,thisMonth] [--instances] [--provider <name>] [--model <name>]
           TokenPilot blocks [--json|--csv|--md] [--active] [--recent] [--timezone <zone>] [--since yyyy-MM-dd] [--until yyyy-MM-dd] [--days N] [--provider <name>] [--watch] [--interval 2-60]
           TokenPilot statusline [--components model,capacity,today,cost,block,burn,session] [--provider <name>] [--timezone <zone>] [--no-color]
+          TokenPilot diagnose [--json]
           TokenPilot help
 
         export writes locally stored usage events as JSON (default) or CSV to stdout, or to <path>

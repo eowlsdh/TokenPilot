@@ -33,9 +33,9 @@ struct UsageShareCardView: View {
         case .dark:
             return LinearGradient(
                 colors: [
-                    Color(red: 0x0D / 255, green: 0x11 / 255, blue: 0x17 / 255),
-                    Color(red: 0x13 / 255, green: 0x19 / 255, blue: 0x24 / 255),
-                    Color(red: 0x16 / 255, green: 0x1B / 255, blue: 0x26 / 255)
+                    Color(red: 0x0A / 255, green: 0x0F / 255, blue: 0x18 / 255),
+                    Color(red: 0x10 / 255, green: 0x17 / 255, blue: 0x24 / 255),
+                    Color(red: 0x13 / 255, green: 0x1C / 255, blue: 0x2B / 255)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -43,9 +43,9 @@ struct UsageShareCardView: View {
         case .light:
             return LinearGradient(
                 colors: [
-                    Color(red: 0xF8 / 255, green: 0xFA / 255, blue: 0xFC / 255),
+                    Color(red: 0xFA / 255, green: 0xFC / 255, blue: 0xFF / 255),
                     Color(red: 0xF1 / 255, green: 0xF5 / 255, blue: 0xF9 / 255),
-                    Color(red: 0xEA / 255, green: 0xEF / 255, blue: 0xF6 / 255)
+                    Color(red: 0xE8 / 255, green: 0xEE / 255, blue: 0xF5 / 255)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -55,14 +55,20 @@ struct UsageShareCardView: View {
 
     private var panelFill: Color {
         theme == .dark
-            ? Color(red: 0x18 / 255, green: 0x20 / 255, blue: 0x2E / 255)
+            ? Color(red: 0x17 / 255, green: 0x20 / 255, blue: 0x30 / 255)
             : Color.white
     }
 
     private var borderColor: Color {
         theme == .dark
-            ? Color(red: 0x33 / 255, green: 0x41 / 255, blue: 0x55 / 255).opacity(0.45)
-            : Color(red: 0xCB / 255, green: 0xD5 / 255, blue: 0xE1 / 255).opacity(0.85)
+            ? Color(red: 0x28 / 255, green: 0x35 / 255, blue: 0x48 / 255).opacity(0.75)
+            : Color(red: 0xCB / 255, green: 0xD5 / 255, blue: 0xE1 / 255).opacity(0.9)
+    }
+
+    private var baselineColor: Color {
+        theme == .dark
+            ? Color.white.opacity(0.14)
+            : Color(red: 0x94 / 255, green: 0xA3 / 255, blue: 0xB8 / 255).opacity(0.5)
     }
 
     private var primaryText: Color {
@@ -73,7 +79,7 @@ struct UsageShareCardView: View {
 
     private var secondaryText: Color {
         theme == .dark
-            ? Color.white.opacity(0.62)
+            ? Color.white.opacity(0.64)
             : Color(red: 0x47 / 255, green: 0x55 / 255, blue: 0x69 / 255)
     }
 
@@ -86,28 +92,38 @@ struct UsageShareCardView: View {
     private var accentPrimary: Color {
         theme == .dark
             ? Color(red: 0x38 / 255, green: 0xBD / 255, blue: 0xF8 / 255)
-            : Color(red: 0x25 / 255, green: 0x63 / 255, blue: 0xEB / 255)
+            : Color(red: 0x02 / 255, green: 0x84 / 255, blue: 0xC7 / 255)
     }
 
     private var accentSecondary: Color {
         theme == .dark
-            ? Color(red: 0x63 / 255, green: 0x66 / 255, blue: 0xF1 / 255)
-            : Color(red: 0x4F / 255, green: 0x46 / 255, blue: 0xE5 / 255)
+            ? Color(red: 0x10 / 255, green: 0xB9 / 255, blue: 0x81 / 255)
+            : Color(red: 0x05 / 255, green: 0x96 / 255, blue: 0x69 / 255)
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            headerRow
-            kpiStrip
-            detailColumns
-            footerRow
+        VStack(alignment: .leading, spacing: 0) {
+            LinearGradient(
+                colors: [accentPrimary, accentSecondary],
+                startPoint: .leading,
+                endPoint: .trailing
+            )
+            .frame(height: 2.5)
+
+            VStack(alignment: .leading, spacing: 18) {
+                headerRow
+                kpiStrip
+                detailColumns
+                footerRow
+            }
+            .padding(22)
         }
-        .padding(22)
         .frame(width: 560)
         .background(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .fill(cardBackground)
         )
+        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 20, style: .continuous)
                 .strokeBorder(borderColor, lineWidth: 1)
@@ -181,6 +197,7 @@ struct UsageShareCardView: View {
                 .lineLimit(1)
             Text(value)
                 .font(.system(size: 17, weight: .bold, design: .monospaced))
+                .monospacedDigit()
                 .foregroundStyle(highlight ? accentPrimary : primaryText)
                 .lineLimit(1)
                 .fixedSize(horizontal: false, vertical: true)
@@ -194,7 +211,7 @@ struct UsageShareCardView: View {
         )
         .overlay(
             RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(borderColor, lineWidth: 0.75)
+                .strokeBorder(highlight ? accentPrimary.opacity(0.45) : borderColor, lineWidth: highlight ? 1 : 0.75)
         )
     }
 
@@ -211,11 +228,13 @@ struct UsageShareCardView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(t("7-day activity"))
                 .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(primaryText.opacity(0.84))
+                .foregroundStyle(primaryText.opacity(0.86))
 
-            HStack(alignment: .bottom, spacing: 8) {
-                ForEach(data.dailyBars) { bar in
-                    VStack(spacing: 5) {
+            let maxFraction = data.dailyBars.map(\.fraction).max() ?? 0
+            VStack(spacing: 0) {
+                HStack(alignment: .bottom, spacing: 8) {
+                    ForEach(data.dailyBars) { bar in
+                        let isPeak = bar.fraction > 0 && bar.fraction == maxFraction
                         ZStack(alignment: .bottom) {
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
                                 .fill(subtleTrackFill)
@@ -223,21 +242,33 @@ struct UsageShareCardView: View {
                             RoundedRectangle(cornerRadius: 4, style: .continuous)
                                 .fill(
                                     LinearGradient(
-                                        colors: [accentPrimary, accentSecondary],
+                                        colors: isPeak ? [accentSecondary, accentPrimary] : [accentPrimary, accentSecondary.opacity(0.85)],
                                         startPoint: .top,
                                         endPoint: .bottom
                                     )
                                 )
                                 .frame(height: max(bar.fraction > 0 ? 58 * CGFloat(bar.fraction) : 4, 4))
-                                .opacity(bar.fraction > 0 ? 0.95 : 0.28)
+                                .opacity(bar.fraction > 0 ? (isPeak ? 1.0 : 0.88) : 0.25)
                         }
+                        .frame(maxWidth: .infinity)
+                    }
+                }
+
+                Rectangle()
+                    .fill(baselineColor)
+                    .frame(height: 0.5)
+                    .padding(.top, 3)
+
+                HStack(spacing: 8) {
+                    ForEach(data.dailyBars) { bar in
                         Text(bar.label)
                             .font(.system(size: 9.5, weight: .medium, design: .monospaced))
                             .foregroundStyle(secondaryText)
                             .lineLimit(1)
+                            .frame(maxWidth: .infinity)
                     }
-                    .frame(maxWidth: .infinity)
                 }
+                .padding(.top, 4)
             }
         }
         .padding(14)
@@ -255,7 +286,7 @@ struct UsageShareCardView: View {
         VStack(alignment: .leading, spacing: 10) {
             Text(t("Top models"))
                 .font(.system(size: 11.5, weight: .semibold))
-                .foregroundStyle(primaryText.opacity(0.84))
+                .foregroundStyle(primaryText.opacity(0.86))
 
             if data.topModels.isEmpty {
                 Text(t("No data"))

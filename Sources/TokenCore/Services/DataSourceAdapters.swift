@@ -240,56 +240,10 @@ public struct CodexAppServerRateLimitProcessClient: CodexAppServerRateLimitClien
     }
 
     private static func resolveExecutable(command: String, environment: [String: String]) throws -> URL {
-        let trimmed = command.trimmingCharacters(in: .whitespacesAndNewlines)
-        let commandName = trimmed.isEmpty ? "codex" : trimmed
-        let manager = FileManager.default
-
-        func trustedURL(_ rawPath: String) -> URL? {
-            let expanded = (rawPath as NSString).expandingTildeInPath
-            guard expanded.hasPrefix("/") else { return nil }
-            let url = URL(fileURLWithPath: expanded).resolvingSymlinksInPath().standardizedFileURL
-            var isDirectory: ObjCBool = false
-            guard manager.fileExists(atPath: url.path, isDirectory: &isDirectory),
-                  !isDirectory.boolValue,
-                  manager.isExecutableFile(atPath: url.path) else {
-                return nil
-            }
-            return url
+        guard let url = CLIExecutableResolver.resolve(command: command, environment: environment) else {
+            throw CodexAppServerRateLimitError.executableNotTrusted
         }
-
-        if commandName.contains("/") {
-            guard let url = trustedURL(commandName) else {
-                throw CodexAppServerRateLimitError.executableNotTrusted
-            }
-            return url
-        }
-        var fallbackDirectories = ["/opt/homebrew/bin", "/usr/local/bin", "/usr/bin", "/bin"]
-        if let home = environment["HOME"], home.hasPrefix("/") {
-            fallbackDirectories.insert(
-                URL(fileURLWithPath: home, isDirectory: true)
-                    .appendingPathComponent(".local/bin", isDirectory: true)
-                    .path,
-                at: 0
-            )
-        }
-        for directory in fallbackDirectories {
-            if let url = trustedURL(
-                URL(fileURLWithPath: directory, isDirectory: true)
-                    .appendingPathComponent(commandName)
-                    .path
-            ) {
-                return url
-            }
-        }
-
-        let path = environment["PATH"] ?? ProcessInfo.processInfo.environment["PATH"] ?? "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
-        for directory in path.split(separator: ":").map(String.init) {
-            guard directory.hasPrefix("/") else { continue }
-            if let url = trustedURL(URL(fileURLWithPath: directory, isDirectory: true).appendingPathComponent(commandName).path) {
-                return url
-            }
-        }
-        throw CodexAppServerRateLimitError.executableNotTrusted
+        return url
     }
 
     private static func allowedEnvironment(_ environment: [String: String]) -> [String: String] {
@@ -561,7 +515,19 @@ public final class ClaudeStatuslineAdapter: ProviderAdapter, Sendable {
                     statusMessage: "No Claude JSONL usage rows yet"
                 )
             }
-            return parseStatuslineFile(fileURL, bookmarkData: bookmarkData)
+            let statuslineSnapshot = parseStatuslineFile(fileURL, bookmarkData: bookmarkData)
+            if shouldUseLocalJSONLFallback(fileURL: fileURL, settings: settings) {
+                let resolution = ProviderSourceAccess.resolve(
+                    provider: .claude,
+                    settings: settings,
+                    defaults: fallbackProjectRoots ?? defaultClaudeProjectRoots()
+                )
+                defer { resolution.release() }
+                if !resolution.needsUserGrant, let localSnapshot = parseLocalJSONLFallback(roots: resolution.roots) {
+                    return SnapshotFusionService.fuseClaude(statusline: statuslineSnapshot, localJSONL: localSnapshot)
+                }
+            }
+            return statuslineSnapshot
         }
 
         if shouldUseLocalJSONLFallback(fileURL: fileURL, settings: settings) {
@@ -1021,7 +987,13 @@ public final class GeminiTelemetryAdapter: ProviderAdapter, Sendable {
 
     private func preferAntigravityStatuslineEvents(_ events: [UsageEvent]) -> [UsageEvent] {
         let statuslineEvents = events.filter { $0.source == "antigravity-statusline" }
-        return statuslineEvents.isEmpty ? events : statuslineEvents
+        guard !statuslineEvents.isEmpty else { return events }
+        let calendar = Calendar.current
+        let statuslineDays = Set(statuslineEvents.map { calendar.startOfDay(for: $0.timestamp) })
+        return events.filter { event in
+            if event.source == "antigravity-statusline" { return true }
+            return !statuslineDays.contains(calendar.startOfDay(for: event.timestamp))
+        }
     }
 
     private func deduplicateURLs(_ urls: [URL]) -> [URL] {
@@ -2072,6 +2044,7 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
     private let largeFileFullScanLimitBytes: UInt64
     private let largeFileTailBytes: UInt64
     private let makeUsageProbe: (@Sendable () -> CodexOAuthUsageProbe)?
+    private let incrementalReader = CodexIncrementalSessionReader()
 
     /// Matches the freshness the capacity pipeline already applies to Codex's windows
     /// (`maximumAge: 15 * 60`) and the threshold its sibling local-log adapters use.
@@ -2085,8 +2058,8 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
         self.environment = ProcessInfo.processInfo.environment
         self.currentHomeDirectory = FileManager.default.homeDirectoryForCurrentUser
         self.additionalHomeDirectories = nil
-        self.maxSessionFiles = 8
-        self.largeFileFullScanLimitBytes = 4 * 1_024 * 1_024
+        self.maxSessionFiles = 160
+        self.largeFileFullScanLimitBytes = 64 * 1_024 * 1_024
         self.largeFileTailBytes = 4 * 1_024 * 1_024
     }
 
@@ -2097,8 +2070,8 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
         environment: [String: String],
         currentHomeDirectory: URL,
         additionalHomeDirectories: [URL]? = nil,
-        maxSessionFiles: Int = 8,
-        largeFileFullScanLimitBytes: UInt64 = 4 * 1_024 * 1_024,
+        maxSessionFiles: Int = 160,
+        largeFileFullScanLimitBytes: UInt64 = 64 * 1_024 * 1_024,
         largeFileTailBytes: UInt64 = 4 * 1_024 * 1_024,
         makeUsageProbe: (@Sendable () -> CodexOAuthUsageProbe)? = nil
     ) {
@@ -2110,8 +2083,8 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
         self.currentHomeDirectory = currentHomeDirectory
         self.additionalHomeDirectories = additionalHomeDirectories
         self.maxSessionFiles = max(maxSessionFiles, 1)
-        self.largeFileFullScanLimitBytes = max(largeFileFullScanLimitBytes, 64 * 1_024)
-        self.largeFileTailBytes = max(largeFileTailBytes, 64 * 1_024)
+        self.largeFileFullScanLimitBytes = max(largeFileFullScanLimitBytes, 1_024)
+        self.largeFileTailBytes = max(largeFileTailBytes, 1_024)
     }
 
     public func snapshot(settings: AppSettings) async -> ProviderSnapshot {
@@ -2126,13 +2099,24 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
         }
 
         if settings.codexManual.webConnectorEnabled {
-            return await webUsageAdapter.snapshot(settings: settings)
+            let webSnapshot = await webUsageAdapter.snapshot(settings: settings)
+            let localSnapshot = await readLocalSessionSnapshot(settings: settings, now: now, includeManualFallback: false)
+            let fused = SnapshotFusionService.fuseCodex(web: webSnapshot, local: localSnapshot)
+            if fused.fiveHour == nil && fused.weekly == nil && fused.events.isEmpty && settings.codexManual.webSnapshotEnabled {
+                return await manualFallback.snapshot(settings: settings)
+            }
+            return fused
         }
 
         if settings.codexManual.webSnapshotEnabled {
             return await manualFallback.snapshot(settings: settings)
         }
 
+        return await readLocalSessionSnapshot(settings: settings, now: now, includeManualFallback: true)
+            ?? ProviderSnapshot(provider: .codex, confidence: .low, dataSource: .unknown, statusMessage: "No Codex session data yet")
+    }
+
+    private func readLocalSessionSnapshot(settings: AppSettings, now: Date, includeManualFallback: Bool) async -> ProviderSnapshot? {
         let resolution = ProviderSourceAccess.resolve(
             provider: .codex,
             settings: settings,
@@ -2140,6 +2124,7 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
         )
         defer { resolution.release() }
         guard !resolution.needsUserGrant else {
+            if !includeManualFallback { return nil }
             return ProviderSnapshot(
                 provider: .codex,
                 confidence: .low,
@@ -2151,17 +2136,20 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
         let allFiles = candidateFiles(in: roots, allowedExtensions: ["jsonl"], maxFiles: maxSessionFiles * 3)
         let calendar = Calendar.current
         let todayStart = calendar.startOfDay(for: now)
+        let retentionStart = calendar.date(byAdding: .day, value: -44, to: todayStart) ?? todayStart
         let files = relevantCodexSessionFiles(from: allFiles, now: now)
         guard !files.isEmpty else {
-            return await manualFallback.snapshot(settings: settings)
+            return includeManualFallback ? await manualFallback.snapshot(settings: settings) : nil
         }
+
+        incrementalReader.retainOnly(Set(files))
 
         var events: [UsageEvent] = []
         var emittedGlobalEventKeys = Set<String>()
         var latestRateLimits: CodexRateLimitSnapshot?
         var latestModel: String?
         for file in files where !isForbiddenCredentialPath(file) {
-            let parsed = parseSessionFile(file, eventCutoff: todayStart, now: now)
+            let parsed = parseSessionFile(file, retentionCutoff: retentionStart, now: now)
             for parsedEvent in parsed.usageEvents {
                 guard emittedGlobalEventKeys.insert(parsedEvent.dedupeKey).inserted else { continue }
                 events.append(parsedEvent.event)
@@ -2175,24 +2163,25 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
             }
         }
 
-        let manual = await manualFallback.snapshot(settings: settings)
+        let manual = includeManualFallback ? await manualFallback.snapshot(settings: settings) : nil
         guard !events.isEmpty || latestRateLimits?.fiveHour != nil || latestRateLimits?.weekly != nil else {
             return manual
         }
 
         events.sort { $0.timestamp < $1.timestamp }
+        let todayEvents = events.filter { calendar.isDate($0.timestamp, inSameDayAs: now) }
         let newestEvent = events.map(\.timestamp).max()
         let newest = [newestEvent, latestRateLimits?.timestamp].compactMap { $0 }.max() ?? now
-        let model = events.reversed().first { $0.model?.isEmpty == false }?.model ?? latestModel ?? manual.model
+        let model = events.reversed().first { $0.model?.isEmpty == false }?.model ?? latestModel ?? manual?.model
         let isStale = now.timeIntervalSince(newest) > Self.sessionStaleThreshold
 
         return ProviderSnapshot(
             provider: .codex,
             updatedAt: newest,
-            fiveHour: latestRateLimits?.fiveHour ?? manual.fiveHour,
-            weekly: latestRateLimits?.weekly ?? manual.weekly,
-            todayTokens: events.reduce(0) { $0 + $1.totalTokens },
-            todayCacheReadTokens: events.reduce(0) { $0 + $1.cacheReadTokens },
+            fiveHour: latestRateLimits?.fiveHour ?? manual?.fiveHour,
+            weekly: latestRateLimits?.weekly ?? manual?.weekly,
+            todayTokens: todayEvents.reduce(0) { $0 + $1.totalTokens },
+            todayCacheReadTokens: todayEvents.reduce(0) { $0 + $1.cacheReadTokens },
             confidence: .medium,
             dataSource: .localLog,
             isExperimental: true,
@@ -2211,6 +2200,7 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
             events: events
         )
     }
+
     public func refresh(settings: AppSettings, now: Date) async -> ProviderRefreshResult {
         guard settings.codexEnabled else {
             let snapshot = ProviderSnapshot(provider: .codex, updatedAt: now, confidence: .low, statusMessage: "Disabled")
@@ -2223,11 +2213,23 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
 
         if settings.codexManual.webConnectorEnabled,
            let refreshAdapter = webUsageAdapter as? any ProviderRefreshAdapter {
-            return await refreshAdapter.refresh(settings: settings, now: now)
+            let webResult = await refreshAdapter.refresh(settings: settings, now: now)
+            let localSnapshot = await readLocalSessionSnapshot(settings: settings, now: now, includeManualFallback: false)
+            let fused = SnapshotFusionService.fuseCodex(web: webResult.snapshot, local: localSnapshot)
+            let observations = !webResult.capacityObservations.isEmpty
+                ? webResult.capacityObservations
+                : CapacityObservationFactory.observations(from: fused, settings: settings, observedAt: fused.updatedAt)
+            return ProviderRefreshResult(
+                snapshot: fused,
+                capacityObservations: observations,
+                typedErrors: webResult.typedErrors,
+                observedAt: max(webResult.observedAt, fused.updatedAt)
+            )
         }
 
-        let snapshot = await snapshot(settings: settings)
+        let snapshot = await snapshot(settings: settings, now: now)
         var merged = snapshot
+        var probeErrors: [CapacityRefreshError] = []
 
         if settings.codexUsageProbeEnabled, let makeProbe = makeUsageProbe {
             switch await makeProbe().probe(settings: settings) {
@@ -2257,8 +2259,8 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
                     merged.updatedAt = now
                     merged.statusMessage = "EXPERIMENTAL · UNOFFICIAL · Codex OAuth usage"
                 }
-            case .failure:
-                break
+            case .failure(let reason):
+                probeErrors.append(experimentalProbeError(provider: .codex, prefix: "codexProbe", reason: reason))
             }
         }
 
@@ -2266,7 +2268,7 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
         return ProviderRefreshResult(
             snapshot: merged,
             capacityObservations: CapacityObservationFactory.observations(from: merged, settings: settings, observedAt: observedAt),
-            typedErrors: CapacityObservationFactory.errors(from: merged, provider: .codex),
+            typedErrors: CapacityObservationFactory.errors(from: merged, provider: .codex) + probeErrors,
             observedAt: observedAt
         )
     }
@@ -2308,36 +2310,41 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
             .map { $0 }
     }
 
-    private func parseSessionFile(_ file: URL, eventCutoff: Date, now: Date) -> CodexSessionParseResult {
+    private func parseSessionFile(_ file: URL, retentionCutoff: Date, now: Date) -> CodexSessionParseResult {
         let fallbackRateLimitTimestamp = fileModificationDate(file)
-        var result = CodexSessionParseResult()
-        var currentModel: String?
-        var previousTotalUsage: CodexTokenUsage?
-        var emittedKeys = Set<String>()
+        let storageRetentionFloor = now.addingTimeInterval(-46 * 24 * 60 * 60)
 
-        forEachRelevantSessionLine(in: file) { line in
-            guard let json = jsonObject(fromLine: line) else { return }
+        let rawResult = incrementalReader.parsed(
+            file: file,
+            largeFileFullScanLimitBytes: largeFileFullScanLimitBytes,
+            largeFileTailBytes: largeFileTailBytes,
+            retentionCutoff: min(retentionCutoff, storageRetentionFloor),
+            now: now
+        ) { line, currentModel, previousTotalUsage, emittedKeys, latestRateLimits, latestModel in
+            guard let json = jsonObject(fromLine: line) else { return nil }
             let payload = dictionary(json["payload"])
             let eventType = stringValue(json["type"])
             let payloadType = stringValue(payload?["type"])
             if eventType == "turn_context" || payloadType == "turn_context" {
                 currentModel = codexModel(from: [payload, dictionary(json["turn_context"]), json]) ?? currentModel
-                if let currentModel { result.latestModel = currentModel }
-                return
+                if let currentModel { latestModel = currentModel }
+                return nil
             }
 
             let isNestedTokenCount = eventType == "event_msg" && payloadType == "token_count"
             let isTopLevelTokenCount = eventType == "token_count"
-            guard isNestedTokenCount || isTopLevelTokenCount else { return }
-            guard let info = dictionary(payload?["info"]) ?? dictionary(json["info"]) ?? dictionary(json["usage"]) else { return }
+            guard isNestedTokenCount || isTopLevelTokenCount else { return nil }
+            let info = dictionary(payload?["info"]) ?? dictionary(json["info"]) ?? dictionary(json["usage"])
 
-            let eventTimestamp = dateValue(json["timestamp"] ?? payload?["timestamp"] ?? info["timestamp"])
-            if let rateLimitJSON = dictionary(info["rate_limits"]) ?? dictionary(payload?["rate_limits"]) ?? dictionary(json["rate_limits"]),
+            let eventTimestamp = dateValue(json["timestamp"] ?? payload?["timestamp"] ?? info?["timestamp"])
+            if let rateLimitJSON = dictionary(info?["rate_limits"]) ?? dictionary(payload?["rate_limits"]) ?? dictionary(json["rate_limits"]),
                let rateTimestamp = eventTimestamp ?? fallbackRateLimitTimestamp,
                let rateLimits = parseCodexRateLimits(rateLimitJSON, timestamp: rateTimestamp, now: now),
-               result.latestRateLimits == nil || rateLimits.timestamp > result.latestRateLimits!.timestamp {
-                result.latestRateLimits = rateLimits
+               latestRateLimits == nil || rateLimits.timestamp > latestRateLimits!.timestamp {
+                latestRateLimits = rateLimits
             }
+
+            guard let info else { return nil }
 
             let model = codexModel(from: [info, payload, json]) ?? currentModel
             let usage: CodexTokenUsage?
@@ -2356,14 +2363,12 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
             }
 
             guard let timestamp = eventTimestamp,
-                  timestamp >= eventCutoff,
-                  timestamp <= now.addingTimeInterval(60),
                   let usage,
-                  usage.totalTokens > 0 else { return }
+                  usage.totalTokens > 0 else { return nil }
             let key = codexLineDedupeKey(json: json, payload: payload, info: info, rawLine: line)
-            guard emittedKeys.insert(key).inserted else { return }
+            guard emittedKeys.insert(key).inserted else { return nil }
 
-            let event = UsageEvent(
+            var event = UsageEvent(
                 provider: .codex,
                 model: model,
                 timestamp: timestamp,
@@ -2380,79 +2385,17 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
                 isExperimental: true,
                 totalTokensOverride: usage.total
             )
-            result.usageEvents.append(CodexParsedUsageEvent(dedupeKey: key, event: event))
-            result.latestModel = model
+            event.sourceEventID = "codex:\(key)"
+            latestModel = model
+            return CodexParsedUsageEvent(dedupeKey: key, event: event)
         }
 
-        return result
-    }
-
-    private func forEachRelevantSessionLine(in file: URL, _ handleLine: (String) -> Void) {
-        guard let handle = try? FileHandle(forReadingFrom: file) else { return }
-        defer { try? handle.close() }
-
-        let size = fileByteSize(file)
-        let startOffset = size > largeFileFullScanLimitBytes ? size > largeFileTailBytes ? size - largeFileTailBytes : 0 : 0
-        var buffer = Data()
-        var dropFirstPartialLine = false
-
-        if startOffset > 0 {
-            if startOffset < size {
-                try? handle.seek(toOffset: max(0, startOffset - 1))
-                if let previous = try? handle.read(upToCount: 1), let lastByte = previous.first {
-                    dropFirstPartialLine = lastByte != 0x0A
-                }
-                try? handle.seek(toOffset: startOffset)
-            }
-        }
-
-        let newline = Data([0x0A])
-        let chunkSize = 64 * 1_024
-        let maxLineBytes = 2 * 1_024 * 1_024
-
-        func processLineData(_ lineData: Data) {
-            if dropFirstPartialLine {
-                dropFirstPartialLine = false
-                return
-            }
-            guard lineData.count <= maxLineBytes, shouldDecodeCodexSessionLine(lineData) else { return }
-            if let line = String(data: lineData, encoding: .utf8) {
-                handleLine(line)
-            }
-        }
-
-        while true {
-            let chunk: Data
-            do {
-                guard let read = try handle.read(upToCount: chunkSize), !read.isEmpty else { break }
-                chunk = read
-            } catch {
-                break
-            }
-            buffer.append(chunk)
-            while let range = buffer.firstRange(of: newline) {
-                let lineData = Data(buffer[..<range.lowerBound])
-                buffer.removeSubrange(..<range.upperBound)
-                processLineData(lineData)
-            }
-            if buffer.count > maxLineBytes {
-                buffer.removeAll(keepingCapacity: true)
-                dropFirstPartialLine = true
-            }
-        }
-
-        if !buffer.isEmpty {
-            processLineData(buffer)
-        }
-    }
-
-    private func shouldDecodeCodexSessionLine(_ data: Data) -> Bool {
-        data.range(of: Data(#""token_count""#.utf8)) != nil || data.range(of: Data(#""turn_context""#.utf8)) != nil
-    }
-
-    private func fileByteSize(_ file: URL) -> UInt64 {
-        guard let size = try? FileManager.default.attributesOfItem(atPath: file.path)[.size] as? NSNumber else { return 0 }
-        return size.uint64Value
+        let upperBound = now.addingTimeInterval(60)
+        return CodexSessionParseResult(
+            usageEvents: rawResult.usageEvents.filter { $0.event.timestamp >= retentionCutoff && $0.event.timestamp <= upperBound },
+            latestRateLimits: rawResult.latestRateLimits,
+            latestModel: rawResult.latestModel
+        )
     }
 
     private func codexModel(from dictionaries: [[String: Any]?]) -> String? {
@@ -2655,61 +2598,32 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
     }
 }
 
-private struct CodexSessionParseResult {
-    var usageEvents: [CodexParsedUsageEvent] = []
-    var latestRateLimits: CodexRateLimitSnapshot?
-    var latestModel: String?
-}
-
-private struct CodexParsedUsageEvent {
-    var dedupeKey: String
-    var event: UsageEvent
-}
-
-private struct CodexRateLimitSnapshot {
-    var timestamp: Date
-    var fiveHour: LimitWindow?
-    var weekly: LimitWindow?
-}
-
-private struct CodexTokenUsage: Equatable {
-    var input: Int
-    var output: Int
-    var cached: Int
-    var reasoning: Int
-    var total: Int?
-
-    init(_ dictionary: [String: Any]) {
-        input = intValue(dictionary["input_tokens"] ?? dictionary["inputTokens"] ?? dictionary["prompt_tokens"]) ?? 0
-        output = intValue(dictionary["output_tokens"] ?? dictionary["outputTokens"] ?? dictionary["completion_tokens"]) ?? 0
-        cached = intValue(dictionary["cached_input_tokens"] ?? dictionary["cache_read_tokens"] ?? dictionary["cached_tokens"]) ?? 0
-        reasoning = intValue(dictionary["reasoning_output_tokens"] ?? dictionary["reasoning_tokens"]) ?? 0
-        total = intValue(dictionary["total_tokens"] ?? dictionary["totalTokens"])
+private func experimentalProbeError(
+    provider: Provider,
+    prefix: String,
+    reason: ExperimentalUsageUnavailableReason
+) -> CapacityRefreshError {
+    let category: CapacityRefreshErrorCategory
+    switch reason {
+    case .consentMissing:
+        category = .disabled
+    case .credentialNotFound, .credentialMalformed, .credentialExpired, .http401, .http403:
+        category = .authenticationRequired
+    case .timeout:
+        category = .timeout
+    case .cancelled:
+        category = .cancelled
+    case .malformedResponse:
+        category = .malformedResponse
+    case .http429, .httpOther, .network:
+        category = .sourceUnavailable
     }
-
-    private init(input: Int, output: Int, cached: Int, reasoning: Int, total: Int?) {
-        self.input = max(input, 0)
-        self.output = max(output, 0)
-        self.cached = max(cached, 0)
-        self.reasoning = max(reasoning, 0)
-        self.total = total.map { max($0, 0) }
-    }
-
-    var totalTokens: Int {
-        if let total { return total }
-        return input + output + cached + reasoning
-    }
-
-    func delta(from previous: CodexTokenUsage) -> CodexTokenUsage? {
-        let inputDelta = input - previous.input
-        let outputDelta = output - previous.output
-        let cachedDelta = cached - previous.cached
-        let reasoningDelta = reasoning - previous.reasoning
-        let totalDelta = total.flatMap { current in previous.total.map { current - $0 } }
-        guard inputDelta >= 0, outputDelta >= 0, cachedDelta >= 0, reasoningDelta >= 0 else { return nil }
-        if let totalDelta, totalDelta < 0 { return nil }
-        return CodexTokenUsage(input: inputDelta, output: outputDelta, cached: cachedDelta, reasoning: reasoningDelta, total: totalDelta)
-    }
+    return CapacityRefreshError(
+        provider: provider,
+        category: category,
+        code: "\(prefix).\(reason.rawValue)",
+        redactedMessage: "\(provider.displayName) experimental OAuth probe unavailable (\(reason.rawValue))."
+    )
 }
 
 // MARK: - DeepSeek Balance Adapter
@@ -3051,6 +2965,7 @@ extension ClaudeStatuslineAdapter: ProviderRefreshAdapter {
     public func refresh(settings: AppSettings, now: Date) async -> ProviderRefreshResult {
         let snapshot = await snapshot(settings: settings)
         var merged = snapshot
+        var probeErrors: [CapacityRefreshError] = []
 
         if settings.claudeUsageProbeEnabled, let makeProbe = makeUsageProbe {
             switch await makeProbe().probe(settings: settings) {
@@ -3080,15 +2995,15 @@ extension ClaudeStatuslineAdapter: ProviderRefreshAdapter {
                     merged.updatedAt = now
                     merged.statusMessage = "EXPERIMENTAL · UNOFFICIAL · Claude OAuth usage"
                 }
-            case .failure:
-                break
+            case .failure(let reason):
+                probeErrors.append(experimentalProbeError(provider: provider, prefix: "claudeProbe", reason: reason))
             }
         }
 
         return ProviderRefreshResult(
             snapshot: merged,
             capacityObservations: CapacityObservationFactory.observations(from: merged, settings: settings, observedAt: merged.updatedAt),
-            typedErrors: CapacityObservationFactory.errors(from: merged, provider: provider),
+            typedErrors: CapacityObservationFactory.errors(from: merged, provider: provider) + probeErrors,
             observedAt: merged.updatedAt
         )
     }

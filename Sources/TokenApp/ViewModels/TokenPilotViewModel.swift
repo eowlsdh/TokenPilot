@@ -89,6 +89,7 @@ final class TokenPilotViewModel: ObservableObject {
     @Published var selectedHistoryProvider: Provider? = nil
     @Published var selectedOverviewHeroProvider: Provider? = nil
     @Published var shareCardTheme: ShareCardTheme = .dark
+    @Published private(set) var bridgeStateRevision: Int = 0
     var onOpenSettingsWindow: (() -> Void)?
     @Published var capacityAssessments: [CapacityAssessment] = []
     @Published var capacityPresentations: [CapacityPresentation] = []
@@ -142,6 +143,7 @@ final class TokenPilotViewModel: ObservableObject {
     }
 
     private let settingsStore = TokenPilotSettingsStore()
+    private let sourceFileWatcher = LocalSourceFileWatcher()
     private let usageStore = UsageStore(
         makeExperimentalWeeklyService: { GrokOAuthWeeklyUsageAdapter() }
     )
@@ -216,6 +218,7 @@ final class TokenPilotViewModel: ObservableObject {
     private func startProductionRuntime() {
         reviewPromptService.recordAppLaunch()
         startAutoRefresh()
+        armSourceFileWatcher()
         syncLaunchAtLoginFromSystem()
         Task {
             await updatePermissionStatus()
@@ -1284,6 +1287,19 @@ final class TokenPilotViewModel: ObservableObject {
     func stopAutoRefresh() {
         timer?.invalidate()
         timer = nil
+        sourceFileWatcher.stop()
+    }
+
+    private func armSourceFileWatcher() {
+#if DEBUG
+        guard !debugFixtureMode else { return }
+#endif
+        let directories = LocalSourceFileWatcher.defaultWatchedDirectories(settings: settings)
+        sourceFileWatcher.start(directories: directories) { [weak self] in
+            Task { @MainActor [weak self] in
+                await self?.refresh(reason: .automaticTimer)
+            }
+        }
     }
 
     func refreshAfterPopoverOpen() async {
@@ -1516,6 +1532,7 @@ final class TokenPilotViewModel: ObservableObject {
 #if DEBUG
         guard !debugFixtureMode else { return }
 #endif
+        armSourceFileWatcher()
         settingsRefreshTask?.cancel()
         settingsRefreshTask = Task { [weak self, settingsRefreshDebounceNanoseconds] in
             try? await Task.sleep(nanoseconds: settingsRefreshDebounceNanoseconds)
@@ -2177,6 +2194,49 @@ final class TokenPilotViewModel: ObservableObject {
 
     var providerDiagnostics: [ProviderConnectionDiagnostic] {
         Provider.allCases.map(providerDiagnostic(for:))
+    }
+
+    var ingestionDiagnostics: [ProviderIngestionDiagnostic] {
+        let orderedSources = Provider.allCases.compactMap { dataSources[$0] }
+        return IngestionDiagnosticsService.diagnose(
+            snapshots: snapshots,
+            sources: orderedSources,
+            settings: settings
+        )
+    }
+
+    func ingestionDiagnostic(for provider: Provider) -> ProviderIngestionDiagnostic? {
+        ingestionDiagnostics.first { $0.provider == provider }
+    }
+
+    func copyIngestionDiagnosticsReport() {
+        let report = IngestionDiagnosticsService.formatTextReport(ingestionDiagnostics)
+        copyToClipboard(report)
+        bannerMessage = t("Copied diagnostics report.")
+    }
+
+    var isSandboxedRuntime: Bool {
+        StatuslineBridgeInstaller.detectSandboxedEnvironment()
+    }
+
+    func statuslineBridgeStatus(for target: StatuslineBridgeTarget) -> StatuslineBridgeStatus {
+        _ = bridgeStateRevision
+        return StatuslineBridgeInstaller().status(for: target)
+    }
+
+    func installStatuslineBridge(for target: StatuslineBridgeTarget) {
+        do {
+            let result = try StatuslineBridgeInstaller().install(target: target)
+            bridgeStateRevision &+= 1
+            bannerMessage = result.chainedExistingCommand
+                ? t("Bridge installed (existing status line chained).")
+                : t("Bridge installed and verified.")
+            Task { [weak self] in
+                await self?.checkConnection(target.provider)
+            }
+        } catch {
+            showProblem(localizedErrorMessage(error))
+        }
     }
 
     /// One provider's diagnostic without building all twelve. Settings asks "which card should start

@@ -27900,6 +27900,186 @@
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "完成" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "完成" } }
       }
+    },
+    "No Codex session data yet" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No Codex session data yet" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아직 Codex 세션 데이터가 없습니다" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "まだ Codex セッションデータがありません" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "尚无 Codex 会话数据" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "尚無 Codex 工作階段資料" } }
+      }
+    },
+    "No data captured yet" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "No data captured yet" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "아직 수집된 데이터가 없습니다" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "まだ収集されたデータがありません" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "尚未采集到数据" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "尚未擷取到資料" } }
+      }
+    },
+    "Burn rate" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Burn rate" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "소진 속도" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "消費ペース" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "消耗速率" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "消耗速率" } }
+      }
+    },
+    "Pace" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pace" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "페이스" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ペース" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "节奏" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "節奏" } }
+      }
+    },
+    "Est. empty" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Est. empty" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "예상 소진" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "枯渇見込み" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "预计耗尽" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "預計耗盡" } }
+      }
+    },
+    "Live pipeline" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Live pipeline" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "실시간 수집 파이프라인" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ライブ収集パイプライン" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "实时采集管道" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "即時擷取管線" } }
+      }
+    },
+    "Copy diagnostics" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Copy diagnostics" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "진단 복사" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "診断をコピー" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "复制诊断" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "複製診斷" } }
+      }
+    },
+    "Copied diagnostics report." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Copied diagnostics report." } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "진단 리포트를 복사했습니다." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "診断レポートをコピーしました。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已复制诊断报告。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "已複製診斷報告。" } }
+      }
+    },
+    "Quota" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Quota" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "할당량" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "クォータ" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "配额" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "配額" } }
+      }
+    },
+    "Tokens" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Tokens" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "토큰" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "トークン" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "令牌" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "權杖" } }
+      }
+    },
+    "Disconnected" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Disconnected" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "연결 안 됨" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "未接続" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "未连接" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "未連接" } }
+      }
+    },
+    "Install Bridge" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Install Bridge" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "브리지 원클릭 설치" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ブリッジをインストール" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "一键安装桥接" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "一鍵安裝橋接" } }
+      }
+    },
+    "Reinstall Bridge" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Reinstall Bridge" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "브리지 재설치" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ブリッジを再インストール" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "重新安装桥接" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "重新安裝橋接" } }
+      }
+    },
+    "Bridge installed" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bridge installed" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "브리지 설치됨" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ブリッジ導入済み" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "桥接已安装" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "橋接已安裝" } }
+      }
+    },
+    "Bridge chained" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bridge chained" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "브리지 체이닝됨" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ブリッジ連携済み" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "桥接已串联" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "橋接已串聯" } }
+      }
+    },
+    "Not installed" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Not installed" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "설치되지 않음" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "未導入" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "未安装" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "未安裝" } }
+      }
+    },
+    "Sandbox restricted" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Sandbox restricted" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "샌드박스 제한" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "サンドボックス制限" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "沙盒受限" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "沙盒受限" } }
+      }
+    },
+    "Bridge installed and verified." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bridge installed and verified." } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "브리지를 설치하고 구문을 검증했습니다." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ブリッジをインストールし、構文を検証しました。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "桥接已安装并完成语法校验。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "橋接已安裝並完成語法驗證。" } }
+      }
+    },
+    "Bridge installed (existing status line chained)." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Bridge installed (existing status line chained)." } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "브리지를 설치하고 기존 statusLine을 연결했습니다." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ブリッジをインストールし、既存の statusLine と連携しました。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "桥接已安装并串联原有 statusLine。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "橋接已安裝並串聯原有 statusLine。" } }
+      }
+    },
+    "1-click install is unavailable in the sandboxed App Store build. Copy and run the setup script in Terminal." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "1-click install is unavailable in the sandboxed App Store build. Copy and run the setup script in Terminal." } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "샌드박스 App Store 빌드에서는 원클릭 설치를 사용할 수 없습니다. 스크립트를 복사해 터미널에서 실행하세요." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "サンドボックス版 App Store ビルドではワンクリック導入を利用できません。スクリプトをコピーしてターミナルで実行してください。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "沙盒版 App Store 构建不支持一键安装。请复制脚本并在终端中运行。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "沙盒版 App Store 建置不支援一鍵安裝。請複製腳本並在終端機中執行。" } }
+      }
     }
   },
   "version": "1.0"

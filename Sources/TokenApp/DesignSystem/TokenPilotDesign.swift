@@ -86,6 +86,10 @@ enum TokenPilotDesign {
         func freshnessColor(_ freshness: CapacityFreshness) -> Color {
             TokenPilotDesign.freshnessColor(freshness, contrast: colorSchemeContrast)
         }
+
+        func freshnessColor(_ state: ProviderFreshnessState) -> Color {
+            TokenPilotDesign.freshnessColor(state, contrast: colorSchemeContrast)
+        }
     }
 
     private struct SemanticColorDefinition {
@@ -157,6 +161,8 @@ enum TokenPilotDesign {
         /// The word beside a `metricLarge` figure ("남음", "left", "残り"). Set at 38 pt with the number,
         /// "42% 남음" read as one shouted slab; the figure is the point, the word only qualifies it.
         static let metricLargeUnit = Font.system(size: 17, weight: .semibold, design: .rounded)
+        static let cockpitHero = Font.system(size: 36, weight: .bold, design: .rounded)
+        static let cockpitTag = Font.system(size: 9.5, weight: .bold, design: .monospaced)
         static let badge = Font.system(size: 11, weight: .semibold)
         /// Chart axis ticks and heatmap month labels. Was 7-8pt inline, which is below the floor
         /// for anything a reader is expected to actually read.
@@ -638,6 +644,15 @@ enum TokenPilotDesign {
         case .fresh: return trustDefinition.color(contrast: contrast)
         case .stale: return textSecondaryDefinition.color(contrast: contrast)
         case .unavailable: return textTertiaryDefinition.color(contrast: contrast)
+        }
+    }
+
+    static func freshnessColor(_ state: ProviderFreshnessState, contrast: ColorSchemeContrast? = nil) -> Color {
+        switch state {
+        case .live: return calmDefinition.color(contrast: contrast)
+        case .idleValid: return trustDefinition.color(contrast: contrast)
+        case .stale: return warningDefinition.color(contrast: contrast)
+        case .disconnected: return textTertiaryDefinition.color(contrast: contrast)
         }
     }
     private static func semanticColor(

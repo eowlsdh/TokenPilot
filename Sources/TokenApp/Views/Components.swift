@@ -994,11 +994,13 @@ struct EmptyStateCard: View {
                         .foregroundStyle(palette.text(.secondary))
                         .fixedSize(horizontal: false, vertical: true)
                     if let actionLabel, let action {
-                        Button(actionLabel, action: action)
-                            .tokenPilotGlassButton()
-                            .foregroundStyle(palette.status(.calm))
-                            .focusable()
-                            .padding(.top, TokenPilotDesign.Spacing.xs)
+                        CockpitActionButton(
+                            title: actionLabel,
+                            tint: palette.status(.calm),
+                            isProminent: true,
+                            action: action
+                        )
+                        .padding(.top, TokenPilotDesign.Spacing.xs)
                     }
                 }
 

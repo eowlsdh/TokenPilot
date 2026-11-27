@@ -438,6 +438,8 @@ private enum TokenPilotCLIRunner {
                 )
             )
             return 0
+        case .success(.diagnose(let includesJSON)):
+            return await runDiagnose(includesJSON: includesJSON)
         case .success(.export(let format, let period, let outputPath, let includesCapacity, let since, let until, let days, let includesCost, let timeZone, let project, let weekStartDay, let sections, let instances, let provider, let model, let sort)):
             return await runExport(
                 format: format,
@@ -736,6 +738,38 @@ private enum TokenPilotCLIRunner {
             fflush(stdout)
             try? await Task.sleep(nanoseconds: UInt64(interval) * 1_000_000_000)
         }
+    }
+
+    private static func runDiagnose(includesJSON: Bool) async -> Int32 {
+        let settings = TokenPilotSettingsStore().load()
+        let result = await UsageStore().refresh(settings: settings, intent: .manual)
+        let snapshotsByProvider = Dictionary(uniqueKeysWithValues: result.snapshots.map { ($0.provider, $0) })
+        let sources = await DataSourceConnectionService().checkAll(settings: settings, existingSnapshots: snapshotsByProvider)
+        let diagnostics = IngestionDiagnosticsService.diagnose(
+            snapshots: result.snapshots,
+            sources: sources,
+            settings: settings,
+            now: result.observedAt
+        )
+
+        if includesJSON {
+            do {
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+                encoder.dateEncodingStrategy = .iso8601
+                let data = try encoder.encode(diagnostics)
+                FileHandle.standardOutput.write(data)
+                if data.last != 0x0A {
+                    FileHandle.standardOutput.write(Data([0x0A]))
+                }
+            } catch {
+                writeError("TokenPilot: diagnose failed: \(error.localizedDescription)")
+                return 1
+            }
+        } else {
+            print(IngestionDiagnosticsService.formatTextReport(diagnostics, now: result.observedAt))
+        }
+        return 0
     }
 
     private static func writeError(_ text: String) {
@@ -1184,8 +1218,8 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
         let window = NSWindow(contentViewController: hostingController)
         window.title = windowTitle
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-        window.setContentSize(NSSize(width: 520, height: 680))
-        window.minSize = NSSize(width: 460, height: 520)
+        window.setContentSize(NSSize(width: 760, height: 620))
+        window.minSize = NSSize(width: 660, height: 520)
         window.center()
         window.isReleasedWhenClosed = false
         let controller = NSWindowController(window: window)

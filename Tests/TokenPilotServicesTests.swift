@@ -6131,8 +6131,8 @@ final class TokenPilotServicesTests: XCTestCase {
         XCTAssertEqual(snapshot.dataSource, .webUsage)
         XCTAssertEqual(snapshot.fiveHour?.usedPercent, 7)
         XCTAssertEqual(snapshot.weekly?.usedPercent, 11)
-        XCTAssertEqual(snapshot.todayTokens, 0)
-        XCTAssertTrue(snapshot.events.isEmpty)
+        XCTAssertEqual(snapshot.todayTokens, 1_000_000)
+        XCTAssertEqual(snapshot.events.count, 1)
     }
 
     // MARK: - CodexLocalSessionAdapter Tests

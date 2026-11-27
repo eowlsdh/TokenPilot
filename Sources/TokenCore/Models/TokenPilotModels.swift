@@ -537,6 +537,13 @@ public struct LimitWindow: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+public enum ProviderFreshnessState: String, Codable, Equatable, Sendable {
+    case live
+    case idleValid
+    case stale
+    case disconnected
+}
+
 public struct ProviderBalance: Codable, Equatable, Sendable {
     public var currency: String
     public var totalBalance: Decimal?
@@ -722,6 +729,35 @@ public struct ProviderSnapshot: Codable, Equatable, Identifiable, Sendable {
 
     public var isWebQuotaComparable: Bool {
         !(provider == .codex && dataSource == .localLog && isExperimental)
+    }
+
+    public var freshnessState: ProviderFreshnessState {
+        freshnessState(now: Date())
+    }
+
+    /// Cycle-aware freshness: distinguishes an idle provider whose active quota window or today's
+    /// local ledger is still valid from genuinely stale or disconnected sources.
+    public func freshnessState(now: Date) -> ProviderFreshnessState {
+        let hasAnyReading = !events.isEmpty
+            || primaryUsedPercent != nil
+            || dailyRequestsUsed != nil
+            || contextWindowUsedPercent != nil
+            || balance != nil
+            || todayTokens > 0
+        if statusMessage == "Disabled" || (dataSource == .unknown && !hasAnyReading) {
+            return .disconnected
+        }
+        if !isStale {
+            return .live
+        }
+        let hasActiveResetWindow = [fiveHour, weekly, monthly]
+            .compactMap { $0?.resetAt }
+            .contains { $0 > now }
+        let hasTodayActivity = todayTokens > 0 && Calendar.current.isDate(updatedAt, inSameDayAs: now)
+        if hasActiveResetWindow || hasTodayActivity {
+            return .idleValid
+        }
+        return .stale
     }
 }
 

@@ -1,5 +1,6 @@
 import Foundation
 import SQLite3
+import os
 
 /// Minimal read-only SQLite reader used by local-store adapters.
 ///
@@ -37,6 +38,7 @@ enum TokenPilotSQLite {
             return nil
         }
         defer { sqlite3_close_v2(handle) }
+        sqlite3_busy_timeout(handle, 250)
 
         var statement: OpaquePointer?
         guard sqlite3_prepare_v2(handle, sql, -1, &statement, nil) == SQLITE_OK, let statement else {
@@ -85,6 +87,7 @@ public struct OpenCodeSessionAdapter: ProviderAdapter, Sendable {
     private let legacyMessageRoots: [URL]?
     private let staleThreshold: TimeInterval
     private let maxMessages: Int
+    private let databaseCache = OpenCodeDatabaseCache.shared
     /// Lazy so the consent-gated credential read and probe request are never constructed for a
     /// default configuration.
     private let makeRateLimitObserver: (@Sendable () -> OpenCodeRateLimitObserver)?
@@ -272,35 +275,109 @@ public struct OpenCodeSessionAdapter: ProviderAdapter, Sendable {
     private func readDatabaseEvents(at url: URL, seenMessageIDs: inout Set<String>) -> [UsageEvent] {
         guard FileManager.default.fileExists(atPath: url.path), !isForbiddenOpenCodePath(url) else { return [] }
 
+        let now = Date()
+        let cutoff = Self.retentionCutoffMilliseconds(now: now)
+        let signature = OpenCodeFileSignature.capture(databaseURL: url)
+        let cachedEntry = databaseCache.entry(for: url)
+
+        if let cachedEntry, cachedEntry.signature == signature {
+            var unchangedEvents: [UsageEvent] = []
+            unchangedEvents.reserveCapacity(cachedEntry.eventsByID.count)
+            for event in cachedEntry.eventsByID.values where Int64(event.timestamp.timeIntervalSince1970 * 1_000) >= cutoff {
+                if let sourceID = event.sourceEventID {
+                    let rawID = sourceID.hasPrefix("opencode:") ? String(sourceID.dropFirst("opencode:".count)) : sourceID
+                    guard seenMessageIDs.insert(rawID).inserted else { continue }
+                }
+                unchangedEvents.append(event)
+            }
+            return unchangedEvents
+        }
+
         // v2 (`opencode-next.db`) moved per-message rows into `session_message`; v1 keeps `message`.
-        for table in ["session_message", "message"] where TokenPilotSQLite.tableExists(databasePath: url.path, table: table) {
+        let candidateTables: [String]
+        if let cachedEntry, cachedEntry.signature.inode == signature.inode, !cachedEntry.table.isEmpty {
+            candidateTables = [cachedEntry.table]
+        } else {
+            candidateTables = ["session_message", "message"].filter {
+                TokenPilotSQLite.tableExists(databasePath: url.path, table: $0)
+            }
+        }
+
+        for table in candidateTables {
             let sessionLabels = Self.sessionLabels(databasePath: url.path)
-            let sessionColumn = Self.sessionColumnName(databasePath: url.path, table: table)
-            let events = readMessageEvents(
+            let sessionColumn: String?
+            if let cachedEntry, cachedEntry.table == table, cachedEntry.signature.inode == signature.inode {
+                sessionColumn = cachedEntry.sessionColumn
+            } else {
+                sessionColumn = Self.sessionColumnName(databasePath: url.path, table: table)
+            }
+
+            let isIncremental = cachedEntry != nil
+                && cachedEntry?.table == table
+                && cachedEntry?.signature.inode == signature.inode
+                && (cachedEntry?.lastTimeCreatedMs ?? 0) > 0
+
+            let queryResult = readMessageEvents(
                 at: url,
                 table: table,
                 sessionColumn: sessionColumn,
                 sessionLabels: sessionLabels,
-                seenMessageIDs: &seenMessageIDs
+                cutoffMilliseconds: cutoff,
+                incrementalSinceTimeMs: isIncremental ? cachedEntry?.lastTimeCreatedMs : nil,
+                incrementalSinceRowID: isIncremental ? cachedEntry?.lastRowID : nil
             )
-            if !events.isEmpty { return events }
+
+            var mergedByID = isIncremental ? (cachedEntry?.eventsByID ?? [:]) : [:]
+            mergedByID = mergedByID.filter { _, event in
+                Int64(event.timestamp.timeIntervalSince1970 * 1_000) >= cutoff
+            }
+            for (rawID, event) in queryResult.events {
+                mergedByID[rawID] = event
+            }
+            if mergedByID.isEmpty, !isIncremental {
+                continue
+            }
+
+            let updatedEntry = OpenCodeDatabaseCache.Entry(
+                signature: signature,
+                table: table,
+                sessionColumn: sessionColumn,
+                lastTimeCreatedMs: max(cachedEntry?.lastTimeCreatedMs ?? 0, queryResult.maxTimeCreatedMs),
+                lastRowID: max(cachedEntry?.lastRowID ?? 0, queryResult.maxRowID),
+                eventsByID: mergedByID
+            )
+            databaseCache.store(updatedEntry, for: url)
+
+            var emitted: [UsageEvent] = []
+            emitted.reserveCapacity(mergedByID.count)
+            for (rawID, event) in mergedByID where seenMessageIDs.insert(rawID).inserted {
+                emitted.append(event)
+            }
+            return emitted
         }
         return []
     }
 
+    private struct MessageQueryResult {
+        var events: [(rawID: String, event: UsageEvent)]
+        var maxTimeCreatedMs: Int64
+        var maxRowID: Int64
+    }
+
     /// Reads message rows within the 44-day retention window and extracts token/cost fields in
-    /// SQL (`json_extract`), so heavy stores are aggregated by SQLite instead of parsed in Swift.
-    /// Rows are deduplicated by their real message id across databases — parallel messages with
-    /// identical token counts in the same second are distinct rows and are all kept.
+    /// SQL (`json_extract`). Subsequent refreshes query only newly appended rows (`rowid > lastRowID`
+    /// or recent `time_created`) instead of rescanning multi-gigabyte stores from scratch.
     private func readMessageEvents(
         at url: URL,
         table: String,
         sessionColumn: String?,
         sessionLabels: [String: String],
-        seenMessageIDs: inout Set<String>
-    ) -> [UsageEvent] {
-        let cutoff = Self.retentionCutoffMilliseconds(now: Date())
+        cutoffMilliseconds: Int64,
+        incrementalSinceTimeMs: Int64?,
+        incrementalSinceRowID: Int64?
+    ) -> MessageQueryResult {
         var columns = [
+            "rowid",
             "id",
             "time_created",
             "json_extract(data, '$.tokens.input')",
@@ -315,7 +392,17 @@ public struct OpenCodeSessionAdapter: ProviderAdapter, Sendable {
         if let sessionColumn {
             columns.append(sessionColumn)
         }
-        let sql = "SELECT \(columns.joined(separator: ", ")) FROM \(table) WHERE time_created >= \(cutoff) ORDER BY time_created DESC"
+
+        let sql: String
+        if let sinceRowID = incrementalSinceRowID, sinceRowID > 0 {
+            let safeRowID = max(sinceRowID - 64, 0)
+            sql = "SELECT \(columns.joined(separator: ", ")) FROM \(table) WHERE rowid >= \(safeRowID) AND time_created >= \(cutoffMilliseconds) AND instr(data, '\"tokens\"') > 0 ORDER BY rowid DESC"
+        } else if let sinceTimeMs = incrementalSinceTimeMs, sinceTimeMs > 0 {
+            let safeSinceMs = max(cutoffMilliseconds, sinceTimeMs - 10_000)
+            sql = "SELECT \(columns.joined(separator: ", ")) FROM \(table) WHERE time_created >= \(safeSinceMs) AND instr(data, '\"tokens\"') > 0 ORDER BY time_created DESC"
+        } else {
+            sql = "SELECT \(columns.joined(separator: ", ")) FROM \(table) WHERE time_created >= \(cutoffMilliseconds) AND instr(data, '\"tokens\"') > 0 ORDER BY time_created DESC"
+        }
 
         let rows = TokenPilotSQLite.query(
             databasePath: url.path,
@@ -324,28 +411,38 @@ public struct OpenCodeSessionAdapter: ProviderAdapter, Sendable {
             columnCount: columns.count
         )
 
-        return rows.compactMap { row -> UsageEvent? in
-            guard row.count >= 10,
-                  let rawID = row[0],
-                  seenMessageIDs.insert(rawID).inserted,
-                  let timestamp = Self.date(fromMilliseconds: row[1]) else { return nil }
+        var maxTimeMs: Int64 = incrementalSinceTimeMs ?? 0
+        var maxRowID: Int64 = incrementalSinceRowID ?? 0
+        var collected: [(rawID: String, event: UsageEvent)] = []
+        collected.reserveCapacity(rows.count)
 
-            let input = openCodeInt(row[2])
-            let output = openCodeInt(row[3])
-            let reasoning = openCodeInt(row[4])
-            let cacheRead = openCodeInt(row[5])
-            let cacheWrite = openCodeInt(row[6])
-            guard input + output + reasoning + cacheRead + cacheWrite > 0 else { return nil }
+        for row in rows {
+            guard row.count >= 11,
+                  let rawID = row[1],
+                  let timeMsDouble = openCodeDouble(row[2]),
+                  let timestamp = Self.date(fromMilliseconds: row[2]) else { continue }
 
-            let cost = openCodeDecimal(row[7])
-            let modelID = row[8]
-            let providerID = row[9]
+            let rowID = row[0].flatMap { Int64($0) } ?? 0
+            if rowID > maxRowID { maxRowID = rowID }
+            let timeMs = Int64(timeMsDouble)
+            if timeMs > maxTimeMs { maxTimeMs = timeMs }
+
+            let input = openCodeInt(row[3])
+            let output = openCodeInt(row[4])
+            let reasoning = openCodeInt(row[5])
+            let cacheRead = openCodeInt(row[6])
+            let cacheWrite = openCodeInt(row[7])
+            guard input + output + reasoning + cacheRead + cacheWrite > 0 else { continue }
+
+            let cost = openCodeDecimal(row[8])
+            let modelID = row[9]
+            let providerID = row[10]
             let model = [providerID, modelID].compactMap { $0?.isEmpty == false ? $0 : nil }.joined(separator: "/")
 
-            let sessionID = row.count > 10 ? row[10] : nil
+            let sessionID = row.count > 11 ? row[11] : nil
             let label = sessionID.flatMap { sessionLabels[$0] }
 
-            return UsageEvent(
+            var event = UsageEvent(
                 provider: .opencode,
                 model: model.isEmpty ? nil : model,
                 timestamp: timestamp,
@@ -360,7 +457,11 @@ public struct OpenCodeSessionAdapter: ProviderAdapter, Sendable {
                 dataSource: .localLog,
                 projectLabel: label
             )
+            event.sourceEventID = "opencode:\(rawID)"
+            collected.append((rawID: rawID, event: event))
         }
+
+        return MessageQueryResult(events: collected, maxTimeCreatedMs: maxTimeMs, maxRowID: maxRowID)
     }
 
     /// Safety valve for absurdly large stores. The 44-day window keeps the realistic count far
@@ -401,8 +502,8 @@ public struct OpenCodeSessionAdapter: ProviderAdapter, Sendable {
 
         let rows = TokenPilotSQLite.query(
             databasePath: databasePath,
-            sql: "SELECT id, \(directoryColumn) FROM session",
-            maxRows: 2_000,
+            sql: "SELECT id, \(directoryColumn) FROM session ORDER BY rowid DESC",
+            maxRows: 10_000,
             columnCount: 2
         )
 
@@ -567,3 +668,49 @@ private func openCodeCandidateFiles(in roots: [URL], maxFiles: Int) -> [URL] {
 }
 
 extension OpenCodeSessionAdapter: ProviderRefreshAdapter {}
+
+private struct OpenCodeFileSignature: Equatable {
+    var inode: UInt64
+    var dbSize: UInt64
+    var dbModDate: Date?
+    var walSize: UInt64
+    var walModDate: Date?
+
+    static func capture(databaseURL: URL, fileManager: FileManager = .default) -> OpenCodeFileSignature {
+        let dbAttrs = (try? fileManager.attributesOfItem(atPath: databaseURL.path)) ?? [:]
+        let walAttrs = (try? fileManager.attributesOfItem(atPath: databaseURL.path + "-wal")) ?? [:]
+        return OpenCodeFileSignature(
+            inode: (dbAttrs[.systemFileNumber] as? NSNumber)?.uint64Value ?? 0,
+            dbSize: (dbAttrs[.size] as? NSNumber)?.uint64Value ?? 0,
+            dbModDate: dbAttrs[.modificationDate] as? Date,
+            walSize: (walAttrs[.size] as? NSNumber)?.uint64Value ?? 0,
+            walModDate: walAttrs[.modificationDate] as? Date
+        )
+    }
+}
+
+private final class OpenCodeDatabaseCache: @unchecked Sendable {
+    static let shared = OpenCodeDatabaseCache()
+
+    struct Entry {
+        var signature: OpenCodeFileSignature
+        var table: String
+        var sessionColumn: String?
+        var lastTimeCreatedMs: Int64
+        var lastRowID: Int64
+        var eventsByID: [String: UsageEvent]
+    }
+
+    private let lock = OSAllocatedUnfairLock()
+    private var entries: [String: Entry] = [:]
+
+    func entry(for databaseURL: URL) -> Entry? {
+        let key = databaseURL.standardizedFileURL.path
+        return lock.withLock { entries[key] }
+    }
+
+    func store(_ entry: Entry, for databaseURL: URL) {
+        let key = databaseURL.standardizedFileURL.path
+        lock.withLock { entries[key] = entry }
+    }
+}

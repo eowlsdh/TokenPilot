@@ -119,8 +119,7 @@ public struct ClaudeOAuthUsageParser: Sendable {
         let clamped = min(max(utilization, 0), 100)
         var resetAt: Date?
         if let text = dict["resets_at"] as? String {
-            let iso = ISO8601DateFormatter()
-            resetAt = iso.date(from: text)
+            resetAt = dateValue(text)
         }
         return (clamped, resetAt)
     }
