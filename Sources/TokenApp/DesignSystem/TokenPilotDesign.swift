@@ -162,6 +162,8 @@ enum TokenPilotDesign {
         /// "42% 남음" read as one shouted slab; the figure is the point, the word only qualifies it.
         static let metricLargeUnit = Font.system(size: 17, weight: .semibold, design: .rounded)
         static let cockpitHero = Font.system(size: 36, weight: .bold, design: .rounded)
+        static let heroDisplay = Font.system(size: 44, weight: .bold, design: .rounded)
+        static let summaryHero = Font.system(size: 30, weight: .bold, design: .rounded)
         static let cockpitTag = Font.system(size: 9.5, weight: .bold, design: .monospaced)
         static let badge = Font.system(size: 11, weight: .semibold)
         /// Chart axis ticks and heatmap month labels. Was 7-8pt inline, which is below the floor
@@ -185,11 +187,11 @@ enum TokenPilotDesign {
     enum Radius {
         /// Progress bars and other 2-4pt fills.
         static let xxs: CGFloat = 2
-        static let xs: CGFloat = 4
-        static let sm: CGFloat = 6
-        static let md: CGFloat = 8
-        static let card: CGFloat = 10
-        static let lg: CGFloat = 12
+        static let xs: CGFloat = 5
+        static let sm: CGFloat = 8
+        static let md: CGFloat = 10
+        static let card: CGFloat = 14
+        static let lg: CGFloat = 16
     }
 
     // Semantic, system-aware palette. Values are intentionally quiet; status is the only high-chroma layer.
@@ -869,6 +871,24 @@ struct GlassSurface: ViewModifier {
                 )
                 .padding(0.5)
         )
+        .overlay {
+            if !reduceTransparency {
+                shape
+                    .stroke(
+                        LinearGradient(
+                            colors: [
+                                Color.white.opacity(surface == .cardElevated ? 0.22 : 0.12),
+                                Color.white.opacity(0.03),
+                                Color.clear
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.75
+                    )
+                    .padding(1)
+            }
+        }
     }
 
     private var reduceTransparency: Bool {

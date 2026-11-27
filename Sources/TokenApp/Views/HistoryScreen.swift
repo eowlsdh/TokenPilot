@@ -710,20 +710,33 @@ struct HistorySevenDayTrendCard: View {
                     )
                 }
 
-                HStack(alignment: .bottom, spacing: TokenPilotDesign.Spacing.sm) {
-                    ForEach(bars) { bar in
-                        HistoryTrendBar(
-                            bar: bar,
-                            peakTokens: peakTokens,
-                            isPeak: bar.tokens == peakTokens && bar.tokens > 0,
-                            isHovered: hoveredBarID == bar.id
-                        )
-                        .onHover { hovering in
-                            hoveredBarID = hovering ? bar.id : (hoveredBarID == bar.id ? nil : hoveredBarID)
+                ZStack(alignment: .bottom) {
+                    GeometryReader { geo in
+                        Path { path in
+                            let midY = geo.size.height * 0.42
+                            path.move(to: CGPoint(x: 0, y: midY))
+                            path.addLine(to: CGPoint(x: geo.size.width, y: midY))
+                        }
+                        .stroke(palette.separatorColor.opacity(0.65), style: StrokeStyle(lineWidth: 0.6, dash: [3, 3]))
+                    }
+                    .frame(height: 56)
+                    .allowsHitTesting(false)
+
+                    HStack(alignment: .bottom, spacing: TokenPilotDesign.Spacing.sm) {
+                        ForEach(bars) { bar in
+                            HistoryTrendBar(
+                                bar: bar,
+                                peakTokens: peakTokens,
+                                isPeak: bar.tokens == peakTokens && bar.tokens > 0,
+                                isHovered: hoveredBarID == bar.id
+                            )
+                            .onHover { hovering in
+                                hoveredBarID = hovering ? bar.id : (hoveredBarID == bar.id ? nil : hoveredBarID)
+                            }
                         }
                     }
+                    .frame(height: 56)
                 }
-                .frame(height: 50)
 
                 Text(summaryText)
                     .font(TokenPilotDesign.Typography.caption)
@@ -774,11 +787,22 @@ private struct HistoryTrendBar: View {
     var body: some View {
         VStack(spacing: 0) {
             GeometryReader { geometry in
-                VStack(spacing: 0) {
+                VStack(spacing: 2) {
                     Spacer(minLength: 0)
-                    RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
-                        .fill(barFill)
-                        .frame(height: max(geometry.size.height * fillRatio, bar.tokens > 0 ? 3 : 1))
+                    if isPeak || isHovered {
+                        Circle()
+                            .fill(barTopColor)
+                            .frame(width: 4, height: 4)
+                    }
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [barTopColor, barBottomColor],
+                                startPoint: .top,
+                                endPoint: .bottom
+                            )
+                        )
+                        .frame(height: max(geometry.size.height * fillRatio, bar.tokens > 0 ? 4 : 1.5))
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -802,11 +826,14 @@ private struct HistoryTrendBar: View {
         .contentShape(Rectangle())
     }
 
-    private var barFill: Color {
-        if isHovered {
-            return palette.status(.calm)
-        }
-        return isPeak ? palette.status(.calm) : palette.status(.trust).opacity(0.62)
+    private var barTopColor: Color {
+        if isHovered { return palette.status(.calm) }
+        return isPeak ? palette.status(.calm) : palette.status(.goal).opacity(0.75)
+    }
+
+    private var barBottomColor: Color {
+        if isHovered { return palette.status(.calm).opacity(0.55) }
+        return isPeak ? palette.status(.calm).opacity(0.52) : palette.status(.trust).opacity(0.32)
     }
 }
 

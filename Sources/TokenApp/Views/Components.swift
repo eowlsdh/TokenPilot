@@ -1162,26 +1162,54 @@ struct GlassCard<Content: View>: View {
     var padding: CGFloat = TokenPilotDesign.cardPadding
     var surface: TokenPilotDesign.Surface = .card
     var cornerRadius: CGFloat = TokenPilotDesign.cardRadius
+    var accentGlow: Color? = nil
     private let content: Content
+
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
+    @Environment(\.tokenPilotReduceTransparencyOverride) private var reduceTransparencyOverride
+
+    private var reduceTransparency: Bool {
+        reduceTransparencyOverride ?? systemReduceTransparency
+    }
 
     init(
         padding: CGFloat = TokenPilotDesign.cardPadding,
         surface: TokenPilotDesign.Surface = .card,
         cornerRadius: CGFloat = TokenPilotDesign.cardRadius,
+        accentGlow: Color? = nil,
         @ViewBuilder content: () -> Content
     ) {
         self.padding = padding
         self.surface = surface
         self.cornerRadius = cornerRadius
+        self.accentGlow = accentGlow
         self.content = content()
     }
 
     var body: some View {
-        content
-            .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .glassSurface(cornerRadius: cornerRadius, surface: surface)
+        ZStack(alignment: .topLeading) {
+            if let accentGlow, !reduceTransparency {
+                RadialGradient(
+                    colors: [
+                        accentGlow.opacity(colorScheme == .dark ? 0.16 : 0.08),
+                        accentGlow.opacity(colorScheme == .dark ? 0.04 : 0.02),
+                        Color.clear
+                    ],
+                    center: .topTrailing,
+                    startRadius: 4,
+                    endRadius: 230
+                )
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+
+            content
+                .padding(padding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        .glassSurface(cornerRadius: cornerRadius, surface: surface)
     }
 }
 

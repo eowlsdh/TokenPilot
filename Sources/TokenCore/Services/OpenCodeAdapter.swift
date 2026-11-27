@@ -543,36 +543,42 @@ public struct OpenCodeSessionAdapter: ProviderAdapter, Sendable {
         return names.first { $0 == "session_id" } ?? names.first { $0 == "sessionID" }
     }
 
-    /// Maps session id → workspace folder name from the `session` table. Returns only the last
-    /// path component so a full workspace path never leaves the adapter.
+    /// Maps session id → workspace folder name from the `session` and `session_v2` tables. Returns
+    /// only the last path component so a full workspace path never leaves the adapter.
     private static func sessionLabels(databasePath: String) -> [String: String] {
-        guard TokenPilotSQLite.tableExists(databasePath: databasePath, table: "session") else { return [:] }
-
-        let columns = TokenPilotSQLite.query(
-            databasePath: databasePath,
-            sql: "PRAGMA table_info(session)",
-            maxRows: 64,
-            columnCount: 6
-        ).compactMap { $0.count > 1 ? $0[1] : nil }
-        guard let directoryColumn = columns.first(where: { $0 == "directory" }) ?? columns.first(where: { $0 == "dir" }) else {
-            return [:]
-        }
-
-        let rows = TokenPilotSQLite.query(
-            databasePath: databasePath,
-            sql: "SELECT id, \(directoryColumn) FROM session ORDER BY rowid DESC",
-            maxRows: 10_000,
-            columnCount: 2
-        )
-
         var labels: [String: String] = [:]
-        for row in rows {
-            guard let id = row.first ?? nil, let directory = row.count > 1 ? row[1] : nil else { continue }
-            let trimmed = directory.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !trimmed.isEmpty else { continue }
-            let name = URL(fileURLWithPath: trimmed).lastPathComponent
-            guard !name.isEmpty, name != "/" else { continue }
-            labels[id] = name
+        for sessionTable in ["session", "session_v2"] {
+            guard TokenPilotSQLite.tableExists(databasePath: databasePath, table: sessionTable) else { continue }
+
+            let columns = TokenPilotSQLite.query(
+                databasePath: databasePath,
+                sql: "PRAGMA table_info(\(sessionTable))",
+                maxRows: 64,
+                columnCount: 6
+            ).compactMap { $0.count > 1 ? $0[1] : nil }
+            guard let directoryColumn = columns.first(where: { $0 == "directory" })
+                ?? columns.first(where: { $0 == "dir" })
+                ?? columns.first(where: { $0 == "path" }) else {
+                continue
+            }
+
+            let rows = TokenPilotSQLite.query(
+                databasePath: databasePath,
+                sql: "SELECT id, \(directoryColumn) FROM \(sessionTable) ORDER BY rowid DESC",
+                maxRows: 10_000,
+                columnCount: 2
+            )
+
+            for row in rows {
+                guard let id = row.first ?? nil, let directory = row.count > 1 ? row[1] : nil else { continue }
+                let trimmed = directory.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !trimmed.isEmpty else { continue }
+                let name = URL(fileURLWithPath: trimmed).lastPathComponent
+                guard !name.isEmpty, name != "/" else { continue }
+                if labels[id] == nil {
+                    labels[id] = name
+                }
+            }
         }
         return labels
     }

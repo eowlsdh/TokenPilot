@@ -1512,6 +1512,38 @@ final class OpenCodeRateLimitTests: XCTestCase {
         XCTAssertEqual(limit.rolling?.usedPercent, 14)
         XCTAssertEqual(limit.weekly?.usedPercent, 32)
     }
+
+    func testExtractsProjectLabelsFromV2SessionV2TableWithoutFullPaths() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("opencode-v2-labels-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let dbURL = dir.appendingPathComponent("opencode.db")
+        let nowMs = Int64(Date().timeIntervalSince1970 * 1_000)
+        let msgJSON = #"{"tokens":{"input":800,"output":200,"reasoning":0,"cache":{"read":100,"write":0}},"cost":0.02,"modelID":"glm-5","providerID":"opencode-go"}"#
+        let sqlScript = """
+        CREATE TABLE session_v2 (id TEXT PRIMARY KEY, directory TEXT NOT NULL);
+        INSERT INTO session_v2 VALUES ('ses-v2-1', '/Users/dev/workspaces/SecretClientRepo');
+        CREATE TABLE session_message (id TEXT PRIMARY KEY, session_id TEXT NOT NULL, time_created INTEGER NOT NULL, data TEXT NOT NULL);
+        INSERT INTO session_message VALUES ('msg-v2-1', 'ses-v2-1', \(nowMs), '\(msgJSON)');
+        """
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+        proc.arguments = [dbURL.path, sqlScript]
+        try proc.run()
+        proc.waitUntilExit()
+        XCTAssertEqual(proc.terminationStatus, 0)
+
+        var settings = AppSettings()
+        _ = settings.setProviderEnabled(.opencode, isEnabled: true)
+        let snapshot = await OpenCodeSessionAdapter(databaseURLs: [dbURL], legacyMessageRoots: [])
+            .snapshot(settings: settings)
+
+        let event = try XCTUnwrap(snapshot.events.first)
+        XCTAssertEqual(event.projectLabel, "SecretClientRepo")
+        XCTAssertFalse(event.projectLabel?.contains("Users") ?? false)
+    }
 }
 
 final class CredentialRedactionTests: XCTestCase {

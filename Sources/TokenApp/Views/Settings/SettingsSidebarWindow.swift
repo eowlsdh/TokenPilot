@@ -146,18 +146,18 @@ struct SettingsSidebarWindow<DetailContent: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 if isSelected {
-                    RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.sm, style: .continuous)
+                    Capsule()
                         .fill(palette.surface(.cardElevated))
                         .overlay(
-                            RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.sm, style: .continuous)
+                            Capsule()
                                 .stroke(palette.borderColor(emphasized: true), lineWidth: palette.borderWidth())
                         )
                 } else if isHovered {
-                    RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.sm, style: .continuous)
+                    Capsule()
                         .fill(palette.surface(.chip).opacity(0.6))
                 }
             }
-            .contentShape(RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.sm, style: .continuous))
+            .contentShape(Capsule())
         }
         .buttonStyle(.plain)
         .focusable()

@@ -327,9 +327,11 @@ struct AlertsStatusRow: View {
                 Spacer(minLength: 0)
 
                 if isSnoozed, let onResume {
-                    Button(resumeActionLabel, action: onResume)
-                        .tokenPilotGlassButton()
-                        .controlSize(.mini)
+                    CockpitActionButton(
+                        title: resumeActionLabel,
+                        isCompact: true,
+                        action: onResume
+                    )
                 }
             }
         }

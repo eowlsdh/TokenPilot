@@ -322,15 +322,26 @@ struct SettingsScreen: View {
                     .font(TokenPilotDesign.Typography.caption)
                     .foregroundStyle(TokenPilotDesign.textSecondary)
 
-                HStack(spacing: TokenPilotDesign.Spacing.md) {
-                    Button(model.t("Export Settings…")) { model.exportSettings() }
-                        .tokenPilotGlassButton()
-                    Button(model.t("Import Settings…")) { model.importSettings() }
-                        .tokenPilotGlassButton()
+                HStack(spacing: TokenPilotDesign.Spacing.sm) {
+                    CockpitActionButton(
+                        title: model.t("Export Settings…"),
+                        systemImage: "square.and.arrow.up",
+                        isCompact: true,
+                        action: { model.exportSettings() }
+                    )
+                    CockpitActionButton(
+                        title: model.t("Import Settings…"),
+                        systemImage: "square.and.arrow.down",
+                        isCompact: true,
+                        action: { model.importSettings() }
+                    )
                     Spacer()
-                    Button(model.t("Reset Settings")) { model.resetSettings() }
-                        .tokenPilotGlassButton()
-                        .foregroundStyle(TokenPilotDesign.status(.danger))
+                    CockpitActionButton(
+                        title: model.t("Reset Settings"),
+                        isDestructive: true,
+                        isCompact: true,
+                        action: { model.resetSettings() }
+                    )
                 }
             }
         }
@@ -402,12 +413,13 @@ struct SettingsScreen: View {
             HStack(spacing: TokenPilotDesign.Spacing.xs) {
                 ForEach(presets, id: \.self) { preset in
                     let isSelected = binding.wrappedValue == preset
-                    Button(preset == 0 ? model.t("Off") : TokenPilotFormatters.compactNumber(preset)) {
-                        binding.wrappedValue = preset
-                    }
-                    .tokenPilotGlassButton()
-                    .controlSize(.small)
-                    .foregroundStyle(isSelected ? TokenPilotDesign.calm : TokenPilotDesign.textSecondary)
+                    CockpitActionButton(
+                        title: preset == 0 ? model.t("Off") : TokenPilotFormatters.compactNumber(preset),
+                        tint: isSelected ? TokenPilotDesign.calm : nil,
+                        isProminent: isSelected,
+                        isCompact: true,
+                        action: { binding.wrappedValue = preset }
+                    )
                 }
                 Spacer(minLength: 0)
             }
@@ -835,9 +847,14 @@ struct SettingsScreen: View {
                 .foregroundStyle(TokenPilotDesign.textSecondary)
             HStack {
                 ForEach([1000, 1500, 2000], id: \.self) { cap in
-                    Button(cap.formatted()) { model.settings.geminiDailyRequestCap = cap }
-                        .tokenPilotGlassButton()
-                        .foregroundStyle(model.settings.geminiDailyRequestCap == cap ? TokenPilotDesign.calm : .secondary)
+                    CockpitActionButton(
+                        title: cap.formatted(),
+                        tint: model.settings.geminiDailyRequestCap == cap ? TokenPilotDesign.calm : nil,
+                        isProminent: model.settings.geminiDailyRequestCap == cap,
+                        isCompact: true
+                    ) {
+                        model.settings.geminiDailyRequestCap = cap
+                    }
                 }
                 Stepper(String(format: model.t("Custom: %@"), model.settings.geminiDailyRequestCap.formatted()), value: $model.settings.geminiDailyRequestCap, in: 1...20_000, step: 100)
                     .monospacedDigit()
@@ -870,14 +887,18 @@ struct SettingsScreen: View {
                 .font(TokenPilotDesign.Typography.explanation)
                 .foregroundStyle(TokenPilotDesign.textSecondary)
             HStack {
-                Button(model.t("Save API Key")) { model.saveDeepSeekAPIKey() }
-                    .tokenPilotProminentGlassButton(tint: TokenPilotDesign.calm)
-                Button(model.t("Delete API Key"), role: .destructive) { model.deleteDeepSeekAPIKey() }
-                    .tokenPilotGlassButton()
-                    .disabled(!model.hasSavedDeepSeekAPIKey)
-                Button(model.t("Check Connection")) { Task { await model.checkConnection(.deepseek) } }
-                    .tokenPilotGlassButton()
-                    .accessibilityLabel("\(model.providerDisplayName(.deepseek)), \(model.t("Check Connection"))")
+                CockpitActionButton(title: model.t("Save API Key"), tint: TokenPilotDesign.calm, isProminent: true, isCompact: true) {
+                    model.saveDeepSeekAPIKey()
+                }
+                Button(model.t("Delete API Key"), role: .destructive) {
+                    model.deleteDeepSeekAPIKey()
+                }
+                .buttonStyle(CockpitPillButtonStyle(isDestructive: true, isCompact: true))
+                .disabled(!model.hasSavedDeepSeekAPIKey)
+                CockpitActionButton(title: model.t("Check Connection"), isCompact: true) {
+                    Task { await model.checkConnection(.deepseek) }
+                }
+                .accessibilityLabel("\(model.providerDisplayName(.deepseek)), \(model.t("Check Connection"))")
             }
             TokenPilotSeparator()
             Text(model.t("Manual DeepSeek balance fallback"))
@@ -943,9 +964,10 @@ struct SettingsScreen: View {
                 .foregroundStyle(TokenPilotDesign.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
 
-            Button(model.t("Check Connection")) { Task { await model.checkConnection(.xai) } }
-                .tokenPilotGlassButton()
-                .accessibilityLabel("\(model.providerDisplayName(.xai)), \(model.t("Check Connection"))")
+            CockpitActionButton(title: model.t("Check Connection"), isCompact: true) {
+                Task { await model.checkConnection(.xai) }
+            }
+            .accessibilityLabel("\(model.providerDisplayName(.xai)), \(model.t("Check Connection"))")
             sourceGrantRow(.xai)
 
             TokenPilotSeparator()
@@ -975,11 +997,9 @@ struct SettingsScreen: View {
                     .font(TokenPilotDesign.Typography.caption.weight(.semibold))
             }
             .accessibilityElement(children: .combine)
-            Button(model.t("Refresh OAuth weekly usage")) {
+            CockpitActionButton(title: model.t("Refresh OAuth weekly usage"), isCompact: true, isDisabled: !model.isExperimentalOAuthWeeklyConsentEnabled) {
                 Task { await model.refresh(reason: .manual) }
             }
-            .tokenPilotGlassButton()
-            .disabled(!model.isExperimentalOAuthWeeklyConsentEnabled)
 
             TokenPilotSeparator()
 
@@ -1056,9 +1076,10 @@ struct SettingsScreen: View {
                 .font(TokenPilotDesign.Typography.explanation)
                 .foregroundStyle(TokenPilotDesign.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Button(model.t("Check Connection")) { Task { await model.checkConnection(.opencode) } }
-                .tokenPilotGlassButton()
-                .accessibilityLabel("\(model.providerDisplayName(.opencode)), \(model.t("Check Connection"))")
+            CockpitActionButton(title: model.t("Check Connection"), isCompact: true) {
+                Task { await model.checkConnection(.opencode) }
+            }
+            .accessibilityLabel("\(model.providerDisplayName(.opencode)), \(model.t("Check Connection"))")
             sourceGrantRow(.opencode)
         }
     }
@@ -1093,9 +1114,10 @@ struct SettingsScreen: View {
                 .font(TokenPilotDesign.Typography.explanation)
                 .foregroundStyle(TokenPilotDesign.warning)
                 .fixedSize(horizontal: false, vertical: true)
-            Button(model.t("Check Connection")) { Task { await model.checkConnection(.kiro) } }
-                .tokenPilotGlassButton()
-                .accessibilityLabel("\(model.providerDisplayName(.kiro)), \(model.t("Check Connection"))")
+            CockpitActionButton(title: model.t("Check Connection"), isCompact: true) {
+                Task { await model.checkConnection(.kiro) }
+            }
+            .accessibilityLabel("\(model.providerDisplayName(.kiro)), \(model.t("Check Connection"))")
             sourceGrantRow(.kiro)
         }
     }
@@ -1109,9 +1131,10 @@ struct SettingsScreen: View {
         VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.sm) {
             TokenPilotSeparator()
             HStack(spacing: TokenPilotDesign.Spacing.sm) {
-                Button(model.t("Choose Folder…")) { model.chooseProviderSourceFolder(provider) }
-                    .tokenPilotGlassButton()
-                    .accessibilityLabel("\(model.providerDisplayName(provider)), \(model.t("Choose Folder…"))")
+                CockpitActionButton(title: model.t("Choose Folder…"), isCompact: true) {
+                    model.chooseProviderSourceFolder(provider)
+                }
+                .accessibilityLabel("\(model.providerDisplayName(provider)), \(model.t("Choose Folder…"))")
                 if let folder = model.grantedSourceFolderName(provider) {
                     Text(folder)
                         .font(TokenPilotDesign.Typography.caption)
@@ -1152,9 +1175,10 @@ struct SettingsScreen: View {
                 .font(TokenPilotDesign.Typography.explanation)
                 .foregroundStyle(TokenPilotDesign.warning)
                 .fixedSize(horizontal: false, vertical: true)
-            Button(model.t("Check Connection")) { Task { await model.checkConnection(.commandcode) } }
-                .tokenPilotGlassButton()
-                .accessibilityLabel("\(model.providerDisplayName(.commandcode)), \(model.t("Check Connection"))")
+            CockpitActionButton(title: model.t("Check Connection"), isCompact: true) {
+                Task { await model.checkConnection(.commandcode) }
+            }
+            .accessibilityLabel("\(model.providerDisplayName(.commandcode)), \(model.t("Check Connection"))")
             sourceGrantRow(.commandcode)
         }
     }
@@ -1216,9 +1240,10 @@ struct SettingsScreen: View {
             Text(model.t("Parsed status remains manual or estimated unless the source is provider-reported and fresh."))
                 .font(TokenPilotDesign.Typography.explanation)
                 .foregroundStyle(TokenPilotDesign.textSecondary)
-            Button(model.t("Check Connection")) { Task { await model.checkConnection(.codex) } }
-                .tokenPilotGlassButton()
-                .accessibilityLabel("\(model.providerDisplayName(.codex)), \(model.t("Check Connection"))")
+            CockpitActionButton(title: model.t("Check Connection"), isCompact: true) {
+                Task { await model.checkConnection(.codex) }
+            }
+            .accessibilityLabel("\(model.providerDisplayName(.codex)), \(model.t("Check Connection"))")
             sourceGrantRow(.codex)
             TokenPilotSeparator()
             Text(model.t("Experimental server usage"))
@@ -1240,9 +1265,10 @@ struct SettingsScreen: View {
             Text(model.t("Shows the local AI Assistant quota from your latest JetBrains IDE session. No account or API key is needed."))
                 .font(TokenPilotDesign.Typography.explanation)
                 .foregroundStyle(TokenPilotDesign.textSecondary)
-            Button(model.t("Check Connection")) { Task { await model.checkConnection(.jetbrains) } }
-                .tokenPilotGlassButton()
-                .accessibilityLabel("\(model.providerDisplayName(.jetbrains)), \(model.t("Check Connection"))")
+            CockpitActionButton(title: model.t("Check Connection"), isCompact: true) {
+                Task { await model.checkConnection(.jetbrains) }
+            }
+            .accessibilityLabel("\(model.providerDisplayName(.jetbrains)), \(model.t("Check Connection"))")
             sourceGrantRow(.jetbrains)
         }
     }
@@ -1258,14 +1284,18 @@ struct SettingsScreen: View {
                 .font(TokenPilotDesign.Typography.explanation)
                 .foregroundStyle(TokenPilotDesign.textSecondary)
             HStack {
-                Button(model.t("Save API Key")) { model.saveAPIKey(for: .minimax) }
-                    .tokenPilotProminentGlassButton(tint: TokenPilotDesign.calm)
-                Button(model.t("Delete API Key"), role: .destructive) { model.deleteAPIKey(for: .minimax) }
-                    .tokenPilotGlassButton()
-                    .disabled(!model.hasSavedMinimaxAPIKey)
-                Button(model.t("Check Connection")) { Task { await model.checkConnection(.minimax) } }
-                    .tokenPilotGlassButton()
-                    .accessibilityLabel("\(model.providerDisplayName(.minimax)), \(model.t("Check Connection"))")
+                CockpitActionButton(title: model.t("Save API Key"), tint: TokenPilotDesign.calm, isProminent: true, isCompact: true) {
+                    model.saveAPIKey(for: .minimax)
+                }
+                Button(model.t("Delete API Key"), role: .destructive) {
+                    model.deleteAPIKey(for: .minimax)
+                }
+                .buttonStyle(CockpitPillButtonStyle(isDestructive: true, isCompact: true))
+                .disabled(!model.hasSavedMinimaxAPIKey)
+                CockpitActionButton(title: model.t("Check Connection"), isCompact: true) {
+                    Task { await model.checkConnection(.minimax) }
+                }
+                .accessibilityLabel("\(model.providerDisplayName(.minimax)), \(model.t("Check Connection"))")
             }
         }
     }
@@ -1281,14 +1311,18 @@ struct SettingsScreen: View {
                 .font(TokenPilotDesign.Typography.explanation)
                 .foregroundStyle(TokenPilotDesign.textSecondary)
             HStack {
-                Button(model.t("Save API Key")) { model.saveAPIKey(for: .zai) }
-                    .tokenPilotProminentGlassButton(tint: TokenPilotDesign.calm)
-                Button(model.t("Delete API Key"), role: .destructive) { model.deleteAPIKey(for: .zai) }
-                    .tokenPilotGlassButton()
-                    .disabled(!model.hasSavedZAIAPIKey)
-                Button(model.t("Check Connection")) { Task { await model.checkConnection(.zai) } }
-                    .tokenPilotGlassButton()
-                    .accessibilityLabel("\(model.providerDisplayName(.zai)), \(model.t("Check Connection"))")
+                CockpitActionButton(title: model.t("Save API Key"), tint: TokenPilotDesign.calm, isProminent: true, isCompact: true) {
+                    model.saveAPIKey(for: .zai)
+                }
+                Button(model.t("Delete API Key"), role: .destructive) {
+                    model.deleteAPIKey(for: .zai)
+                }
+                .buttonStyle(CockpitPillButtonStyle(isDestructive: true, isCompact: true))
+                .disabled(!model.hasSavedZAIAPIKey)
+                CockpitActionButton(title: model.t("Check Connection"), isCompact: true) {
+                    Task { await model.checkConnection(.zai) }
+                }
+                .accessibilityLabel("\(model.providerDisplayName(.zai)), \(model.t("Check Connection"))")
             }
         }
     }
@@ -1304,14 +1338,18 @@ struct SettingsScreen: View {
                 .font(TokenPilotDesign.Typography.explanation)
                 .foregroundStyle(TokenPilotDesign.textSecondary)
             HStack {
-                Button(model.t("Save API Key")) { model.saveAPIKey(for: .openrouter) }
-                    .tokenPilotProminentGlassButton(tint: TokenPilotDesign.calm)
-                Button(model.t("Delete API Key"), role: .destructive) { model.deleteAPIKey(for: .openrouter) }
-                    .tokenPilotGlassButton()
-                    .disabled(!model.hasSavedOpenRouterAPIKey)
-                Button(model.t("Check Connection")) { Task { await model.checkConnection(.openrouter) } }
-                    .tokenPilotGlassButton()
-                    .accessibilityLabel("\(model.providerDisplayName(.openrouter)), \(model.t("Check Connection"))")
+                CockpitActionButton(title: model.t("Save API Key"), tint: TokenPilotDesign.calm, isProminent: true, isCompact: true) {
+                    model.saveAPIKey(for: .openrouter)
+                }
+                Button(model.t("Delete API Key"), role: .destructive) {
+                    model.deleteAPIKey(for: .openrouter)
+                }
+                .buttonStyle(CockpitPillButtonStyle(isDestructive: true, isCompact: true))
+                .disabled(!model.hasSavedOpenRouterAPIKey)
+                CockpitActionButton(title: model.t("Check Connection"), isCompact: true) {
+                    Task { await model.checkConnection(.openrouter) }
+                }
+                .accessibilityLabel("\(model.providerDisplayName(.openrouter)), \(model.t("Check Connection"))")
             }
         }
     }
@@ -1835,9 +1873,9 @@ struct SettingsScreen: View {
                     .font(TokenPilotDesign.Typography.explanation)
                     .foregroundStyle(TokenPilotDesign.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Button(model.t("Refresh provider health")) { Task { await model.refresh() } }
-                    .tokenPilotGlassButton()
-                    .controlSize(.small)
+                CockpitActionButton(title: model.t("Refresh provider health"), isCompact: true) {
+                    Task { await model.refresh() }
+                }
             }
         }
         .padding(TokenPilotDesign.Spacing.md)

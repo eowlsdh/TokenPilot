@@ -6,7 +6,13 @@ struct HistoryUsageSummaryCard: View {
     @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
-        GlassCard(padding: TokenPilotDesign.cardPaddingCompact, surface: .cardElevated) {
+        let heroGlow = metrics.mostUsedProvider.map { palette.accent(for: $0) } ?? palette.status(.goal)
+        GlassCard(
+            padding: 16,
+            surface: .cardElevated,
+            cornerRadius: TokenPilotDesign.Radius.lg,
+            accentGlow: heroGlow
+        ) {
             VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
                 HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
                     Label(model.t("Usage event summary"), systemImage: "number")
@@ -31,7 +37,7 @@ struct HistoryUsageSummaryCard: View {
                             .lineLimit(1)
 
                         Text(TokenPilotFormatters.compactNumber(metrics.totalTokens))
-                            .font(.system(size: 26, weight: .bold, design: .rounded))
+                            .font(TokenPilotDesign.Typography.summaryHero)
                             .monospacedDigit()
                             .foregroundStyle(palette.text(.primary))
                             .lineLimit(1)
@@ -81,7 +87,7 @@ struct HistoryUsageSummaryCard: View {
                         label: model.t("Busiest hour"),
                         value: metrics.busiestHour.map { "\($0):00" } ?? "—"
                     )
-                ])
+                ], frameless: true)
 
                 if let coverageStart = model.historyCoverageStart {
                     Label(

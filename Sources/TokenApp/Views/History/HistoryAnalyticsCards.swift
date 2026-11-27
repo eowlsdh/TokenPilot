@@ -31,11 +31,25 @@ struct HistoryRequestTrendCard: View {
                 VStack(spacing: 0) {
                     HStack(alignment: .bottom, spacing: TokenPilotDesign.Spacing.sm) {
                         ForEach(trend.days) { bar in
+                            let isPeak = bar.requestCount == peakCount && bar.requestCount > 0
                             GeometryReader { geometry in
-                                VStack(spacing: 0) {
+                                VStack(spacing: 2) {
                                     Spacer(minLength: 0)
-                                    RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
-                                        .fill(bar.requestCount == peakCount && bar.requestCount > 0 ? palette.status(.calm) : palette.status(.trust).opacity(0.62))
+                                    if isPeak {
+                                        Circle()
+                                            .fill(palette.status(.calm))
+                                            .frame(width: 3.5, height: 3.5)
+                                    }
+                                    RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                                        .fill(
+                                            LinearGradient(
+                                                colors: isPeak
+                                                    ? [palette.status(.calm), palette.status(.calm).opacity(0.55)]
+                                                    : [palette.status(.goal).opacity(0.72), palette.status(.trust).opacity(0.32)],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            )
+                                        )
                                         .frame(height: max(geometry.size.height * fillRatio(bar), bar.requestCount > 0 ? 3 : 1))
                                 }
                                 .frame(maxWidth: .infinity)
@@ -43,7 +57,7 @@ struct HistoryRequestTrendCard: View {
                             .frame(maxWidth: .infinity)
                         }
                     }
-                    .frame(height: 36)
+                    .frame(height: 40)
 
                     Rectangle()
                         .fill(palette.separatorColor)
@@ -186,12 +200,19 @@ private struct HistoryMonthlyBar: View {
     }
 
     var body: some View {
+        let accent = (isHovered || isPeak) ? palette.status(.calm) : palette.status(.goal).opacity(0.75)
+        let bottom = (isHovered || isPeak) ? palette.status(.calm).opacity(0.52) : palette.status(.trust).opacity(0.32)
         VStack(spacing: 0) {
             GeometryReader { geometry in
-                VStack(spacing: 0) {
+                VStack(spacing: 2) {
                     Spacer(minLength: 0)
-                    RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
-                        .fill((isHovered || isPeak) ? palette.status(.calm) : palette.status(.trust).opacity(0.62))
+                    if isHovered || isPeak {
+                        Circle()
+                            .fill(accent)
+                            .frame(width: 3.5, height: 3.5)
+                    }
+                    RoundedRectangle(cornerRadius: 3.5, style: .continuous)
+                        .fill(LinearGradient(colors: [accent, bottom], startPoint: .top, endPoint: .bottom))
                         .frame(height: max(geometry.size.height * fillRatio, bar.tokens > 0 ? 3 : 1))
                 }
                 .frame(maxWidth: .infinity)
