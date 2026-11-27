@@ -266,6 +266,7 @@ struct CockpitTelemetryStrip: View {
             Text(cell.value)
                 .font(TokenPilotDesign.Typography.metricCompact)
                 .monospacedDigit()
+                .contentTransition(.numericText())
                 .foregroundStyle(cell.valueColor ?? palette.text(.primary))
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
@@ -291,6 +292,7 @@ struct CockpitFreshnessPill: View {
     let role: TokenPilotDesign.StatusRole
     var isLive: Bool = false
 
+    @State private var pulseActive = false
     @Environment(\.tokenPilotSemanticPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.tokenPilotReduceMotionOverride) private var reduceMotionOverride
@@ -305,14 +307,21 @@ struct CockpitFreshnessPill: View {
             ZStack {
                 if isLive && !reduceMotion {
                     Circle()
-                        .fill(dotColor.opacity(0.28))
+                        .fill(dotColor.opacity(pulseActive ? 0.36 : 0.14))
                         .frame(width: 10, height: 10)
+                        .scaleEffect(pulseActive ? 1.25 : 0.9)
                 }
                 Circle()
                     .fill(dotColor)
                     .frame(width: 5.5, height: 5.5)
             }
             .accessibilityHidden(true)
+            .onAppear {
+                guard isLive && !reduceMotion else { return }
+                withAnimation(.easeInOut(duration: 2.2).repeatForever(autoreverses: true)) {
+                    pulseActive = true
+                }
+            }
 
             Text(label)
                 .font(TokenPilotDesign.Typography.cockpitTag)
@@ -347,6 +356,7 @@ struct CockpitSegmentedTabBar<Selection: Hashable>: View {
     @Binding var selection: Selection
     let items: [CockpitTabItem<Selection>]
 
+    @Namespace private var activeTabNamespace
     @State private var hoveredSelection: Selection?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tokenPilotSemanticPalette) private var palette
@@ -405,6 +415,7 @@ struct CockpitSegmentedTabBar<Selection: Hashable>: View {
                                         )
                                         .padding(0.5)
                                 )
+                                .matchedGeometryEffect(id: "activeTabCapsule", in: activeTabNamespace)
                         } else if isHovered {
                             Capsule()
                                 .fill(palette.surface(.chip).opacity(0.65))

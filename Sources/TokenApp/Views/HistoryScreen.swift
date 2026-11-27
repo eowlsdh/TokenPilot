@@ -916,7 +916,7 @@ struct HistoryHeatmapCard: View {
                                     heatCell(safeCell(weeks, column: column, row: row))
                                 }
                             }
-                            .frame(maxWidth: 20)
+                            .frame(maxWidth: .infinity)
                         }
                     }
 
@@ -992,19 +992,20 @@ struct HistoryHeatmapCard: View {
     private func heatCell(_ cell: UsageHeatCell?) -> some View {
         if let cell {
             let isHovered = hoveredCell?.dateKey == cell.dateKey
-            RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
                 .fill(heatColor(level: cell.level))
                 .overlay(
-                    RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
-                        .stroke(palette.text(.primary).opacity(isHovered ? 0.85 : 0), lineWidth: 1)
+                    RoundedRectangle(cornerRadius: 3, style: .continuous)
+                        .stroke(palette.text(.primary).opacity(isHovered ? 1.0 : 0), lineWidth: 1.2)
                 )
+                .scaleEffect(isHovered ? 1.08 : 1.0)
                 .aspectRatio(1, contentMode: .fit)
                 .onHover { hovering in
                     hoveredCell = hovering ? cell : (hoveredCell?.dateKey == cell.dateKey ? nil : hoveredCell)
                 }
                 .help("\(cell.dateKey): \(TokenPilotFormatters.compactNumber(cell.tokens)) tok")
         } else {
-            RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
+            RoundedRectangle(cornerRadius: 3, style: .continuous)
                 .fill(palette.surface(.separator).opacity(0.4))
                 .aspectRatio(1, contentMode: .fit)
         }

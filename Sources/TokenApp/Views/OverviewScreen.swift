@@ -6,6 +6,7 @@ struct TokenPilotRootView: View {
     @ObservedObject var model: TokenPilotViewModel
 
     @State private var isRefreshHovered = false
+    @State private var isPinHovered = false
     @Environment(\.requestReview) private var requestReview
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.tokenPilotReduceMotionOverride) private var reduceMotionOverride
@@ -54,7 +55,7 @@ struct TokenPilotRootView: View {
         }
     }
 
-    /// Invisible keyboard shortcuts for screen switching (⌘1 Overview, ⌘2 History, ⌘3 Settings).
+    /// Invisible keyboard shortcuts for screen switching and cockpit utilities (⌘1/2/3, ⌘,, ⌘R, ⌘P).
     private var screenShortcutButtons: some View {
         ZStack {
             Button(action: { model.selectedScreen = .overview }) { EmptyView() }
@@ -68,6 +69,15 @@ struct TokenPilotRootView: View {
                 .accessibilityHidden(true)
             Button(action: { model.onOpenSettingsWindow?() }) { EmptyView() }
                 .keyboardShortcut(",", modifiers: .command)
+                .accessibilityHidden(true)
+            Button(action: {
+                guard !model.isRefreshing else { return }
+                Task { await model.refresh(reason: .manual) }
+            }) { EmptyView() }
+                .keyboardShortcut("r", modifiers: .command)
+                .accessibilityHidden(true)
+            Button(action: { model.isPopoverPinned.toggle() }) { EmptyView() }
+                .keyboardShortcut("p", modifiers: .command)
                 .accessibilityHidden(true)
         }
         .frame(width: 0, height: 0)
@@ -153,13 +163,22 @@ struct TokenPilotRootView: View {
                 .frame(width: 28, height: 28)
                 .glassSurface(
                     cornerRadius: 14,
-                    surface: model.isPopoverPinned ? .cardElevated : .chip
+                    surface: (model.isPopoverPinned || isPinHovered) ? .cardElevated : .chip
                 )
         }
         .buttonStyle(.plain)
-        .foregroundStyle(model.isPopoverPinned ? TokenPilotDesign.status(.goal) : TokenPilotDesign.text(.secondary))
+        .foregroundStyle(model.isPopoverPinned ? palette.status(.goal) : (isPinHovered ? palette.text(.primary) : palette.text(.secondary)))
+        .onHover { hovering in
+            if reduceMotion {
+                isPinHovered = hovering
+            } else {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                    isPinHovered = hovering
+                }
+            }
+        }
         .accessibilityLabel(model.t(model.isPopoverPinned ? "Unpin popover" : "Pin popover"))
-        .help(model.t(model.isPopoverPinned ? "Unpin popover" : "Pin popover"))
+        .help("\(model.t(model.isPopoverPinned ? "Unpin popover" : "Pin popover")) (⌘P)")
         .focusable()
     }
 
@@ -178,10 +197,10 @@ struct TokenPilotRootView: View {
                 }
             }
             .frame(width: 28, height: 28)
-            .glassSurface(cornerRadius: 14, surface: .chip)
+            .glassSurface(cornerRadius: 14, surface: isRefreshHovered ? .cardElevated : .chip)
         }
         .buttonStyle(.plain)
-        .foregroundStyle(TokenPilotDesign.text(.secondary))
+        .foregroundStyle(isRefreshHovered ? palette.text(.primary) : palette.text(.secondary))
         .onHover { hovering in
             if reduceMotion {
                 isRefreshHovered = hovering
@@ -192,10 +211,9 @@ struct TokenPilotRootView: View {
             }
         }
         .disabled(model.isRefreshing)
-        .keyboardShortcut("r", modifiers: [.command])
         .accessibilityLabel(model.t("Refresh"))
         .accessibilityValue(model.isRefreshing ? model.t("Refreshing") : model.t("Ready"))
-        .help(model.t("Refresh"))
+        .help("\(model.t("Refresh")) (⌘R)")
         .focusable()
     }
 
@@ -973,6 +991,7 @@ struct UsageSummaryCard: View {
                                 wordFont: TokenPilotDesign.Typography.metricLargeUnit
                             )
                             .monospacedDigit()
+                            .contentTransition(.numericText())
                             .foregroundStyle(item.valueColor)
                             .lineLimit(1)
                             .minimumScaleFactor(0.68)

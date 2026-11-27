@@ -4,6 +4,7 @@ import TokenCore
 struct ContextHealthCard: View {
     let assessments: [ContextHealthAssessment]
     @ObservedObject var model: TokenPilotViewModel
+    @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
         GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
@@ -11,14 +12,14 @@ struct ContextHealthCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
                     Label(model.t("Context health"), systemImage: "rectangle.compress.vertical")
                         .font(TokenPilotDesign.Typography.cardTitle)
-                        .foregroundStyle(TokenPilotDesign.textPrimary)
+                        .foregroundStyle(palette.text(.primary))
                         .lineLimit(1)
 
                     Spacer(minLength: 0)
 
                     Text(model.t("Local signals, not provider quota"))
                         .font(TokenPilotDesign.Typography.micro)
-                        .foregroundStyle(TokenPilotDesign.textTertiary)
+                        .foregroundStyle(palette.text(.tertiary))
                         .lineLimit(1)
                 }
 
@@ -32,28 +33,42 @@ struct ContextHealthCard: View {
     }
 
     private func contextHealthRow(_ assessment: ContextHealthAssessment) -> some View {
-        HStack(alignment: .center, spacing: TokenPilotDesign.Spacing.sm) {
-            Text(model.providerDisplayName(assessment.provider))
-                .font(TokenPilotDesign.Typography.caption.weight(.semibold))
-                .lineLimit(1)
-
-            Spacer(minLength: 0)
-
-            if let usedPercent = assessment.usedPercent {
-                Text("\(usedPercent)%")
-                    .font(TokenPilotDesign.Typography.metricSmall)
-                    .monospacedDigit()
-                    .foregroundStyle(levelColor(assessment.level))
+        VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.xs) {
+            HStack(alignment: .center, spacing: TokenPilotDesign.Spacing.sm) {
+                Text(model.providerDisplayName(assessment.provider))
+                    .font(TokenPilotDesign.Typography.caption.weight(.semibold))
+                    .foregroundStyle(palette.text(.primary))
                     .lineLimit(1)
+
+                Spacer(minLength: 0)
+
+                if let usedPercent = assessment.usedPercent {
+                    Text("\(usedPercent)%")
+                        .font(TokenPilotDesign.Typography.metricSmall)
+                        .monospacedDigit()
+                        .foregroundStyle(levelColor(assessment.level))
+                        .lineLimit(1)
+                }
+
+                StatusBadge(label: levelText(assessment.level), color: levelColor(assessment.level))
+
+                if assessment.isFillingFast {
+                    Text(model.t("Filling fast"))
+                        .font(TokenPilotDesign.Typography.micro)
+                        .foregroundStyle(palette.status(.warning))
+                        .lineLimit(1)
+                }
             }
 
-            StatusBadge(label: levelText(assessment.level), color: levelColor(assessment.level))
-
-            if assessment.isFillingFast {
-                Text(model.t("Filling fast"))
-                    .font(TokenPilotDesign.Typography.micro)
-                    .foregroundStyle(TokenPilotDesign.status(.warning))
-                    .lineLimit(1)
+            if let usedPercent = assessment.usedPercent {
+                CockpitSegmentedBar(
+                    percent: usedPercent,
+                    color: levelColor(assessment.level),
+                    height: 4,
+                    showThresholdTicks: false,
+                    accessibilityLabel: model.providerDisplayName(assessment.provider),
+                    accessibilityValue: "\(usedPercent)%"
+                )
             }
         }
         .accessibilityElement(children: .combine)
@@ -70,9 +85,9 @@ struct ContextHealthCard: View {
 
     private func levelColor(_ level: ContextHealthLevel) -> Color {
         switch level {
-        case .healthy: return TokenPilotDesign.calm
-        case .elevated: return TokenPilotDesign.status(.warning)
-        case .bloat: return TokenPilotDesign.status(.danger)
+        case .healthy: return palette.status(.calm)
+        case .elevated: return palette.status(.warning)
+        case .bloat: return palette.status(.danger)
         }
     }
 
@@ -85,6 +100,7 @@ struct ContextHealthCard: View {
 struct UsageStreakCard: View {
     let streak: UsageStreak
     @ObservedObject var model: TokenPilotViewModel
+    @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
         GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
@@ -92,26 +108,26 @@ struct UsageStreakCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
                     Label(model.t("Activity streak"), systemImage: "flame.fill")
                         .font(TokenPilotDesign.Typography.cardTitle)
-                        .foregroundStyle(TokenPilotDesign.textPrimary)
+                        .foregroundStyle(palette.text(.primary))
                         .lineLimit(1)
 
                     Spacer(minLength: 0)
 
                     StatusBadge(
                         label: "\(TokenPilotFormatters.compactNumber(streak.currentDays)) \(model.t("days"))",
-                        color: TokenPilotDesign.calm
+                        color: palette.status(.calm)
                     )
                 }
 
                 Text(streakSummaryText)
                     .font(TokenPilotDesign.Typography.caption)
                     .monospacedDigit()
-                    .foregroundStyle(TokenPilotDesign.textSecondary)
+                    .foregroundStyle(palette.text(.secondary))
                     .lineLimit(1)
 
                 Text(model.t("Local activity, not provider quota"))
                     .font(TokenPilotDesign.Typography.micro)
-                    .foregroundStyle(TokenPilotDesign.textTertiary)
+                    .foregroundStyle(palette.text(.tertiary))
                     .lineLimit(1)
             }
         }
@@ -133,6 +149,7 @@ struct UsageStreakCard: View {
 struct ActivityMilestonesCard: View {
     let milestones: [ActivityMilestone]
     @ObservedObject var model: TokenPilotViewModel
+    @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
         GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
@@ -140,14 +157,14 @@ struct ActivityMilestonesCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
                     Label(model.t("Milestones"), systemImage: "trophy.fill")
                         .font(TokenPilotDesign.Typography.cardTitle)
-                        .foregroundStyle(TokenPilotDesign.textPrimary)
+                        .foregroundStyle(palette.text(.primary))
                         .lineLimit(1)
 
                     Spacer(minLength: 0)
 
                     Text(model.t("Local activity, not provider quota"))
                         .font(TokenPilotDesign.Typography.micro)
-                        .foregroundStyle(TokenPilotDesign.textTertiary)
+                        .foregroundStyle(palette.text(.tertiary))
                         .lineLimit(1)
                 }
 
@@ -174,10 +191,10 @@ struct ActivityMilestonesCard: View {
         Text(milestoneLabel(milestone))
             .font(TokenPilotDesign.Typography.micro.weight(.semibold))
             .monospacedDigit()
-            .foregroundStyle(TokenPilotDesign.calm)
+            .foregroundStyle(palette.status(.calm))
             .padding(.horizontal, TokenPilotDesign.Spacing.sm)
             .padding(.vertical, TokenPilotDesign.Spacing.xs)
-            .background(Capsule().fill(TokenPilotDesign.calm.opacity(0.12)))
+            .background(Capsule().fill(palette.status(.calm).opacity(0.12)))
     }
 
     private func milestoneLabel(_ milestone: ActivityMilestone) -> String {
@@ -197,6 +214,7 @@ struct ActivityMilestonesCard: View {
 struct BudgetGuardrailCard: View {
     let budget: BudgetGuardrailSnapshot
     @ObservedObject var model: TokenPilotViewModel
+    @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
         GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
@@ -204,14 +222,14 @@ struct BudgetGuardrailCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
                     Label(model.t("Budget guardrails"), systemImage: "creditcard.fill")
                         .font(TokenPilotDesign.Typography.cardTitle)
-                        .foregroundStyle(TokenPilotDesign.textPrimary)
+                        .foregroundStyle(palette.text(.primary))
                         .lineLimit(1)
 
                     Spacer(minLength: 0)
 
                     Text(model.t("Local activity, not provider quota"))
                         .font(TokenPilotDesign.Typography.micro)
-                        .foregroundStyle(TokenPilotDesign.textTertiary)
+                        .foregroundStyle(palette.text(.tertiary))
                         .lineLimit(1)
                 }
 
@@ -250,7 +268,7 @@ struct BudgetGuardrailCard: View {
             HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.sm) {
                 Text(title)
                     .font(TokenPilotDesign.Typography.caption)
-                    .foregroundStyle(TokenPilotDesign.textSecondary)
+                    .foregroundStyle(palette.text(.secondary))
                     .lineLimit(1)
 
                 Spacer(minLength: 0)
@@ -278,24 +296,24 @@ struct BudgetGuardrailCard: View {
     }
 
     private func budgetColor(_ progress: BudgetGuardrailProgress) -> Color {
-        if progress.budgetTokens == 0 { return TokenPilotDesign.text(.tertiary) }
+        if progress.budgetTokens == 0 { return palette.text(.tertiary) }
         if progress.crossedThreshold {
-            return TokenPilotDesign.status(.danger)
+            return palette.status(.danger)
         }
         if progress.percent >= 80 {
-            return TokenPilotDesign.status(.warning)
+            return palette.status(.warning)
         }
-        return TokenPilotDesign.trust
+        return palette.status(.trust)
     }
 
     private func projectionColor(_ projection: BudgetPaceProjection) -> Color {
         if projection.hoursUntilExhaustion < 2 {
-            return TokenPilotDesign.status(.danger)
+            return palette.status(.danger)
         }
         if projection.hoursUntilExhaustion < 6 {
-            return TokenPilotDesign.status(.warning)
+            return palette.status(.warning)
         }
-        return TokenPilotDesign.text(.secondary)
+        return palette.text(.secondary)
     }
 }
 

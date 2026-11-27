@@ -256,6 +256,7 @@ private struct HistoryMonthlyBar: View {
 struct HistoryHourlyActivityCard: View {
     let summary: HourlyActivitySummary
     @ObservedObject var model: TokenPilotViewModel
+    @State private var hoveredHour: Int?
     @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
@@ -269,7 +270,14 @@ struct HistoryHourlyActivityCard: View {
 
                     Spacer(minLength: 0)
 
-                    if let peakHour = summary.peakHour {
+                    if let hoveredHour,
+                       let bucket = summary.buckets.first(where: { $0.hour == hoveredHour }) {
+                        Text("\(hoveredHour):00 · \(TokenPilotFormatters.compactNumber(bucket.tokens)) \(model.t("tok"))")
+                            .font(TokenPilotDesign.Typography.metricSmall)
+                            .monospacedDigit()
+                            .foregroundStyle(palette.text(.primary))
+                            .lineLimit(1)
+                    } else if let peakHour = summary.peakHour {
                         Text("\(model.t("Peak")) \(peakHour):00")
                             .font(TokenPilotDesign.Typography.metricSmall)
                             .monospacedDigit()
@@ -279,40 +287,54 @@ struct HistoryHourlyActivityCard: View {
                 }
 
                 let peak = summary.buckets.map(\.tokens).max() ?? 0
-                ScrollView(.horizontal, showsIndicators: false) {
-                    VStack(spacing: 0) {
-                        HStack(alignment: .bottom, spacing: TokenPilotDesign.Spacing.xxs) {
-                            ForEach(summary.buckets, id: \.hour) { bucket in
-                                RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
-                                    .fill(hourColor(bucket, peak: peak))
-                                    .frame(width: 9, height: hourHeight(bucket, peak: peak))
-                                    .accessibilityElement(children: .combine)
-                                    .accessibilityLabel("\(bucket.hour):00, \(TokenPilotFormatters.compactNumber(bucket.tokens)) \(model.t("tok"))")
-                            }
-                        }
-
-                        Rectangle()
-                            .fill(palette.separatorColor)
-                            .frame(height: 0.5)
-                            .padding(.top, 2)
-
-                        HStack(spacing: TokenPilotDesign.Spacing.xxs) {
-                            ForEach(summary.buckets, id: \.hour) { bucket in
-                                Group {
-                                    if bucket.hour % 6 == 0 {
-                                        Text("\(bucket.hour)")
-                                            .font(TokenPilotDesign.Typography.axis)
-                                            .foregroundStyle(palette.text(.tertiary))
-                                            .lineLimit(1)
-                                    } else {
-                                        Color.clear.frame(height: 9)
-                                    }
+                VStack(spacing: 0) {
+                    HStack(alignment: .bottom, spacing: 2) {
+                        ForEach(summary.buckets, id: \.hour) { bucket in
+                            let isHovered = hoveredHour == bucket.hour
+                            RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [
+                                            hourTopColor(bucket, peak: peak, isHovered: isHovered),
+                                            hourBottomColor(bucket, peak: peak, isHovered: isHovered)
+                                        ],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                                .frame(maxWidth: .infinity)
+                                .frame(height: hourHeight(bucket, peak: peak))
+                                .contentShape(Rectangle())
+                                .onHover { hovering in
+                                    hoveredHour = hovering ? bucket.hour : (hoveredHour == bucket.hour ? nil : hoveredHour)
                                 }
-                                .frame(width: 9)
-                            }
+                                .accessibilityElement(children: .combine)
+                                .accessibilityLabel("\(bucket.hour):00, \(TokenPilotFormatters.compactNumber(bucket.tokens)) \(model.t("tok"))")
                         }
-                        .padding(.top, TokenPilotDesign.Spacing.xxs)
                     }
+
+                    Rectangle()
+                        .fill(palette.separatorColor)
+                        .frame(height: 0.5)
+                        .padding(.top, 2)
+
+                    HStack(spacing: 2) {
+                        ForEach(summary.buckets, id: \.hour) { bucket in
+                            Group {
+                                if bucket.hour % 6 == 0 {
+                                    Text("\(bucket.hour)")
+                                        .font(TokenPilotDesign.Typography.axis)
+                                        .monospacedDigit()
+                                        .foregroundStyle(palette.text(.tertiary))
+                                        .lineLimit(1)
+                                } else {
+                                    Color.clear.frame(height: 9)
+                                }
+                            }
+                            .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .padding(.top, TokenPilotDesign.Spacing.xxs)
                 }
 
                 Text(model.t("Hours in local time."))
@@ -331,9 +353,16 @@ struct HistoryHourlyActivityCard: View {
         return max(CGFloat(ratio) * 40, 2)
     }
 
-    private func hourColor(_ bucket: HourlyActivityBucket, peak: Int) -> Color {
+    private func hourTopColor(_ bucket: HourlyActivityBucket, peak: Int, isHovered: Bool) -> Color {
+        if isHovered { return palette.status(.calm) }
         let ratio = peak > 0 ? Double(bucket.tokens) / Double(peak) : 0
         return TokenPilotDesign.activityIntensity(ratio)
+    }
+
+    private func hourBottomColor(_ bucket: HourlyActivityBucket, peak: Int, isHovered: Bool) -> Color {
+        if isHovered { return palette.status(.calm).opacity(0.45) }
+        guard peak > 0, bucket.tokens > 0 else { return palette.surface(.separator).opacity(0.45) }
+        return hourTopColor(bucket, peak: peak, isHovered: false).opacity(0.48)
     }
 }
 
@@ -484,9 +513,11 @@ struct HistoryCostEfficiencyCard: View {
 struct HistoryBudgetHistoryCard: View {
     let trend: BudgetHistoryTrend
     @ObservedObject var model: TokenPilotViewModel
+    @State private var hoveredDayLabel: String?
     @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
+        let language = model.settings.localization.language
         GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
             VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
                 HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
@@ -497,41 +528,62 @@ struct HistoryBudgetHistoryCard: View {
 
                     Spacer(minLength: 0)
 
-                    Text("\(trend.exceededCount) \(model.t("exceeded"))")
-                        .font(TokenPilotDesign.Typography.metricSmall)
-                        .monospacedDigit()
-                        .foregroundStyle(trend.exceededCount > 0 ? palette.status(.warning) : palette.text(.secondary))
-                        .lineLimit(1)
+                    if let hoveredDayLabel,
+                       let hoveredDay = trend.days.first(where: { $0.dayLabel == hoveredDayLabel }) {
+                        let dayName = LocalizedDateLabels.weekday(englishAbbreviation: hoveredDay.dayLabel, language: language)
+                        Text("\(dayName) · \(TokenPilotFormatters.compactNumber(hoveredDay.tokens)) \(model.t("tok")) (\(hoveredDay.percent)%)")
+                            .font(TokenPilotDesign.Typography.metricSmall)
+                            .monospacedDigit()
+                            .foregroundStyle(palette.text(.primary))
+                            .lineLimit(1)
+                    } else {
+                        Text("\(trend.exceededCount) \(model.t("exceeded"))")
+                            .font(TokenPilotDesign.Typography.metricSmall)
+                            .monospacedDigit()
+                            .foregroundStyle(trend.exceededCount > 0 ? palette.status(.warning) : palette.text(.secondary))
+                            .lineLimit(1)
+                    }
                 }
 
-                ScrollView(.horizontal, showsIndicators: false) {
-                    VStack(spacing: 0) {
-                        HStack(alignment: .bottom, spacing: TokenPilotDesign.Spacing.xxs) {
-                            ForEach(trend.days) { day in
-                                RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
-                                    .fill(budgetBarColor(day))
-                                    .frame(width: 11, height: budgetBarHeight(day))
-                                    .accessibilityElement(children: .combine)
-                                    .accessibilityLabel("\(day.dayLabel), \(TokenPilotFormatters.compactNumber(day.tokens)) \(model.t("tok")), \(day.percent)%")
-                            }
+                VStack(spacing: 0) {
+                    HStack(alignment: .bottom, spacing: TokenPilotDesign.Spacing.xs) {
+                        ForEach(trend.days) { day in
+                            let isHovered = hoveredDayLabel == day.dayLabel
+                            let barColor = budgetBarColor(day, isHovered: isHovered)
+                            RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xs, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [barColor, barColor.opacity(day.hasActivity ? 0.45 : 1.0)],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                                .frame(maxWidth: .infinity)
+                                .frame(height: budgetBarHeight(day))
+                                .contentShape(Rectangle())
+                                .onHover { hovering in
+                                    hoveredDayLabel = hovering ? day.dayLabel : (hoveredDayLabel == day.dayLabel ? nil : hoveredDayLabel)
+                                }
+                                .accessibilityElement(children: .combine)
+                                .accessibilityLabel("\(day.dayLabel), \(TokenPilotFormatters.compactNumber(day.tokens)) \(model.t("tok")), \(day.percent)%")
                         }
-
-                        Rectangle()
-                            .fill(palette.separatorColor)
-                            .frame(height: 0.5)
-                            .padding(.top, 2)
-
-                        HStack(spacing: TokenPilotDesign.Spacing.xxs) {
-                            ForEach(trend.days) { day in
-                                Text(LocalizedDateLabels.weekday(englishAbbreviation: day.dayLabel, language: model.settings.localization.language))
-                                    .font(TokenPilotDesign.Typography.axis)
-                                    .foregroundStyle(palette.text(.tertiary))
-                                    .lineLimit(1)
-                                    .frame(width: 11)
-                            }
-                        }
-                        .padding(.top, TokenPilotDesign.Spacing.xxs)
                     }
+
+                    Rectangle()
+                        .fill(palette.separatorColor)
+                        .frame(height: 0.5)
+                        .padding(.top, 2)
+
+                    HStack(spacing: TokenPilotDesign.Spacing.xs) {
+                        ForEach(trend.days) { day in
+                            Text(LocalizedDateLabels.weekday(englishAbbreviation: day.dayLabel, language: language))
+                                .font(TokenPilotDesign.Typography.axis)
+                                .foregroundStyle(hoveredDayLabel == day.dayLabel ? palette.text(.primary) : palette.text(.tertiary))
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                    .padding(.top, TokenPilotDesign.Spacing.xxs)
                 }
                 .padding(.top, TokenPilotDesign.Spacing.xxs)
 
@@ -553,7 +605,8 @@ struct HistoryBudgetHistoryCard: View {
         return max(CGFloat(min(day.percent, 120)) * 0.3, 3)
     }
 
-    private func budgetBarColor(_ day: DailyBudgetUsage) -> Color {
+    private func budgetBarColor(_ day: DailyBudgetUsage, isHovered: Bool) -> Color {
+        if isHovered { return palette.status(.calm) }
         guard day.hasActivity else { return palette.surface(.separator).opacity(0.5) }
         if day.exceeded { return palette.status(.danger) }
         if day.percent >= 80 { return palette.status(.warning) }
@@ -641,9 +694,11 @@ struct HistoryProviderCacheCard: View {
 struct HistoryCacheEfficiencyCard: View {
     let efficiency: CacheEfficiencySummary
     @ObservedObject var model: TokenPilotViewModel
+    @State private var hoveredDayLabel: String?
     @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
+        let language = model.settings.localization.language
         GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
             VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
                 HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
@@ -654,11 +709,21 @@ struct HistoryCacheEfficiencyCard: View {
 
                     Spacer(minLength: 0)
 
-                    Text(hitRateText)
-                        .font(TokenPilotDesign.Typography.metricCompact)
-                        .monospacedDigit()
-                        .foregroundStyle(hitRateColor)
-                        .lineLimit(1)
+                    if let hoveredDayLabel,
+                       let hoveredDay = model.cacheTrend.days.first(where: { $0.dayLabel == hoveredDayLabel }) {
+                        let dayName = LocalizedDateLabels.weekday(englishAbbreviation: hoveredDay.dayLabel, language: language)
+                        Text("\(dayName) · \(Int((hoveredDay.hitRate * 100).rounded()))%")
+                            .font(TokenPilotDesign.Typography.metricCompact)
+                            .monospacedDigit()
+                            .foregroundStyle(palette.text(.primary))
+                            .lineLimit(1)
+                    } else {
+                        Text(hitRateText)
+                            .font(TokenPilotDesign.Typography.metricCompact)
+                            .monospacedDigit()
+                            .foregroundStyle(hitRateColor)
+                            .lineLimit(1)
+                    }
                 }
 
                 CockpitSegmentedBar(
@@ -682,9 +747,22 @@ struct HistoryCacheEfficiencyCard: View {
                     VStack(spacing: 0) {
                         HStack(alignment: .bottom, spacing: TokenPilotDesign.Spacing.xs) {
                             ForEach(model.cacheTrend.days, id: \.dayLabel) { day in
-                                RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xxs, style: .continuous)
-                                    .fill(trendBarColor(day))
-                                    .frame(width: 11, height: trendBarHeight(day))
+                                let isHovered = hoveredDayLabel == day.dayLabel
+                                let barColor = trendBarColor(day, isHovered: isHovered)
+                                RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.xs, style: .continuous)
+                                    .fill(
+                                        LinearGradient(
+                                            colors: [barColor, barColor.opacity(day.hasActivity ? 0.45 : 1.0)],
+                                            startPoint: .top,
+                                            endPoint: .bottom
+                                        )
+                                    )
+                                    .frame(maxWidth: .infinity)
+                                    .frame(height: trendBarHeight(day))
+                                    .contentShape(Rectangle())
+                                    .onHover { hovering in
+                                        hoveredDayLabel = hovering ? day.dayLabel : (hoveredDayLabel == day.dayLabel ? nil : hoveredDayLabel)
+                                    }
                                     .accessibilityElement(children: .combine)
                                     .accessibilityLabel("\(day.dayLabel), \(Int((day.hitRate * 100).rounded()))%")
                             }
@@ -697,11 +775,11 @@ struct HistoryCacheEfficiencyCard: View {
 
                         HStack(spacing: TokenPilotDesign.Spacing.xs) {
                             ForEach(model.cacheTrend.days, id: \.dayLabel) { day in
-                                Text(LocalizedDateLabels.weekday(englishAbbreviation: day.dayLabel, language: model.settings.localization.language))
+                                Text(LocalizedDateLabels.weekday(englishAbbreviation: day.dayLabel, language: language))
                                     .font(TokenPilotDesign.Typography.axis)
-                                    .foregroundStyle(palette.text(.tertiary))
+                                    .foregroundStyle(hoveredDayLabel == day.dayLabel ? palette.text(.primary) : palette.text(.tertiary))
                                     .lineLimit(1)
-                                    .frame(width: 11)
+                                    .frame(maxWidth: .infinity)
                             }
                         }
                         .padding(.top, TokenPilotDesign.Spacing.xxs)
@@ -749,10 +827,11 @@ struct HistoryCacheEfficiencyCard: View {
 
     private func trendBarHeight(_ day: DailyCacheRate) -> CGFloat {
         guard day.hasActivity else { return 2 }
-        return max(CGFloat(day.hitRate) * 24, 2)
+        return max(CGFloat(day.hitRate) * 28, 3)
     }
 
-    private func trendBarColor(_ day: DailyCacheRate) -> Color {
+    private func trendBarColor(_ day: DailyCacheRate, isHovered: Bool) -> Color {
+        if isHovered { return palette.status(.goal) }
         guard day.hasActivity else { return palette.surface(.separator).opacity(0.5) }
         if day.hitRate >= 0.6 { return palette.status(.calm) }
         if day.hitRate >= 0.3 { return palette.status(.warning) }
