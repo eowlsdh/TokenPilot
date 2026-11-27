@@ -793,6 +793,7 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
     private var hotKeyEventHandlerRef: EventHandlerRef?
     private var registeredHotKeyPreset: GlobalShortcutPreset?
     private var settingsWindowController: NSWindowController?
+    private var floatingHUDPanel: NSPanel?
     private static let hotKeySignature: OSType = 0x54504B50
     private static let hotKeyID: UInt32 = 1
 #if DEBUG
@@ -832,6 +833,9 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
         observeSystemWake()
         model.onOpenSettingsWindow = { [weak self] in
             self?.openSettingsWindow()
+        }
+        model.onToggleFloatingHUD = { [weak self] in
+            self?.toggleFloatingHUD()
         }
         // One rebuild per runloop turn. A single refresh publishes about twenty times, and each
         // used to rebuild every status item and its attributed title — twenty identical redraws.
@@ -1156,6 +1160,11 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
         snoozeItem.target = self
         menu.addItem(snoozeItem)
 
+        let hudTitle = model.isFloatingHUDVisible ? model.t("Hide Floating HUD") : model.t("Show Floating HUD")
+        let hudItem = NSMenuItem(title: hudTitle, action: #selector(toggleFloatingHUDAction(_:)), keyEquivalent: "")
+        hudItem.target = self
+        menu.addItem(hudItem)
+
         let settingsItem = NSMenuItem(title: model.t("Settings…"), action: #selector(openSettingsWindowAction(_:)), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
@@ -1198,6 +1207,66 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openSettingsWindowAction(_ sender: Any?) {
         openSettingsWindow()
+    }
+
+    @objc private func toggleFloatingHUDAction(_ sender: Any?) {
+        toggleFloatingHUD()
+    }
+
+    func toggleFloatingHUD() {
+        if model.isFloatingHUDVisible, let panel = floatingHUDPanel, panel.isVisible {
+            hideFloatingHUD()
+        } else {
+            showFloatingHUD()
+        }
+    }
+
+    private func showFloatingHUD() {
+        if floatingHUDPanel == nil {
+            let hudView = FloatingHUDView(
+                model: model,
+                onOpenPopover: { [weak self] in
+                    guard let self, let button = self.hotkeyAnchorButton() else { return }
+                    self.togglePopover(using: button)
+                },
+                onClose: { [weak self] in
+                    self?.hideFloatingHUD()
+                }
+            )
+            .tokenPilotSemanticPalette()
+
+            let hosting = NSHostingController(rootView: hudView)
+            let panel = NSPanel(
+                contentRect: NSRect(x: 0, y: 0, width: 264, height: 66),
+                styleMask: [.borderless, .nonactivatingPanel, .fullSizeContentView],
+                backing: .buffered,
+                defer: false
+            )
+            panel.level = .floating
+            panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+            panel.isOpaque = false
+            panel.backgroundColor = .clear
+            panel.hasShadow = true
+            panel.isMovableByWindowBackground = true
+            panel.contentViewController = hosting
+
+            if let screenFrame = NSScreen.main?.visibleFrame {
+                let origin = NSPoint(
+                    x: screenFrame.maxX - 264 - 16,
+                    y: screenFrame.maxY - 66 - 16
+                )
+                panel.setFrameOrigin(origin)
+            }
+            floatingHUDPanel = panel
+        }
+
+        floatingHUDPanel?.orderFrontRegardless()
+        model.isFloatingHUDVisible = true
+    }
+
+    private func hideFloatingHUD() {
+        floatingHUDPanel?.orderOut(nil)
+        model.isFloatingHUDVisible = false
     }
 
     func openSettingsWindow() {

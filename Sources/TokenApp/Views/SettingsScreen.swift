@@ -145,7 +145,7 @@ struct SettingsScreen: View {
                     bentoSummaryTile(
                         systemImage: hasEffectiveNotificationChannel ? "bell.badge.fill" : "bell.slash",
                         title: model.t("Effective notification delivery"),
-                        headline: hasEffectiveNotificationChannel ? model.t("Effective ON") : model.t("Effective OFF"),
+                        headline: "\(activeNotificationChannelCount)/3",
                         detail: notificationEffectiveDetail,
                         status: hasEffectiveNotificationChannel ? model.t("Effective ON") : model.t("Effective OFF"),
                         statusColor: hasEffectiveNotificationChannel ? palette.status(.calm) : palette.text(.secondary)
@@ -2066,6 +2066,11 @@ struct SettingsScreen: View {
     private var hasEffectiveNotificationChannel: Bool {
         model.settings.globalNotificationsEnabled &&
         (macOSRouteAvailable || telegramRouteAvailable || discordRouteAvailable)
+    }
+
+    private var activeNotificationChannelCount: Int {
+        guard model.settings.globalNotificationsEnabled else { return 0 }
+        return [macOSRouteAvailable, telegramRouteAvailable, discordRouteAvailable].filter { $0 }.count
     }
 
     private var notificationEffectiveDetail: String {

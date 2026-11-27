@@ -321,7 +321,9 @@ struct AlertsStatusRow: View {
     let text: String
     var isSnoozed: Bool = false
     var resumeActionLabel: String = ""
+    var snoozeActionLabel: String = ""
     var onResume: (() -> Void)? = nil
+    var onSnooze: (() -> Void)? = nil
 
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tokenPilotSemanticPalette) private var palette
@@ -359,10 +361,17 @@ struct AlertsStatusRow: View {
                         isCompact: true,
                         action: onResume
                     )
+                } else if !isSnoozed, let onSnooze, !snoozeActionLabel.isEmpty {
+                    CockpitActionButton(
+                        title: snoozeActionLabel,
+                        systemImage: "moon.zzz",
+                        isCompact: true,
+                        action: onSnooze
+                    )
                 }
             }
         }
-        .accessibilityElement(children: isSnoozed ? .contain : .combine)
+        .accessibilityElement(children: (isSnoozed || onSnooze != nil) ? .contain : .combine)
         .accessibilityLabel(text)
     }
 }

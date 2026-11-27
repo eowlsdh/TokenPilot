@@ -557,6 +557,90 @@ struct HistoryCostEfficiencyCard: View {
     }
 }
 
+struct HistorySpendForecastCard: View {
+    let forecast: SpendForecastSummary
+    @ObservedObject var model: TokenPilotViewModel
+    @Environment(\.tokenPilotSemanticPalette) private var palette
+
+    private var monthElapsedPercent: Int {
+        min(max(Int((Double(forecast.elapsedDaysInMonth) / Double(forecast.totalDaysInMonth) * 100).rounded()), 1), 100)
+    }
+
+    var body: some View {
+        GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
+            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
+                HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
+                    Label(model.t("Spend forecast"), systemImage: "chart.line.uptrend.xyaxis")
+                        .font(TokenPilotDesign.Typography.cardTitle)
+                        .foregroundStyle(palette.text(.primary))
+                        .lineLimit(1)
+
+                    Spacer(minLength: 0)
+
+                    SemanticChip(
+                        label: "\(forecast.elapsedDaysInMonth)/\(forecast.totalDaysInMonth)d",
+                        systemImage: "calendar",
+                        role: .neutral
+                    )
+                }
+
+                CockpitTelemetryStrip(cells: forecastCells, frameless: true)
+
+                CockpitSegmentedBar(
+                    percent: monthElapsedPercent,
+                    color: palette.status(.goal),
+                    height: 5,
+                    showThresholdTicks: true,
+                    accessibilityLabel: model.t("Spend forecast"),
+                    accessibilityValue: "\(monthElapsedPercent)%"
+                )
+
+                Text(model.t("Based on month-to-date local activity; estimated only, not provider billing."))
+                    .font(TokenPilotDesign.Typography.caption)
+                    .foregroundStyle(palette.text(.tertiary))
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.8)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(model.t("Spend forecast"))
+    }
+
+    private var forecastCells: [CockpitTelemetryCell] {
+        var cells: [CockpitTelemetryCell] = [
+            CockpitTelemetryCell(
+                id: "mtd",
+                label: model.t("Month-to-date"),
+                value: model.formattedCost(forecast.monthToDateCostUSD)
+            )
+        ]
+
+        if let projected = forecast.projectedMonthEndCostUSD {
+            cells.append(
+                CockpitTelemetryCell(
+                    id: "projected",
+                    label: model.t("Projected month-end"),
+                    value: "\(model.formattedCost(projected)) \(model.t("est."))",
+                    valueColor: palette.status(.goal)
+                )
+            )
+        }
+
+        if let savings = forecast.estimatedCacheSavingsUSD {
+            cells.append(
+                CockpitTelemetryCell(
+                    id: "savings",
+                    label: model.t("Est. cache savings"),
+                    value: model.formattedCost(savings),
+                    valueColor: palette.status(.calm)
+                )
+            )
+        }
+
+        return cells
+    }
+}
+
 struct HistoryBudgetHistoryCard: View {
     let trend: BudgetHistoryTrend
     @ObservedObject var model: TokenPilotViewModel

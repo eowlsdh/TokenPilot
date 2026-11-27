@@ -23,6 +23,13 @@ struct HistoryUsageSummaryCard: View {
 
                     Spacer(minLength: 0)
 
+                    if let paceDelta = model.spendForecast.todayVsSevenDayAveragePercent {
+                        SemanticChip(
+                            label: "\(paceDelta >= 0 ? "+" : "")\(paceDelta)% vs 7d",
+                            role: paceDelta > 50 ? .warning : .neutral
+                        )
+                    }
+
                     SemanticChip(
                         label: model.t(model.selectedHistoryPeriod.label),
                         systemImage: "calendar",
@@ -75,11 +82,11 @@ struct HistoryUsageSummaryCard: View {
                     .padding(.horizontal, 12)
                     .padding(.vertical, 7)
                     .background(
-                        Capsule()
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .fill(colorScheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.04))
                     )
                     .overlay(
-                        Capsule()
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
                             .stroke(palette.borderColor(), lineWidth: 0.75)
                     )
                 }

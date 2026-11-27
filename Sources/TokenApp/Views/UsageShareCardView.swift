@@ -3,6 +3,7 @@ import TokenCore
 
 enum ShareCardTheme: String, CaseIterable, Identifiable {
     case dark
+    case aurora
     case light
 
     var id: String { rawValue }
@@ -10,6 +11,7 @@ enum ShareCardTheme: String, CaseIterable, Identifiable {
     var labelKey: String {
         switch self {
         case .dark: return "Dark"
+        case .aurora: return "Aurora"
         case .light: return "Light"
         }
     }
@@ -28,6 +30,10 @@ struct UsageShareCardView: View {
         TokenPilotLocalizer.localized(key, language: language)
     }
 
+    private var isDarkSurface: Bool {
+        theme != .light
+    }
+
     private var cardShape: RoundedRectangle {
         RoundedRectangle(cornerRadius: 22, style: .continuous)
     }
@@ -40,6 +46,16 @@ struct UsageShareCardView: View {
                     Color(red: 0x08 / 255, green: 0x0A / 255, blue: 0x0F / 255),
                     Color(red: 0x0D / 255, green: 0x12 / 255, blue: 0x1B / 255),
                     Color(red: 0x11 / 255, green: 0x18 / 255, blue: 0x24 / 255)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .aurora:
+            return LinearGradient(
+                colors: [
+                    Color(red: 0x07 / 255, green: 0x07 / 255, blue: 0x13 / 255),
+                    Color(red: 0x12 / 255, green: 0x10 / 255, blue: 0x29 / 255),
+                    Color(red: 0x0A / 255, green: 0x1B / 255, blue: 0x27 / 255)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -58,9 +74,14 @@ struct UsageShareCardView: View {
     }
 
     private var panelFill: Color {
-        theme == .dark
-            ? Color(red: 0x13 / 255, green: 0x1A / 255, blue: 0x27 / 255).opacity(0.92)
-            : Color.white.opacity(0.92)
+        switch theme {
+        case .dark:
+            return Color(red: 0x13 / 255, green: 0x1A / 255, blue: 0x27 / 255).opacity(0.92)
+        case .aurora:
+            return Color(red: 0x12 / 255, green: 0x14 / 255, blue: 0x2A / 255).opacity(0.88)
+        case .light:
+            return Color.white.opacity(0.92)
+        }
     }
 
     private var heroBandFill: LinearGradient {
@@ -70,6 +91,15 @@ struct UsageShareCardView: View {
                 colors: [
                     Color(red: 0x16 / 255, green: 0x1F / 255, blue: 0x2F / 255),
                     Color(red: 0x11 / 255, green: 0x17 / 255, blue: 0x23 / 255)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+        case .aurora:
+            return LinearGradient(
+                colors: [
+                    Color(red: 0x19 / 255, green: 0x17 / 255, blue: 0x38 / 255),
+                    Color(red: 0x0E / 255, green: 0x19 / 255, blue: 0x2C / 255)
                 ],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
@@ -87,15 +117,20 @@ struct UsageShareCardView: View {
     }
 
     private var borderColor: Color {
-        theme == .dark
-            ? Color.white.opacity(0.09)
-            : Color(red: 0xCB / 255, green: 0xD5 / 255, blue: 0xE1 / 255).opacity(0.9)
+        switch theme {
+        case .dark:
+            return Color.white.opacity(0.09)
+        case .aurora:
+            return Color(red: 0xA7 / 255, green: 0x8B / 255, blue: 0xFA / 255).opacity(0.22)
+        case .light:
+            return Color(red: 0xCB / 255, green: 0xD5 / 255, blue: 0xE1 / 255).opacity(0.9)
+        }
     }
 
     private var specularRimStroke: LinearGradient {
         LinearGradient(
             colors: [
-                Color.white.opacity(theme == .dark ? 0.18 : 0.75),
+                Color.white.opacity(isDarkSurface ? (theme == .aurora ? 0.24 : 0.18) : 0.75),
                 borderColor
             ],
             startPoint: .top,
@@ -104,39 +139,53 @@ struct UsageShareCardView: View {
     }
 
     private var baselineColor: Color {
-        theme == .dark
+        isDarkSurface
             ? Color.white.opacity(0.14)
             : Color(red: 0x94 / 255, green: 0xA3 / 255, blue: 0xB8 / 255).opacity(0.5)
     }
 
     private var primaryText: Color {
-        theme == .dark
+        isDarkSurface
             ? Color(red: 0xF7 / 255, green: 0xF8 / 255, blue: 0xFA / 255)
             : Color(red: 0x0F / 255, green: 0x17 / 255, blue: 0x2A / 255)
     }
 
     private var secondaryText: Color {
-        theme == .dark
-            ? Color.white.opacity(0.62)
+        isDarkSurface
+            ? Color.white.opacity(0.64)
             : Color(red: 0x47 / 255, green: 0x55 / 255, blue: 0x69 / 255)
     }
 
     private var subtleTrackFill: Color {
-        theme == .dark
+        isDarkSurface
             ? Color.white.opacity(0.07)
             : Color(red: 0xE2 / 255, green: 0xE8 / 255, blue: 0xF0 / 255)
     }
 
     private var accentPrimary: Color {
-        theme == .dark
-            ? Color(red: 0x38 / 255, green: 0xBD / 255, blue: 0xF8 / 255)
-            : Color(red: 0x02 / 255, green: 0x84 / 255, blue: 0xC7 / 255)
+        switch theme {
+        case .dark:
+            return Color(red: 0x38 / 255, green: 0xBD / 255, blue: 0xF8 / 255)
+        case .aurora:
+            return Color(red: 0xA7 / 255, green: 0x8B / 255, blue: 0xFA / 255)
+        case .light:
+            return Color(red: 0x02 / 255, green: 0x84 / 255, blue: 0xC7 / 255)
+        }
     }
 
     private var accentSecondary: Color {
-        theme == .dark
-            ? Color(red: 0x10 / 255, green: 0xB9 / 255, blue: 0x81 / 255)
-            : Color(red: 0x05 / 255, green: 0x96 / 255, blue: 0x69 / 255)
+        switch theme {
+        case .dark:
+            return Color(red: 0x10 / 255, green: 0xB9 / 255, blue: 0x81 / 255)
+        case .aurora:
+            return Color(red: 0x34 / 255, green: 0xD3 / 255, blue: 0x99 / 255)
+        case .light:
+            return Color(red: 0x05 / 255, green: 0x96 / 255, blue: 0x69 / 255)
+        }
+    }
+
+    private var auroraCyan: Color {
+        Color(red: 0x38 / 255, green: 0xBD / 255, blue: 0xF8 / 255)
     }
 
     var body: some View {
@@ -154,14 +203,22 @@ struct UsageShareCardView: View {
                 cardBackground
                 RadialGradient(
                     colors: [
-                        accentPrimary.opacity(theme == .dark ? 0.14 : 0.08),
-                        accentSecondary.opacity(theme == .dark ? 0.07 : 0.04),
+                        accentPrimary.opacity(theme == .aurora ? 0.24 : (isDarkSurface ? 0.14 : 0.08)),
+                        accentSecondary.opacity(theme == .aurora ? 0.12 : (isDarkSurface ? 0.07 : 0.04)),
                         .clear
                     ],
                     center: .topTrailing,
                     startRadius: 12,
                     endRadius: 340
                 )
+                if theme == .aurora {
+                    RadialGradient(
+                        colors: [auroraCyan.opacity(0.15), .clear],
+                        center: .bottomLeading,
+                        startRadius: 8,
+                        endRadius: 280
+                    )
+                }
             }
         }
         .clipShape(cardShape)
@@ -193,7 +250,7 @@ struct UsageShareCardView: View {
                     .font(.system(size: 9.5, weight: .bold, design: .monospaced))
                     .padding(.horizontal, 8)
                     .padding(.vertical, 3.5)
-                    .background(Capsule().fill(Color.orange.opacity(theme == .dark ? 0.22 : 0.16)))
+                    .background(Capsule().fill(Color.orange.opacity(isDarkSurface ? 0.22 : 0.16)))
                     .overlay(Capsule().strokeBorder(Color.orange.opacity(0.6), lineWidth: 0.75))
                     .foregroundStyle(Color.orange)
             }
@@ -202,7 +259,7 @@ struct UsageShareCardView: View {
                 .font(.system(size: 10.5, weight: .semibold))
                 .padding(.horizontal, 10)
                 .padding(.vertical, 4)
-                .background(Capsule().fill(accentPrimary.opacity(theme == .dark ? 0.16 : 0.12)))
+                .background(Capsule().fill(accentPrimary.opacity(isDarkSurface ? 0.16 : 0.12)))
                 .overlay(Capsule().strokeBorder(accentPrimary.opacity(0.42), lineWidth: 0.75))
                 .foregroundStyle(accentPrimary)
         }
@@ -264,7 +321,7 @@ struct UsageShareCardView: View {
                 .strokeBorder(
                     LinearGradient(
                         colors: [
-                            Color.white.opacity(theme == .dark ? 0.14 : 0.8),
+                            Color.white.opacity(isDarkSurface ? (theme == .aurora ? 0.22 : 0.14) : 0.8),
                             borderColor
                         ],
                         startPoint: .top,

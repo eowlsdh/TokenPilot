@@ -926,12 +926,13 @@ struct MetricValueText: View {
     let value: String
     let figureFont: Font
     let wordFont: Font
+    var figureTracking: CGFloat = 0
 
     var body: some View {
-        Text(Self.attributed(value, figureFont: figureFont, wordFont: wordFont))
+        Text(Self.attributed(value, figureFont: figureFont, wordFont: wordFont, figureTracking: figureTracking))
     }
 
-    static func attributed(_ value: String, figureFont: Font, wordFont: Font) -> AttributedString {
+    static func attributed(_ value: String, figureFont: Font, wordFont: Font, figureTracking: CGFloat = 0) -> AttributedString {
         // No figure at all ("사용 불가", "—"): words, so they are not spread out in the number face.
         guard let match = value.firstMatch(of: /[$€£¥₩]?[0-9][0-9.,:]*[%A-Za-z]*/) else {
             var whole = AttributedString(value)
@@ -940,6 +941,9 @@ struct MetricValueText: View {
         }
         var figure = AttributedString(match.output)
         figure.font = figureFont
+        if figureTracking != 0 {
+            figure.kern = figureTracking
+        }
         return words(value[..<match.range.lowerBound], font: wordFont) + figure + words(value[match.range.upperBound...], font: wordFont)
     }
 

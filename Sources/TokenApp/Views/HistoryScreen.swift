@@ -37,6 +37,7 @@ private struct HistoryDerived {
     let cacheEfficiency: CacheEfficiencySummary
     let providerCacheEfficiency: ProviderCacheEfficiencySummary
     let costEfficiency: CostEfficiencySummary
+    let spendForecast: SpendForecastSummary
     let budgetHistoryTrend: BudgetHistoryTrend
 
     @MainActor
@@ -48,6 +49,7 @@ private struct HistoryDerived {
         cacheEfficiency = model.cacheEfficiency
         providerCacheEfficiency = model.providerCacheEfficiency
         costEfficiency = model.costEfficiency
+        spendForecast = model.spendForecast
         budgetHistoryTrend = model.budgetHistoryTrend
     }
 }
@@ -76,6 +78,7 @@ struct HistoryScreen: View {
 
     private func efficiencyCardCount(_ derived: HistoryDerived) -> Int {
         var count = 0
+        if derived.spendForecast.hasForecast { count += 1 }
         if derived.cacheEfficiency.hasCacheActivity { count += 1 }
         if derived.providerCacheEfficiency.hasAnyActivity { count += 1 }
         if derived.costEfficiency.hasAnyActivity { count += 1 }
@@ -162,6 +165,9 @@ struct HistoryScreen: View {
                             systemImage: "bolt.badge.clock",
                             badge: "\(efficiencyCardCount(derived))"
                         ) {
+                            if derived.spendForecast.hasForecast {
+                                HistorySpendForecastCard(forecast: derived.spendForecast, model: model)
+                            }
                             if derived.cacheEfficiency.hasCacheActivity {
                                 HistoryCacheEfficiencyCard(efficiency: derived.cacheEfficiency, model: model)
                             }
@@ -1391,7 +1397,7 @@ struct HistoryExportCard: View {
     }
 }
 
-private struct ShareCardPreviewSheet: View {
+struct ShareCardPreviewSheet: View {
     @ObservedObject var model: TokenPilotViewModel
     @Binding var isPresented: Bool
     @Environment(\.tokenPilotSemanticPalette) private var palette
@@ -1420,7 +1426,7 @@ private struct ShareCardPreviewSheet: View {
                         )
                     }
                 }
-                .frame(width: 132)
+                .frame(width: 192)
                 .accessibilityLabel(model.t("Share Card Preview"))
             }
 

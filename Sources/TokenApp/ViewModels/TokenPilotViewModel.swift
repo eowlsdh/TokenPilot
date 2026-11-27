@@ -86,11 +86,14 @@ final class TokenPilotViewModel: ObservableObject {
     @Published var exportFormat: UsageExportFormat = .json
     @Published var shouldTriggerStoreReview = false
     @Published var isPopoverPinned = false
+    @Published var isFloatingHUDVisible = false
+    @Published var isCommandPalettePresented = false
     @Published var selectedHistoryProvider: Provider? = nil
     @Published var selectedOverviewHeroProvider: Provider? = nil
     @Published var shareCardTheme: ShareCardTheme = .dark
     @Published private(set) var bridgeStateRevision: Int = 0
     var onOpenSettingsWindow: (() -> Void)?
+    var onToggleFloatingHUD: (() -> Void)?
     @Published var capacityAssessments: [CapacityAssessment] = []
     @Published var capacityPresentations: [CapacityPresentation] = []
     @Published var capacityEvidenceRecords: [CapacityEvidenceRecord] = []
@@ -723,6 +726,21 @@ final class TokenPilotViewModel: ObservableObject {
 
     var costEfficiency: CostEfficiencySummary {
         CostEfficiencyService.summary(events: historyUsage.events)
+    }
+
+    var spendForecast: SpendForecastSummary {
+        SpendForecastService.forecast(
+            events: filterEventsBySelectedHistoryProvider(historyEventsAllTime),
+            now: menuBarNow
+        )
+    }
+
+    func toggleFloatingHUD() {
+        onToggleFloatingHUD?()
+    }
+
+    func toggleCapacityPercentDisplay() {
+        settings.capacityPercentDisplay = settings.capacityPercentDisplay == .remaining ? .used : .remaining
     }
 
     var overviewSnapshots: [ProviderSnapshot] {

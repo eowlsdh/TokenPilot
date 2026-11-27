@@ -7,6 +7,8 @@ struct TokenPilotRootView: View {
 
     @State private var isRefreshHovered = false
     @State private var isPinHovered = false
+    @State private var isHUDHovered = false
+    @State private var showingShareCardPreview = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.requestReview) private var requestReview
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
@@ -29,7 +31,7 @@ struct TokenPilotRootView: View {
             Group {
                 switch model.selectedScreen {
                 case .overview:
-                    OverviewScreen(model: model)
+                    OverviewScreen(model: model, onOpenShareCard: { showingShareCardPreview = true })
                 case .history:
                     HistoryScreen(model: model)
                 case .settings:
@@ -39,6 +41,14 @@ struct TokenPilotRootView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         }
         .overlay { screenShortcutButtons }
+        .overlay {
+            if model.isCommandPalettePresented {
+                QuickCommandPaletteOverlay(model: model, showingShareCardPreview: $showingShareCardPreview)
+            }
+        }
+        .sheet(isPresented: $showingShareCardPreview) {
+            ShareCardPreviewSheet(model: model, isPresented: $showingShareCardPreview)
+        }
         .environment(\.tokenPilotLanguage, model.settings.localization.language)
         .environment(\.tokenPilotPercentDisplay, model.settings.capacityPercentDisplay)
         .environment(\.locale, Locale(identifier: model.settings.localization.language.localeIdentifier ?? Locale.current.identifier))
@@ -69,7 +79,7 @@ struct TokenPilotRootView: View {
         return palette.status(.goal)
     }
 
-    /// Invisible keyboard shortcuts for screen switching and cockpit utilities (⌘1/2/3, ⌘,, ⌘R, ⌘P).
+    /// Invisible keyboard shortcuts for screen switching and cockpit utilities (⌘1/2/3, ⌘,, ⌘R, ⌘P, ⌘K, ⌘⇧M).
     private var screenShortcutButtons: some View {
         ZStack {
             Button(action: { model.selectedScreen = .overview }) { EmptyView() }
@@ -92,6 +102,12 @@ struct TokenPilotRootView: View {
                 .accessibilityHidden(true)
             Button(action: { model.isPopoverPinned.toggle() }) { EmptyView() }
                 .keyboardShortcut("p", modifiers: .command)
+                .accessibilityHidden(true)
+            Button(action: { model.isCommandPalettePresented.toggle() }) { EmptyView() }
+                .keyboardShortcut("k", modifiers: .command)
+                .accessibilityHidden(true)
+            Button(action: { model.toggleFloatingHUD() }) { EmptyView() }
+                .keyboardShortcut("m", modifiers: [.command, .shift])
                 .accessibilityHidden(true)
         }
         .frame(width: 0, height: 0)
@@ -152,6 +168,8 @@ struct TokenPilotRootView: View {
                 isLive: model.dataSourceMode == .live
             )
 
+            hudButton
+
             pinButton
 
             refreshButton
@@ -182,6 +200,34 @@ struct TokenPilotRootView: View {
         )
         .accessibilityLabel(model.t("Screen"))
         .help(model.t("Switch screens with ⌘1, ⌘2, ⌘3"))
+    }
+
+    private var hudButton: some View {
+        Button {
+            model.toggleFloatingHUD()
+        } label: {
+            Image(systemName: model.isFloatingHUDVisible ? "pip.exit" : "pip.enter")
+                .font(TokenPilotDesign.Typography.glyph)
+                .frame(width: 30, height: 30)
+                .glassSurface(
+                    cornerRadius: 15,
+                    surface: (model.isFloatingHUDVisible || isHUDHovered) ? .cardElevated : .chip
+                )
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(model.isFloatingHUDVisible ? palette.status(.goal) : (isHUDHovered ? palette.text(.primary) : palette.text(.secondary)))
+        .onHover { hovering in
+            if reduceMotion {
+                isHUDHovered = hovering
+            } else {
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.78)) {
+                    isHUDHovered = hovering
+                }
+            }
+        }
+        .accessibilityLabel(model.t(model.isFloatingHUDVisible ? "Hide Floating HUD" : "Show Floating HUD"))
+        .help("\(model.t("Toggle Floating HUD")) (⌘⇧M)")
+        .focusable()
     }
 
     private var pinButton: some View {
@@ -307,6 +353,9 @@ private extension TokenPilotViewModel.DataSourceMode {
 
 struct OverviewScreen: View {
     @ObservedObject var model: TokenPilotViewModel
+    var onOpenShareCard: () -> Void = {}
+
+    @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
@@ -355,15 +404,51 @@ struct OverviewScreen: View {
                     }
                 }
 
+                if !hasNoOverviewData {
+                    quickActionDock
+                }
+
                 AlertsStatusRow(
                     text: model.alertsSnoozeUntilText ?? model.alertStatusText,
                     isSnoozed: model.isAlertsSnoozed,
                     resumeActionLabel: model.t("Resume alerts"),
-                    onResume: { model.resumeAlerts() }
+                    snoozeActionLabel: model.t("1h"),
+                    onResume: { model.resumeAlerts() },
+                    onSnooze: { model.snoozeAlerts(forHours: 1) }
                 )
             }
             .padding(.bottom, TokenPilotDesign.Spacing.section)
         }
+    }
+
+    private var quickActionDock: some View {
+        HStack(spacing: TokenPilotDesign.Spacing.sm) {
+            CockpitActionButton(
+                title: model.t("Copy summary"),
+                systemImage: "doc.on.doc",
+                isCompact: true,
+                action: { model.copyUsageSummaryToPasteboard() }
+            )
+
+            CockpitActionButton(
+                title: model.t("Share Card"),
+                systemImage: "photo.on.rectangle.angled",
+                tint: palette.status(.goal),
+                isCompact: true,
+                action: onOpenShareCard
+            )
+
+            Spacer(minLength: 0)
+
+            CockpitActionButton(
+                title: "\(model.t("Commands")) · ⌘K",
+                systemImage: "command",
+                isCompact: true,
+                action: { model.isCommandPalettePresented = true }
+            )
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(model.t("Quick actions"))
     }
 
     private var activityCardCount: Int {
@@ -912,7 +997,7 @@ struct CapacityDisplayItem: Identifiable {
     }
 }
 
-private func capacityDisplayItems(
+func capacityDisplayItems(
     assessments: [CapacityAssessment],
     presentations: [CapacityPresentation],
     percentDisplay: CapacityPercentDisplay
@@ -922,7 +1007,7 @@ private func capacityDisplayItems(
     }
 }
 
-private func capacityDisplayRank(_ item: CapacityDisplayItem) -> Int {
+func capacityDisplayRank(_ item: CapacityDisplayItem) -> Int {
     let eligibilityRank: Int
     switch item.assessment.alertEligibility {
     case .percent: eligibilityRank = 100
@@ -1066,9 +1151,9 @@ struct UsageSummaryCard: View {
                             MetricValueText(
                                 value: item.primaryValue(language: language),
                                 figureFont: TokenPilotDesign.Typography.heroStage,
-                                wordFont: TokenPilotDesign.Typography.metricLargeUnit
+                                wordFont: TokenPilotDesign.Typography.metricLargeUnit,
+                                figureTracking: -1.4
                             )
-                            .tracking(-1.4)
                             .monospacedDigit()
                             .contentTransition(.numericText())
                             .foregroundStyle(
