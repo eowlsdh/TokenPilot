@@ -3493,3 +3493,55 @@ final class Phase2GrowthAndPolishTests: XCTestCase {
         XCTAssertTrue(app.contains("GlobalShortcutPreset"))
     }
 }
+
+final class Phase3PowerUserAndNativeTests: XCTestCase {
+    private static func projectFile(_ relativePath: String) throws -> String {
+        try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent()
+                .deletingLastPathComponent()
+                .appendingPathComponent(relativePath),
+            encoding: .utf8
+        )
+    }
+
+    func testXAISVGMarkHasNoForeignObjectOrBackdropFilter() throws {
+        let svg = try Self.projectFile("Sources/TokenApp/Resources/ProviderMark-xai.svg")
+        XCTAssertFalse(svg.contains("<foreignObject"))
+        XCTAssertFalse(svg.contains("backdrop-filter"))
+        XCTAssertTrue(svg.contains("<path"))
+    }
+
+    func testRootViewSupportsPopoverPinAndCommandCommaSettingsWindow() throws {
+        let overview = try Self.projectFile("Sources/TokenApp/Views/OverviewScreen.swift")
+        let app = try Self.projectFile("Sources/TokenApp/TokenMonitorApp.swift")
+        let settings = try Self.projectFile("Sources/TokenApp/Views/SettingsScreen.swift")
+
+        XCTAssertTrue(overview.contains("model.isPopoverPinned.toggle()"))
+        XCTAssertTrue(overview.contains(".keyboardShortcut(\",\", modifiers: .command)"))
+        XCTAssertTrue(overview.contains("smartPilotRecommendation"))
+        XCTAssertTrue(app.contains("func openSettingsWindow()"))
+        XCTAssertTrue(app.contains("toggleAlertSnoozeAction"))
+        XCTAssertTrue(app.contains("copyShareCardAction"))
+        XCTAssertTrue(settings.contains("TokenPilotSettingsWindowView"))
+        XCTAssertTrue(settings.contains("$model.settings.displayCurrency"))
+    }
+
+    func testHistoryIncludesProviderFilterAndShareCardPreviewSheet() throws {
+        let history = try Self.projectFile("Sources/TokenApp/Views/HistoryScreen.swift")
+        let card = try Self.projectFile("Sources/TokenApp/Views/UsageShareCardView.swift")
+
+        XCTAssertTrue(history.contains("historyProviderFilterBar"))
+        XCTAssertTrue(history.contains("ShareCardPreviewSheet"))
+        XCTAssertTrue(history.contains("model.saveUsageShareCardPNG"))
+        XCTAssertTrue(card.contains("enum ShareCardTheme"))
+    }
+
+    func testAppIntentsExposeReadOnlyShortcuts() throws {
+        let intents = try Self.projectFile("Sources/TokenApp/AppIntents/TokenPilotAppIntents.swift")
+        XCTAssertTrue(intents.contains("AppShortcutsProvider"))
+        XCTAssertTrue(intents.contains("struct CheckAIQuotaIntent"))
+        XCTAssertTrue(intents.contains("struct GetTodayUsageSummaryIntent"))
+        XCTAssertTrue(intents.contains("struct CopyTodayUsageSummaryIntent"))
+    }
+}

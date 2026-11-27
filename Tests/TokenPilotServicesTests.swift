@@ -12014,3 +12014,114 @@ final class GlobalShortcutPresetTests: XCTestCase {
         XCTAssertEqual(legacy.menuBarHotkeyPreset, .cmdShiftSpace)
     }
 }
+
+final class DisplayCurrencyTests: XCTestCase {
+    func testCostFormattingAcrossSupportedCurrencies() {
+        let amount = Decimal(string: "1.42") ?? 0
+        XCTAssertEqual(TokenPilotFormatters.cost(amount), "$1.42")
+        XCTAssertEqual(TokenPilotFormatters.cost(amount, currency: .usd), "$1.42")
+        XCTAssertEqual(TokenPilotFormatters.cost(amount, currency: .krw), "₩1,988")
+        XCTAssertEqual(TokenPilotFormatters.cost(amount, currency: .jpy), "¥220")
+        XCTAssertEqual(TokenPilotFormatters.cost(amount, currency: .cny), "¥10.22")
+        XCTAssertEqual(TokenPilotFormatters.cost(amount, currency: .eur), "€1.31")
+        XCTAssertEqual(TokenPilotFormatters.cost(Decimal(string: "0.0042") ?? 0, currency: .usd), "$0.0042")
+    }
+
+    func testSettingsCurrencyRoundTripFallbackAndSnoozeEvaluation() throws {
+        XCTAssertEqual(AppSettings().displayCurrency, .usd)
+        XCTAssertFalse(AppSettings().isAlertsSnoozed())
+
+        var settings = AppSettings()
+        settings.displayCurrency = .krw
+        let now = Date(timeIntervalSince1970: 1_780_000_000)
+        settings.alertsSnoozedUntil = now.addingTimeInterval(3600)
+        XCTAssertTrue(settings.isAlertsSnoozed(at: now.addingTimeInterval(60)))
+        XCTAssertFalse(settings.isAlertsSnoozed(at: now.addingTimeInterval(3601)))
+
+        let data = try JSONEncoder().encode(settings)
+        let decoded = try JSONDecoder().decode(AppSettings.self, from: data)
+        XCTAssertEqual(decoded.displayCurrency, .krw)
+        XCTAssertEqual(decoded.alertsSnoozedUntil, settings.alertsSnoozedUntil)
+
+        let legacy = try JSONDecoder().decode(
+            AppSettings.self,
+            from: Data(#"{"displayCurrency": "futureCurrency"}"#.utf8)
+        )
+        XCTAssertEqual(legacy.displayCurrency, .usd)
+        XCTAssertNil(legacy.alertsSnoozedUntil)
+    }
+}
+
+final class SmartPilotRecommendationServiceTests: XCTestCase {
+    private func assessment(
+        provider: Provider,
+        usedPercent: Int,
+        risk: CapacityRisk,
+        authority: CapacityAuthority = .providerReported,
+        freshness: CapacityFreshness = .fresh,
+        now: Date = Date()
+    ) throws -> CapacityAssessment {
+        let seriesID: CapacitySeriesID
+        switch provider {
+        case .claude:
+            seriesID = try CapacitySeriesID(provider: .claude, providerWindowID: "five-hour", kind: .fixedReset, unit: .percent, durationMinutes: 300)
+        case .kiro:
+            seriesID = try CapacitySeriesID(provider: .kiro, providerWindowID: "usage-limits", kind: .fixedReset, unit: .percent)
+        case .jetbrains:
+            seriesID = try CapacitySeriesID(provider: .jetbrains, providerWindowID: "jetbrains-quota", kind: .fixedReset, unit: .percent)
+        default:
+            seriesID = try CapacitySeriesID(provider: .codex, providerWindowID: "rolling", kind: .rolling, unit: .percent, durationMinutes: 300)
+        }
+        let obs = try CapacityObservation(
+            seriesID: seriesID,
+            observedAt: now,
+            resetAt: now.addingTimeInterval(3600),
+            value: try CapacityValue(usedPercent: usedPercent),
+            authority: authority,
+            stability: .supported,
+            freshnessPolicy: CapacityFreshnessPolicy(maximumAge: 900),
+            comparability: .comparable,
+            parserRevision: "test",
+            now: now
+        )
+        return CapacityAssessment(
+            observation: obs,
+            freshness: freshness,
+            eligibilityReason: .eligible,
+            risk: risk,
+            alertEligibility: .percent,
+            forecast: .unavailableEvidence,
+            actionKey: .waitForReset,
+            transitionKey: "test"
+        )
+    }
+
+    func testRecommendsHealthiestAlternativeWhenPrimaryIsUnderPressure() throws {
+        let now = Date(timeIntervalSince1970: 1_780_000_000)
+        let claude = try assessment(provider: .claude, usedPercent: 82, risk: .warning, now: now)
+        let codex = try assessment(provider: .codex, usedPercent: 18, risk: .normal, now: now)
+        let jetbrains = try assessment(provider: .jetbrains, usedPercent: 40, risk: .normal, now: now)
+        let staleOther = try assessment(provider: .kiro, usedPercent: 5, risk: .normal, freshness: .stale, now: now)
+
+        let rec = SmartPilotRecommendationService.recommend(
+            from: [claude, codex, jetbrains, staleOther],
+            primaryAssessment: claude
+        )
+        XCTAssertEqual(rec?.recommendedProvider, .codex)
+        XCTAssertEqual(rec?.remainingPercent, 82)
+        XCTAssertEqual(rec?.sourceProvider, .claude)
+    }
+
+    func testReturnsNilWhenPrimaryIsHealthy() throws {
+        let now = Date(timeIntervalSince1970: 1_780_000_000)
+        let claude = try assessment(provider: .claude, usedPercent: 30, risk: .normal, now: now)
+        let codex = try assessment(provider: .codex, usedPercent: 10, risk: .normal, now: now)
+
+        XCTAssertNil(
+            SmartPilotRecommendationService.recommend(
+                from: [claude, codex],
+                primaryAssessment: claude
+            )
+        )
+    }
+}

@@ -1389,6 +1389,48 @@ public enum NotificationPermissionState: String, Codable, CaseIterable, Identifi
     public var id: String { rawValue }
 }
 
+public enum DisplayCurrency: String, Codable, CaseIterable, Identifiable, Sendable {
+    case usd
+    case krw
+    case jpy
+    case cny
+    case eur
+
+    public var id: String { rawValue }
+
+    public var code: String {
+        rawValue.uppercased()
+    }
+
+    public var symbol: String {
+        switch self {
+        case .usd: return "$"
+        case .krw: return "₩"
+        case .jpy: return "¥"
+        case .cny: return "¥"
+        case .eur: return "€"
+        }
+    }
+
+    public var pickerLabel: String {
+        "\(code) (\(symbol))"
+    }
+
+    public var approximateRateFromUSD: Decimal {
+        switch self {
+        case .usd: return 1
+        case .krw: return 1_400
+        case .jpy: return 155
+        case .cny: return Decimal(string: "7.2") ?? 7
+        case .eur: return Decimal(string: "0.92") ?? 1
+        }
+    }
+
+    public var usesWholeUnits: Bool {
+        self == .krw || self == .jpy
+    }
+}
+
 public enum GlobalShortcutPreset: String, Codable, CaseIterable, Identifiable, Sendable {
     case cmdShiftSpace
     case cmdShiftT
@@ -1465,6 +1507,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var dailyDigestMinute: Int
     public var weekStartDay: WeekStartDay
     public var budget: BudgetGuardrailSettings
+    public var displayCurrency: DisplayCurrency
+    public var alertsSnoozedUntil: Date?
 
     public static let defaultAntigravityStatuslinePath = "~/Library/Application Support/TokenPilot/antigravity-statusline.json"
     public static let legacyGeminiTelemetryPath = "~/.gemini/telemetry.log"
@@ -1526,7 +1570,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
         dailyDigestHour: Int = 18,
         dailyDigestMinute: Int = 0,
         weekStartDay: WeekStartDay = .monday,
-        budget: BudgetGuardrailSettings = BudgetGuardrailSettings()
+        budget: BudgetGuardrailSettings = BudgetGuardrailSettings(),
+        displayCurrency: DisplayCurrency = .usd,
+        alertsSnoozedUntil: Date? = nil
     ) {
         self.claudeEnabled = claudeEnabled
         self.codexEnabled = codexEnabled
@@ -1585,6 +1631,12 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.dailyDigestMinute = min(max(dailyDigestMinute, 0), 59)
         self.weekStartDay = weekStartDay
         self.budget = budget
+        self.displayCurrency = displayCurrency
+        self.alertsSnoozedUntil = alertsSnoozedUntil
+    }
+
+    public func isAlertsSnoozed(at now: Date = Date()) -> Bool {
+        alertsSnoozedUntil.map { $0 > now } ?? false
     }
     public mutating func normalizeMenuBarComposition() {
         if let primary = menuBarDisplayTarget, !isProviderEnabled(primary) {
@@ -1690,6 +1742,8 @@ public struct AppSettings: Codable, Equatable, Sendable {
         case dailyDigestMinute
         case weekStartDay
         case budget
+        case displayCurrency
+        case alertsSnoozedUntil
     }
 
     public init(from decoder: Decoder) throws {
@@ -1759,7 +1813,9 @@ public struct AppSettings: Codable, Equatable, Sendable {
             dailyDigestHour: try container.decodeIfPresent(Int.self, forKey: .dailyDigestHour) ?? 18,
             dailyDigestMinute: try container.decodeIfPresent(Int.self, forKey: .dailyDigestMinute) ?? 0,
             weekStartDay: Self.decodeWeekStartDay(from: container),
-            budget: try container.decodeIfPresent(BudgetGuardrailSettings.self, forKey: .budget) ?? BudgetGuardrailSettings()
+            budget: try container.decodeIfPresent(BudgetGuardrailSettings.self, forKey: .budget) ?? BudgetGuardrailSettings(),
+            displayCurrency: Self.decodeChoice(from: container, forKey: .displayCurrency, default: .usd),
+            alertsSnoozedUntil: try container.decodeIfPresent(Date.self, forKey: .alertsSnoozedUntil)
         )
         self.normalizeMenuBarComposition()
     }

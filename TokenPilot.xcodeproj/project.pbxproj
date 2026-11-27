@@ -52,6 +52,7 @@
 		4F94CC557F1CC664A5E90C8E /* UsageStreakService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3635441070AF53BF41E144DA /* UsageStreakService.swift */; };
 		55BE3DC64E9BCA41F31C1A18 /* DataSourceAdapters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3855DCDF95929B71178DF5D3 /* DataSourceAdapters.swift */; };
 		575F235C2D461B83813EEBC7 /* MonthlyTrendService.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC2D79A289A64E9C6D685489 /* MonthlyTrendService.swift */; };
+		598A21393FDDEFC2D0ED3511 /* TokenPilotAppIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = F903B2FDA90E960EEA00183A /* TokenPilotAppIntents.swift */; };
 		5C8481CE7419F13539CB7101 /* UsageShareCardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A55F480F33C2270D8C2C3130 /* UsageShareCardView.swift */; };
 		6594F682ED641D532B6D6EC9 /* ProviderSelectionModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2D0989744766BAD094B2F91A /* ProviderSelectionModels.swift */; };
 		6816C8920B9B46C43E67F1B5 /* CostEfficiencyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49B6D30987016566B94FA998 /* CostEfficiencyService.swift */; };
@@ -62,6 +63,7 @@
 		73BC7EC05DA3779CAF762F2E /* RequestHistoryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 044DD90827BC343966DC6132 /* RequestHistoryService.swift */; };
 		75A9B33EC6BE215468C025DC /* TokenPilot.icns in Resources */ = {isa = PBXBuildFile; fileRef = F417840E7E6C1164FF7B7487 /* TokenPilot.icns */; };
 		7EF5DB9E4D8DE59641E1C29D /* SecurityScopedBookmarks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F485074C073DA1833A23027 /* SecurityScopedBookmarks.swift */; };
+		7FC830422B65857BF50117CF /* SmartPilotRecommendationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF5B08F89A2EE34C496C9F7C /* SmartPilotRecommendationService.swift */; };
 		8106B700D5A638BC92BDA283 /* TokenCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E4EED30F2F00F8FF408170B3 /* TokenCore.framework */; };
 		81423DAC500983D864A3C3AE /* StatuslineSnapshotStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00326E3A7DDE232AB2C575DA /* StatuslineSnapshotStore.swift */; };
 		84654F6548DC3A290D4FAAFB /* OpenCodeRateLimitAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2200A10C18105C907F2009B0 /* OpenCodeRateLimitAdapter.swift */; };
@@ -209,6 +211,7 @@
 		B7A0460824CDA0A86AAF7AC7 /* ProviderMark-xai.svg */ = {isa = PBXFileReference; path = "ProviderMark-xai.svg"; sourceTree = "<group>"; };
 		B9F3DFF57EA7869285E764AB /* CacheTrendService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CacheTrendService.swift; sourceTree = "<group>"; };
 		BD3DA404FED04A696DED2806 /* KiroUsageLimitsAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KiroUsageLimitsAdapter.swift; sourceTree = "<group>"; };
+		BF5B08F89A2EE34C496C9F7C /* SmartPilotRecommendationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartPilotRecommendationService.swift; sourceTree = "<group>"; };
 		C01AF648B74087EA2A13B3BE /* TokenPilotMark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = TokenPilotMark.png; sourceTree = "<group>"; };
 		C0A0828BDA679ABB71EFC367 /* LaunchAtLoginService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchAtLoginService.swift; sourceTree = "<group>"; };
 		C171CC676037A7493F4CB110 /* ProviderMark-gemini.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ProviderMark-gemini.png"; sourceTree = "<group>"; };
@@ -225,6 +228,7 @@
 		F65C9970C005825EF762D0E0 /* BudgetGuardrailService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetGuardrailService.swift; sourceTree = "<group>"; };
 		F6F0796566D1988515D5CA15 /* WeeklyDigestService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WeeklyDigestService.swift; sourceTree = "<group>"; };
 		F7223981ECACBE0ABA917D8D /* HourlyActivityService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HourlyActivityService.swift; sourceTree = "<group>"; };
+		F903B2FDA90E960EEA00183A /* TokenPilotAppIntents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenPilotAppIntents.swift; sourceTree = "<group>"; };
 		F9AE773B6DAC96CBA54E815E /* ProviderMark-openrouter.svg */ = {isa = PBXFileReference; path = "ProviderMark-openrouter.svg"; sourceTree = "<group>"; };
 		FB629156BFB205B483CB2E58 /* AppReviewPromptService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppReviewPromptService.swift; sourceTree = "<group>"; };
 		FDEBC31FAA69F0200D8F485F /* BudgetPaceService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetPaceService.swift; sourceTree = "<group>"; };
@@ -338,6 +342,7 @@
 		A64D9AD0E8901A41C250BE8A /* TokenApp */ = {
 			isa = PBXGroup;
 			children = (
+				AB562CF0BFA622D387C846C3 /* AppIntents */,
 				DAED5E64B7900DBDA85A4F0A /* DesignSystem */,
 				5129FD260F3C1BCD2EFFB135 /* Resources */,
 				2356D83454C0DBC5A277BDE5 /* ViewModels */,
@@ -346,6 +351,14 @@
 			);
 			name = TokenApp;
 			path = Sources/TokenApp;
+			sourceTree = "<group>";
+		};
+		AB562CF0BFA622D387C846C3 /* AppIntents */ = {
+			isa = PBXGroup;
+			children = (
+				F903B2FDA90E960EEA00183A /* TokenPilotAppIntents.swift */,
+			);
+			path = AppIntents;
 			sourceTree = "<group>";
 		};
 		DAED5E64B7900DBDA85A4F0A /* DesignSystem */ = {
@@ -411,6 +424,7 @@
 				044DD90827BC343966DC6132 /* RequestHistoryService.swift */,
 				9F485074C073DA1833A23027 /* SecurityScopedBookmarks.swift */,
 				FE0CFBFD85A8B0F22331D80F /* SettingsBackupService.swift */,
+				BF5B08F89A2EE34C496C9F7C /* SmartPilotRecommendationService.swift */,
 				066BAC20C2D37FE1A1173D2E /* StatuslineService.swift */,
 				00326E3A7DDE232AB2C575DA /* StatuslineSnapshotStore.swift */,
 				4C52D495D4B9427D03208B44 /* ThroughputService.swift */,
@@ -598,6 +612,7 @@
 				73BC7EC05DA3779CAF762F2E /* RequestHistoryService.swift in Sources */,
 				7EF5DB9E4D8DE59641E1C29D /* SecurityScopedBookmarks.swift in Sources */,
 				C9BCD8E91617CBAE33832DDE /* SettingsBackupService.swift in Sources */,
+				7FC830422B65857BF50117CF /* SmartPilotRecommendationService.swift in Sources */,
 				33FCDCF555932DFC4AE66710 /* StatuslineService.swift in Sources */,
 				81423DAC500983D864A3C3AE /* StatuslineSnapshotStore.swift in Sources */,
 				97BE2B5AFD5F287FD1BFB15B /* ThroughputService.swift in Sources */,
@@ -627,6 +642,7 @@
 				0684235C43C466EB6811D922 /* OverviewScreen.swift in Sources */,
 				CAC646A8AF1384AB2D324AFE /* SettingsScreen.swift in Sources */,
 				4495EB2C19FE2ACFD8F5D3F5 /* TokenMonitorApp.swift in Sources */,
+				598A21393FDDEFC2D0ED3511 /* TokenPilotAppIntents.swift in Sources */,
 				B873551CAAA7971482C629F4 /* TokenPilotDesign.swift in Sources */,
 				347635B9C83B95748A9DF991 /* TokenPilotViewModel.swift in Sources */,
 				5C8481CE7419F13539CB7101 /* UsageShareCardView.swift in Sources */,

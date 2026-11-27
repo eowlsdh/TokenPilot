@@ -85,6 +85,11 @@ final class TokenPilotViewModel: ObservableObject {
     @Published var providerStatusReports: [Provider: ProviderStatusReport] = [:]
     @Published var exportFormat: UsageExportFormat = .json
     @Published var shouldTriggerStoreReview = false
+    @Published var isPopoverPinned = false
+    @Published var selectedHistoryProvider: Provider? = nil
+    @Published var selectedOverviewHeroProvider: Provider? = nil
+    @Published var shareCardTheme: ShareCardTheme = .dark
+    var onOpenSettingsWindow: (() -> Void)?
     @Published var capacityAssessments: [CapacityAssessment] = []
     @Published var capacityPresentations: [CapacityPresentation] = []
     @Published var capacityEvidenceRecords: [CapacityEvidenceRecord] = []
@@ -436,10 +441,12 @@ final class TokenPilotViewModel: ObservableObject {
         )
     }
 
-    func renderUsageShareCardPNGData() -> Data? {
+    func renderUsageShareCardPNGData(theme: ShareCardTheme? = nil) -> Data? {
         let card = UsageShareCardView(
             data: makeUsageShareCardData(),
-            language: settings.localization.language
+            language: settings.localization.language,
+            theme: theme ?? shareCardTheme,
+            currency: settings.displayCurrency
         )
         let renderer = ImageRenderer(content: card)
         renderer.proposedSize = ProposedViewSize(width: 560, height: nil)
@@ -452,8 +459,8 @@ final class TokenPilotViewModel: ObservableObject {
         return rep.representation(using: .png, properties: [:])
     }
 
-    func copyUsageShareCardToPasteboard() {
-        guard let pngData = renderUsageShareCardPNGData(),
+    func copyUsageShareCardToPasteboard(theme: ShareCardTheme? = nil) {
+        guard let pngData = renderUsageShareCardPNGData(theme: theme),
               let image = NSImage(data: pngData) else {
             showProblem(t("Could not render share card."))
             return
@@ -463,6 +470,84 @@ final class TokenPilotViewModel: ObservableObject {
         pasteboard.writeObjects([image])
         pasteboard.setData(pngData, forType: .png)
         bannerMessage = t("Share card copied to clipboard.")
+    }
+
+    func saveUsageShareCardPNG(theme: ShareCardTheme? = nil) {
+#if DEBUG
+        guard !blockDebugFixtureExternalAction() else { return }
+#endif
+        guard let pngData = renderUsageShareCardPNGData(theme: theme) else {
+            showProblem(t("Could not render share card."))
+            return
+        }
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [.png]
+        panel.nameFieldStringValue = "TokenPilot-usage-card.png"
+        panel.canCreateDirectories = true
+        panel.title = t("Save PNG…")
+        if panel.runModal() == .OK, let url = panel.url {
+            do {
+                try pngData.write(to: url, options: .atomic)
+                bannerMessage = "\(t("Exported")): \(url.lastPathComponent)"
+            } catch {
+                showProblem(localizedErrorMessage(error))
+            }
+        }
+    }
+
+    func formattedCost(_ usdValue: Decimal) -> String {
+        TokenPilotFormatters.cost(usdValue, currency: settings.displayCurrency)
+    }
+
+    var availableHistoryProviders: [Provider] {
+        settings.enabledProviders.filter { provider in
+            historyEventsAllTime.contains { $0.provider == provider }
+        }
+    }
+
+    func selectHistoryProvider(_ provider: Provider?) {
+        let validProvider = provider.flatMap { settings.enabledProviders.contains($0) ? $0 : nil }
+        if selectedHistoryProvider != validProvider {
+            selectedHistoryProvider = validProvider
+        }
+        rebuildHistoryUsage(for: selectedHistoryPeriod)
+    }
+
+    func toggleOverviewHeroProvider(_ provider: Provider) {
+        if selectedOverviewHeroProvider == provider {
+            selectedOverviewHeroProvider = nil
+        } else {
+            selectedOverviewHeroProvider = provider
+        }
+    }
+
+    func smartPilotRecommendation(for primaryAssessment: CapacityAssessment?) -> SmartPilotRecommendation? {
+        SmartPilotRecommendationService.recommend(
+            from: capacityAssessments,
+            primaryAssessment: primaryAssessment
+        )
+    }
+
+    var isAlertsSnoozed: Bool {
+        settings.isAlertsSnoozed(at: menuBarNow)
+    }
+
+    var alertsSnoozeUntilText: String? {
+        guard let until = settings.alertsSnoozedUntil, until > menuBarNow else { return nil }
+        return String(
+            format: t("Alerts paused until %@"),
+            TokenPilotFormatters.clock(until, language: settings.localization.language)
+        )
+    }
+
+    func snoozeAlerts(forHours hours: Int = 1) {
+        settings.alertsSnoozedUntil = Date().addingTimeInterval(TimeInterval(max(hours, 1) * 3600))
+        bannerMessage = t("Alerts paused for 1 hour.")
+    }
+
+    func resumeAlerts() {
+        settings.alertsSnoozedUntil = nil
+        bannerMessage = t("Alerts resumed.")
     }
 
     func consumeStoreReviewPrompt() {
@@ -549,8 +634,19 @@ final class TokenPilotViewModel: ObservableObject {
     /// The trailing window is selectable (4 / 8 / 12 weeks) and defaults to 12 weeks.
     @Published var heatmapWeeks: Int = 12
 
+    private func filterEventsBySelectedHistoryProvider(_ events: [UsageEvent]) -> [UsageEvent] {
+        guard let selectedHistoryProvider,
+              settings.enabledProviders.contains(selectedHistoryProvider) else {
+            return events
+        }
+        return events.filter { $0.provider == selectedHistoryProvider }
+    }
+
     var historyHeatmapCells: [UsageHeatCell] {
-        aggregationService.heatmapCells(from: historyEventsAllTime, days: max(heatmapWeeks, 1) * 7)
+        aggregationService.heatmapCells(
+            from: filterEventsBySelectedHistoryProvider(historyEventsAllTime),
+            days: max(heatmapWeeks, 1) * 7
+        )
     }
 
 
@@ -619,7 +715,7 @@ final class TokenPilotViewModel: ObservableObject {
     }
 
     var monthlyTrend: [MonthlyUsageBar] {
-        MonthlyTrendService.monthlyBars(events: historyEventsAllTime)
+        MonthlyTrendService.monthlyBars(events: filterEventsBySelectedHistoryProvider(historyEventsAllTime))
     }
 
     var costEfficiency: CostEfficiencySummary {
@@ -1302,6 +1398,7 @@ final class TokenPilotViewModel: ObservableObject {
     private func checkBudgetAlerts() async {
         guard settings.globalNotificationsEnabled,
               settings.macOSNotificationsEnabled,
+              !settings.isAlertsSnoozed(at: Date()),
               settings.budget.hasAnyBudget else {
             return
         }
@@ -1342,7 +1439,8 @@ final class TokenPilotViewModel: ObservableObject {
 
     private func checkMilestoneNotifications() async {
         guard settings.globalNotificationsEnabled,
-              settings.macOSNotificationsEnabled else {
+              settings.macOSNotificationsEnabled,
+              !settings.isAlertsSnoozed(at: Date()) else {
             return
         }
         let newly = milestoneNotificationService.newlyAchieved(milestones: activityMilestones)
@@ -1590,7 +1688,8 @@ final class TokenPilotViewModel: ObservableObject {
             now: result.observedAt
         )
 
-        guard !transition.deliveryBlocked else { return }
+        guard !transition.deliveryBlocked,
+              !settingsAtStart.isAlertsSnoozed(at: result.observedAt) else { return }
         let outcomes = await deliverCapacity(transition.attempts)
         let updatedStates = capacityAlertTransitionEngine.applyingDeliveryOutcomes(outcomes, to: transition.states)
         let deliverySave = await capacityAlertDeliveryStore.save(updatedStates)
@@ -1740,14 +1839,26 @@ final class TokenPilotViewModel: ObservableObject {
     }
 
     private func rebuildHistoryUsage(for period: HistoryPeriod) {
+        let scopedSnapshots: [ProviderSnapshot]
+        let activeProviderFilter = selectedHistoryProvider.flatMap {
+            settings.enabledProviders.contains($0) ? $0 : nil
+        }
+        if let activeProviderFilter {
+            scopedSnapshots = historySnapshots.filter { $0.provider == activeProviderFilter }
+        } else {
+            scopedSnapshots = historySnapshots
+        }
 #if DEBUG
         guard !debugFixtureMode else {
-            historyUsage = aggregationService.aggregate(snapshots: historySnapshots, period: period)
+            historyUsage = aggregationService.aggregate(snapshots: scopedSnapshots, period: period)
             return
         }
 #endif
-        historyUsage = aggregationService.aggregate(snapshots: historySnapshots, period: period)
-        limitHistorySamples = limitHistoryStore.samples(period: period, enabledProviders: Set(settings.enabledProviders))
+        historyUsage = aggregationService.aggregate(snapshots: scopedSnapshots, period: period)
+        let samples = limitHistoryStore.samples(period: period, enabledProviders: Set(settings.enabledProviders))
+        limitHistorySamples = activeProviderFilter.map { filter in
+            samples.filter { $0.provider == filter }
+        } ?? samples
     }
 
     func updatePermissionStatus() async {

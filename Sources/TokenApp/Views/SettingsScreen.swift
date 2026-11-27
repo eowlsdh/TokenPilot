@@ -1,8 +1,46 @@
 import SwiftUI
 import TokenCore
 
+struct TokenPilotSettingsWindowView: View {
+    @ObservedObject var model: TokenPilotViewModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
+            if let message = model.bannerMessage {
+                HStack(spacing: TokenPilotDesign.Spacing.sm) {
+                    Image(systemName: model.bannerIsProblem ? "exclamationmark.triangle.fill" : "info.circle")
+                        .foregroundStyle(model.bannerIsProblem ? TokenPilotDesign.status(.warning) : TokenPilotDesign.text(.secondary))
+                    Text(message)
+                        .font(TokenPilotDesign.Typography.caption)
+                        .foregroundStyle(TokenPilotDesign.text(.primary))
+                    Spacer(minLength: 8)
+                    Button(model.t("Dismiss")) { model.bannerMessage = nil }
+                        .buttonStyle(.plain)
+                        .font(TokenPilotDesign.Typography.caption)
+                }
+                .padding(.horizontal, TokenPilotDesign.Spacing.md)
+                .padding(.vertical, TokenPilotDesign.Spacing.sm)
+                .glassSurface(cornerRadius: TokenPilotDesign.Radius.md, surface: .cardMuted)
+            }
+
+            SettingsScreen(model: model, isStandaloneWindow: true)
+        }
+        .padding(TokenPilotDesign.Spacing.xl)
+        .frame(minWidth: 460, minHeight: 520)
+        .environment(\.tokenPilotLanguage, model.settings.localization.language)
+        .environment(\.tokenPilotPercentDisplay, model.settings.capacityPercentDisplay)
+        .environment(\.locale, Locale(identifier: model.settings.localization.language.localeIdentifier ?? Locale.current.identifier))
+        .foregroundStyle(TokenPilotDesign.text(.primary))
+        .background(
+            VisualEffectBackground(material: .sidebar, blendingMode: .behindWindow)
+                .overlay(TokenPilotDesign.glassTint)
+        )
+    }
+}
+
 struct SettingsScreen: View {
     @ObservedObject var model: TokenPilotViewModel
+    var isStandaloneWindow: Bool = false
     @State private var scrollPosition = ScrollPosition(edge: .top)
 
     var body: some View {
@@ -50,7 +88,18 @@ struct SettingsScreen: View {
                 TokenPilotSectionHeader(
                     title: model.t("Settings overview"),
                     systemImage: "slider.horizontal.3"
-                )
+                ) {
+                    if !isStandaloneWindow, let openWindow = model.onOpenSettingsWindow {
+                        Button {
+                            openWindow()
+                        } label: {
+                            Label(model.t("Open in Window"), systemImage: "macwindow.badge.plus")
+                                .lineLimit(1)
+                        }
+                        .tokenPilotGlassButton()
+                        .controlSize(.small)
+                    }
+                }
 
                 VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
                     consoleSummaryRow(
@@ -184,6 +233,25 @@ struct SettingsScreen: View {
                     in: 1...100,
                     step: 5
                 )
+
+                TokenPilotSeparator()
+
+                HStack(alignment: .firstTextBaseline) {
+                    Text(model.t("Display currency"))
+                        .font(TokenPilotDesign.Typography.caption.weight(.semibold))
+                    Spacer(minLength: 8)
+                    Picker(model.t("Display currency"), selection: $model.settings.displayCurrency) {
+                        ForEach(DisplayCurrency.allCases) { currency in
+                            Text(currency.pickerLabel).tag(currency)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                    .labelsHidden()
+                    .frame(maxWidth: 130)
+                }
+                Text(model.t("Estimated local costs convert from USD using built-in offline reference rates."))
+                    .font(TokenPilotDesign.Typography.caption)
+                    .foregroundStyle(TokenPilotDesign.textSecondary)
 
                 TokenPilotSeparator()
 

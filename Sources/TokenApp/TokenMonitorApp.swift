@@ -758,6 +758,7 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
     private var hotKeyRef: EventHotKeyRef?
     private var hotKeyEventHandlerRef: EventHandlerRef?
     private var registeredHotKeyPreset: GlobalShortcutPreset?
+    private var settingsWindowController: NSWindowController?
     private static let hotKeySignature: OSType = 0x54504B50
     private static let hotKeyID: UInt32 = 1
 #if DEBUG
@@ -795,6 +796,9 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
         configurePopover()
         configureStatusItem()
         observeSystemWake()
+        model.onOpenSettingsWindow = { [weak self] in
+            self?.openSettingsWindow()
+        }
         // One rebuild per runloop turn. A single refresh publishes about twenty times, and each
         // used to rebuild every status item and its attributed title — twenty identical redraws.
         modelObservation = model.objectWillChange.sink { [weak self] _ in
@@ -895,6 +899,10 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func updateStatusItem() {
+        let desiredBehavior: NSPopover.Behavior = model.isPopoverPinned ? .applicationDefined : .transient
+        if popover.behavior != desiredBehavior {
+            popover.behavior = desiredBehavior
+        }
         syncGlobalHotkey()
         let style = model.settings.menuBarDisplayStyle
         let grouping = model.settings.menuBarProviderGrouping
@@ -1103,6 +1111,21 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
         copyItem.target = self
         menu.addItem(copyItem)
 
+        let shareCardItem = NSMenuItem(title: model.t("Copy Share Card"), action: #selector(copyShareCardAction(_:)), keyEquivalent: "")
+        shareCardItem.target = self
+        menu.addItem(shareCardItem)
+
+        menu.addItem(.separator())
+
+        let snoozeTitle = model.isAlertsSnoozed ? model.t("Resume alerts") : model.t("Pause alerts for 1 hour")
+        let snoozeItem = NSMenuItem(title: snoozeTitle, action: #selector(toggleAlertSnoozeAction(_:)), keyEquivalent: "")
+        snoozeItem.target = self
+        menu.addItem(snoozeItem)
+
+        let settingsItem = NSMenuItem(title: model.t("Settings…"), action: #selector(openSettingsWindowAction(_:)), keyEquivalent: ",")
+        settingsItem.target = self
+        menu.addItem(settingsItem)
+
         menu.addItem(.separator())
 
         let quitItem = NSMenuItem(title: model.t("Quit"), action: #selector(quitAction(_:)), keyEquivalent: "q")
@@ -1125,6 +1148,51 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func copySummaryAction(_ sender: Any?) {
         model.copyUsageSummaryToPasteboard()
+    }
+
+    @objc private func copyShareCardAction(_ sender: Any?) {
+        model.copyUsageShareCardToPasteboard()
+    }
+
+    @objc private func toggleAlertSnoozeAction(_ sender: Any?) {
+        if model.isAlertsSnoozed {
+            model.resumeAlerts()
+        } else {
+            model.snoozeAlerts(forHours: 1)
+        }
+    }
+
+    @objc private func openSettingsWindowAction(_ sender: Any?) {
+        openSettingsWindow()
+    }
+
+    func openSettingsWindow() {
+        if popover.isShown, !model.isPopoverPinned {
+            popover.performClose(nil)
+        }
+        let windowTitle = "\(model.t("TokenPilot")) — \(model.t("Settings"))"
+        if let existingWindow = settingsWindowController?.window {
+            existingWindow.title = windowTitle
+            NSApp.activate()
+            existingWindow.makeKeyAndOrderFront(nil)
+            return
+        }
+
+        let settingsView = TokenPilotSettingsWindowView(model: model)
+            .tokenPilotSemanticPalette()
+        let hostingController = NSHostingController(rootView: settingsView)
+        let window = NSWindow(contentViewController: hostingController)
+        window.title = windowTitle
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        window.setContentSize(NSSize(width: 520, height: 680))
+        window.minSize = NSSize(width: 460, height: 520)
+        window.center()
+        window.isReleasedWhenClosed = false
+        let controller = NSWindowController(window: window)
+        settingsWindowController = controller
+        NSApp.activate()
+        controller.showWindow(nil)
+        window.makeKeyAndOrderFront(nil)
     }
 
     @objc private func quitAction(_ sender: Any?) {

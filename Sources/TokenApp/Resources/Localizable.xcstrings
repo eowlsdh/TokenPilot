@@ -27711,6 +27711,195 @@
         "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "不包含文件路径、项目名或提示词。" } },
         "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "不包含檔案路徑、專案名稱或提示詞。" } }
       }
+    },
+    "Pin popover" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pin popover" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "팝오버 고정" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポップオーバーを固定" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "固定弹出窗口" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "釘選彈出視窗" } }
+      }
+    },
+    "Unpin popover" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Unpin popover" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "팝오버 고정 해제" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ポップオーバーの固定を解除" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "取消固定弹出窗口" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "取消釘選彈出視窗" } }
+      }
+    },
+    "Open in Window" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Open in Window" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "별도 창으로 열기" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "別ウィンドウで開く" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "在独立窗口中打开" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "在獨立視窗中開啟" } }
+      }
+    },
+    "Settings…" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Settings…" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "설정…" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "設定…" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "设置…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "設定…" } }
+      }
+    },
+    "Pause alerts for 1 hour" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Pause alerts for 1 hour" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "알림 1시간 일시중지" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "通知を1時間一時停止" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "暂停提醒 1 小时" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "暫停提醒 1 小時" } }
+      }
+    },
+    "Resume alerts" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Resume alerts" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "알림 다시 켜기" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "通知を再開" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "恢复提醒" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "恢復提醒" } }
+      }
+    },
+    "Alerts paused for 1 hour." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Alerts paused for 1 hour." } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "알림을 1시간 동안 일시중지했습니다." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "通知を1時間一時停止しました。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已暂停提醒 1 小时。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "已暫停提醒 1 小時。" } }
+      }
+    },
+    "Alerts resumed." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Alerts resumed." } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "알림을 다시 켰습니다." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "通知を再開しました。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "已恢复提醒。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "已恢復提醒。" } }
+      }
+    },
+    "Alerts paused until %@" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Alerts paused until %@" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "%@까지 알림 일시중지됨" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "%@ まで通知を一時停止中" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "提醒已暂停至 %@" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "提醒已暫停至 %@" } }
+      }
+    },
+    "All" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "All" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "전체" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "すべて" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "全部" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "全部" } }
+      }
+    },
+    "Provider filter" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Provider filter" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "제공자 필터" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "プロバイダ絞り込み" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "提供方筛选" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "提供方篩選" } }
+      }
+    },
+    "Most headroom right now: %@ (%d%% left)" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Most headroom right now: %@ (%d%% left)" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "지금 가장 여유 있는 도구: %@ (%d%% 남음)" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "今もっとも余裕のあるツール: %@（残り %d%%）" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "当前余量最充足：%@（剩余 %d%%）" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "目前餘量最充足：%@（剩餘 %d%%）" } }
+      }
+    },
+    "Auto" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Auto" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "자동" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "自動" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "自动" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "自動" } }
+      }
+    },
+    "Preview & Save" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Preview & Save" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "미리보기 · 저장" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "プレビュー・保存" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "预览与保存" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "預覽與儲存" } }
+      }
+    },
+    "Save PNG…" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Save PNG…" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "PNG 저장…" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "PNG を保存…" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "保存 PNG…" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "儲存 PNG…" } }
+      }
+    },
+    "Dark" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Dark" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "다크" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ダーク" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "深色" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "深色" } }
+      }
+    },
+    "Light" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Light" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "라이트" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ライト" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "浅色" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "淺色" } }
+      }
+    },
+    "Share Card Preview" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Share Card Preview" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "공유 카드 미리보기" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "共有カードプレビュー" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "分享卡片预览" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "分享卡片預覽" } }
+      }
+    },
+    "Display currency" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Display currency" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "표시 통화" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "表示通貨" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "显示货币" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "顯示貨幣" } }
+      }
+    },
+    "Estimated local costs convert from USD using built-in offline reference rates." : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Estimated local costs convert from USD using built-in offline reference rates." } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "로컬 예상 비용은 내장 오프라인 참고 환율로 USD에서 변환해 표시합니다." } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "ローカル推定コストは内蔵のオフライン参考レートで USD から換算して表示します。" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "本地预估费用使用内置离线参考汇率从 USD 换算显示。" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "本機預估費用使用內建離線參考匯率自 USD 換算顯示。" } }
+      }
+    },
+    "Done" : {
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Done" } },
+        "ko" : { "stringUnit" : { "state" : "translated", "value" : "완료" } },
+        "ja" : { "stringUnit" : { "state" : "translated", "value" : "完了" } },
+        "zh-Hans" : { "stringUnit" : { "state" : "translated", "value" : "完成" } },
+        "zh-Hant" : { "stringUnit" : { "state" : "translated", "value" : "完成" } }
+      }
     }
   },
   "version": "1.0"

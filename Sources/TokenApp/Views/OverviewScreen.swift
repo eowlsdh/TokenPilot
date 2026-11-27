@@ -66,6 +66,9 @@ struct TokenPilotRootView: View {
             Button(action: { model.selectedScreen = .settings }) { EmptyView() }
                 .keyboardShortcut("3", modifiers: .command)
                 .accessibilityHidden(true)
+            Button(action: { model.onOpenSettingsWindow?() }) { EmptyView() }
+                .keyboardShortcut(",", modifiers: .command)
+                .accessibilityHidden(true)
         }
         .frame(width: 0, height: 0)
         .hidden()
@@ -105,6 +108,8 @@ struct TokenPilotRootView: View {
 
             headerModeIndicator
 
+            pinButton
+
             refreshButton
         }
         // A minimum, not a fixed height: title plus two micro lines is about 47 pt, and a fixed
@@ -140,6 +145,25 @@ struct TokenPilotRootView: View {
         .frame(height: 30)
         .accessibilityLabel(model.t("Screen"))
         .help(model.t("Switch screens with ⌘1, ⌘2, ⌘3"))
+        .focusable()
+    }
+
+    private var pinButton: some View {
+        Button {
+            model.isPopoverPinned.toggle()
+        } label: {
+            Image(systemName: model.isPopoverPinned ? "pin.fill" : "pin")
+                .font(TokenPilotDesign.Typography.glyph)
+                .frame(width: 30, height: 30)
+                .glassSurface(
+                    cornerRadius: TokenPilotDesign.Radius.sm,
+                    surface: model.isPopoverPinned ? .cardElevated : .chip
+                )
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(model.isPopoverPinned ? TokenPilotDesign.status(.trust) : TokenPilotDesign.text(.secondary))
+        .accessibilityLabel(model.t(model.isPopoverPinned ? "Unpin popover" : "Pin popover"))
+        .help(model.t(model.isPopoverPinned ? "Unpin popover" : "Pin popover"))
         .focusable()
     }
 
@@ -262,8 +286,10 @@ struct OverviewScreen: View {
                             presentations: model.capacityPresentations,
                             errors: model.capacityRefreshErrors,
                             runtimeRecoveryRequired: model.capacityRuntimeRecoveryRequired,
+                            selectedHeroProvider: model.selectedOverviewHeroProvider,
                             openDiagnostics: { model.openProviderDiagnostics() },
-                            refreshProviders: { Task { await model.refresh() } }
+                            refreshProviders: { Task { await model.refresh() } },
+                            onSelectProvider: { model.toggleOverviewHeroProvider($0) }
                         )
                     } else if model.overviewSnapshots.isEmpty && model.capacityPresentations.isEmpty {
                         emptyOverviewState
@@ -292,7 +318,12 @@ struct OverviewScreen: View {
                     }
                 }
 
-                AlertsStatusRow(text: model.alertStatusText)
+                AlertsStatusRow(
+                    text: model.alertsSnoozeUntilText ?? model.alertStatusText,
+                    isSnoozed: model.isAlertsSnoozed,
+                    resumeActionLabel: model.t("Resume alerts"),
+                    onResume: { model.resumeAlerts() }
+                )
             }
             .padding(.bottom, TokenPilotDesign.Spacing.section)
         }
@@ -1099,7 +1130,13 @@ struct UsageSummaryCard: View {
     }
 
     private var primaryItem: CapacityDisplayItem? {
-        items.sorted { capacityDisplayRank($0) > capacityDisplayRank($1) }.first
+        if let selected = model.selectedOverviewHeroProvider,
+           let matched = items
+            .sorted(by: { capacityDisplayRank($0) > capacityDisplayRank($1) })
+            .first(where: { $0.provider == selected }) {
+            return matched
+        }
+        return items.sorted { capacityDisplayRank($0) > capacityDisplayRank($1) }.first
     }
 
     private func primaryContent(for item: CapacityDisplayItem) -> some View {
@@ -1115,6 +1152,17 @@ struct UsageSummaryCard: View {
                         .minimumScaleFactor(0.78)
 
                     Spacer(minLength: 0)
+
+                    if model.selectedOverviewHeroProvider != nil {
+                        Button {
+                            model.selectedOverviewHeroProvider = nil
+                        } label: {
+                            Text(localized("Auto", language: language))
+                                .font(TokenPilotDesign.Typography.micro)
+                        }
+                        .tokenPilotGlassButton()
+                        .controlSize(.mini)
+                    }
 
                     SemanticChip(
                         label: item.provenanceLabel(language: language),
@@ -1181,6 +1229,24 @@ struct UsageSummaryCard: View {
                     if throughput.hasActivity {
                         compactSummaryLine(throughputText(throughput), color: TokenPilotDesign.text(.secondary))
                     }
+                    if let recommendation = model.smartPilotRecommendation(for: item.assessment) {
+                        HStack(spacing: TokenPilotDesign.Spacing.xs) {
+                            Image(systemName: "sparkles")
+                                .font(TokenPilotDesign.Typography.micro)
+                                .accessibilityHidden(true)
+                            Text(
+                                String(
+                                    format: localized("Most headroom right now: %@ (%d%% left)", language: language),
+                                    localized(recommendation.recommendedProvider.displayName, language: language),
+                                    recommendation.remainingPercent
+                                )
+                            )
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.74)
+                        }
+                        .font(TokenPilotDesign.Typography.caption)
+                        .foregroundStyle(TokenPilotDesign.status(.calm))
+                    }
                 }
 
                 HStack(spacing: TokenPilotDesign.Spacing.sm) {
@@ -1206,7 +1272,7 @@ struct UsageSummaryCard: View {
             "\(localized("Today's local usage", language: language)): \(TokenPilotFormatters.compactNumber(metrics.totalTokens)) \(localized("tok", language: language))"
         ]
         if metrics.estimatedCostUSD > 0 {
-            parts.append("\(TokenPilotFormatters.cost(metrics.estimatedCostUSD)) \(localized("est.", language: language))")
+            parts.append("\(model.formattedCost(metrics.estimatedCostUSD)) \(localized("est.", language: language))")
         }
         return parts.joined(separator: " · ")
     }
@@ -1357,8 +1423,10 @@ struct ProviderOverviewList: View {
     let presentations: [CapacityPresentation]
     let errors: [CapacityRefreshError]
     let runtimeRecoveryRequired: Bool
+    var selectedHeroProvider: Provider? = nil
     var openDiagnostics: () -> Void = {}
     var refreshProviders: () -> Void = {}
+    var onSelectProvider: (Provider) -> Void = { _ in }
 
     var body: some View {
         GlassCard {
@@ -1396,9 +1464,14 @@ struct ProviderOverviewList: View {
         capacityDisplayItems(assessments: assessments, presentations: presentations, percentDisplay: percentDisplay)
     }
 
-    /// The item the summary card above is showing — the same ranking picks it.
+    /// The item the summary card above is showing — the same ranking picks it unless pinned by user click.
     private var featuredItemID: CapacityDisplayItem.ID? {
-        items.sorted { capacityDisplayRank($0) > capacityDisplayRank($1) }.first?.id
+        let sorted = items.sorted { capacityDisplayRank($0) > capacityDisplayRank($1) }
+        if let selectedHeroProvider,
+           let matched = sorted.first(where: { $0.provider == selectedHeroProvider }) {
+            return matched.id
+        }
+        return sorted.first?.id
     }
 
     private var providerOrder: [Provider] {
@@ -1444,7 +1517,9 @@ struct ProviderOverviewList: View {
                 items: providerItems,
                 errors: providerErrors,
                 isFeatured: providerItems.first?.id == featuredItemID,
-                hideFeaturedPrimary: providerOrder.count == 1 && errors.isEmpty && !runtimeRecoveryRequired
+                hideFeaturedPrimary: providerOrder.count == 1 && errors.isEmpty && !runtimeRecoveryRequired,
+                canSelectHero: providerOrder.count > 1,
+                onSelect: { onSelectProvider(provider) }
             )
         }
     }
@@ -1458,6 +1533,8 @@ struct ProviderCapacityRow: View {
     /// True when the summary card above already shows this row's reading in full.
     var isFeatured = false
     var hideFeaturedPrimary = false
+    var canSelectHero = false
+    var onSelect: () -> Void = {}
 
     var body: some View {
         let primary = items[0]
@@ -1474,18 +1551,27 @@ struct ProviderCapacityRow: View {
                         .foregroundStyle(TokenPilotDesign.text(.secondary))
                 }
             } else {
-                CompactProviderStatusRow(
-                    provider: provider,
-                    title: localized(provider.displayName, language: language),
-                    subtitle: primary.seriesLabel(language: language),
-                    value: primary.primaryValue(language: language),
-                    valueColor: primary.valueColor,
-                    providerMarkSize: 26
-                ) {
-                    if primary.showsRiskStatusBadge {
-                        StatusBadge(label: primary.statusLabel(language: language), color: primary.statusColor)
+                Button {
+                    if canSelectHero {
+                        onSelect()
                     }
+                } label: {
+                    CompactProviderStatusRow(
+                        provider: provider,
+                        title: localized(provider.displayName, language: language),
+                        subtitle: primary.seriesLabel(language: language),
+                        value: primary.primaryValue(language: language),
+                        valueColor: primary.valueColor,
+                        providerMarkSize: 26
+                    ) {
+                        if primary.showsRiskStatusBadge {
+                            StatusBadge(label: primary.statusLabel(language: language), color: primary.statusColor)
+                        }
+                    }
+                    .contentShape(Rectangle())
                 }
+                .buttonStyle(.plain)
+                .disabled(!canSelectHero)
 
                 if let progressPercent = primary.progressPercent {
                     ProgressLine(
@@ -1631,8 +1717,10 @@ struct ProviderCapacityUnavailableRow: View {
     let snapshot: ProviderSnapshot?
     let errors: [CapacityRefreshError]
     let runtimeRecoveryRequired: Bool
+    var selectedHeroProvider: Provider? = nil
     var openDiagnostics: () -> Void = {}
     var refreshProviders: () -> Void = {}
+    var onSelectProvider: (Provider) -> Void = { _ in }
 
     var body: some View {
         VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
@@ -1780,6 +1868,9 @@ private extension CapacityRefreshErrorCategory {
 
 struct AlertsStatusRow: View {
     let text: String
+    var isSnoozed: Bool = false
+    var resumeActionLabel: String = ""
+    var onResume: (() -> Void)? = nil
 
     var body: some View {
         GlassCard(
@@ -1788,9 +1879,9 @@ struct AlertsStatusRow: View {
             cornerRadius: TokenPilotDesign.Radius.md
         ) {
             HStack(spacing: TokenPilotDesign.Spacing.md) {
-                Image(systemName: "bell.badge")
+                Image(systemName: isSnoozed ? "bell.slash" : "bell.badge")
                     .font(TokenPilotDesign.Typography.captionStrong)
-                    .foregroundStyle(TokenPilotDesign.text(.secondary))
+                    .foregroundStyle(isSnoozed ? TokenPilotDesign.status(.warning) : TokenPilotDesign.text(.secondary))
                     .accessibilityHidden(true)
 
                 Text(text)
@@ -1801,9 +1892,15 @@ struct AlertsStatusRow: View {
                     .minimumScaleFactor(0.72)
 
                 Spacer(minLength: 0)
+
+                if isSnoozed, let onResume {
+                    Button(resumeActionLabel, action: onResume)
+                        .tokenPilotGlassButton()
+                        .controlSize(.mini)
+                }
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: isSnoozed ? .contain : .combine)
         .accessibilityLabel(text)
     }
 }

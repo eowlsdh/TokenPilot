@@ -121,6 +121,10 @@ struct HistoryScreen: View {
                 .accessibilityLabel(model.t("Period"))
                 .focusable()
 
+                if model.availableHistoryProviders.count > 1 || model.selectedHistoryProvider != nil {
+                    historyProviderFilterBar
+                }
+
                 if model.historyUsage.events.isEmpty {
                     HistoryEmptyState(hasLimitSignals: hasCapacitySignals, model: model)
                 } else {
@@ -222,6 +226,40 @@ struct HistoryScreen: View {
                 }
             }
             .padding(.bottom, TokenPilotDesign.Spacing.sm)
+        }
+    }
+
+    private var historyProviderFilterBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: TokenPilotDesign.Spacing.xs) {
+                historyFilterButton(provider: nil, label: model.t("All"))
+                ForEach(model.availableHistoryProviders) { provider in
+                    historyFilterButton(
+                        provider: provider,
+                        label: model.providerDisplayName(provider)
+                    )
+                }
+            }
+            .padding(.vertical, 1)
+        }
+        .accessibilityLabel(model.t("Provider filter"))
+    }
+
+    @ViewBuilder
+    private func historyFilterButton(provider: Provider?, label: String) -> some View {
+        let isSelected = model.selectedHistoryProvider == provider
+        if isSelected {
+            Button(label) {
+                model.selectHistoryProvider(provider)
+            }
+            .tokenPilotProminentGlassButton(tint: TokenPilotDesign.trust)
+            .controlSize(.small)
+        } else {
+            Button(label) {
+                model.selectHistoryProvider(provider)
+            }
+            .tokenPilotGlassButton()
+            .controlSize(.small)
         }
     }
 }
@@ -1274,7 +1312,7 @@ private struct HistoryModelRow: View {
             "\(share.requestCount) \(model.t("Requests"))"
         ]
         if let cost = share.estimatedCostUSD, cost > 0 {
-            parts.append("\(TokenPilotFormatters.cost(cost)) \(model.t("est."))")
+            parts.append("\(model.formattedCost(cost)) \(model.t("est."))")
         }
         return parts.joined(separator: " · ")
     }
@@ -1397,7 +1435,7 @@ private struct HistoryProjectRow: View {
             "\(share.requestCount) \(model.t("Requests"))"
         ]
         if let cost = share.estimatedCostUSD, cost > 0 {
-            parts.append("\(TokenPilotFormatters.cost(cost)) \(model.t("est."))")
+            parts.append("\(model.formattedCost(cost)) \(model.t("est."))")
         }
         return parts.joined(separator: " · ")
     }
@@ -1454,7 +1492,7 @@ struct HistoryUsageSummaryCard: View {
                     )
                     HistoryUsageMetricTile(
                         label: model.t("Est. cost"),
-                        value: TokenPilotFormatters.cost(metrics.estimatedCostUSD)
+                        value: model.formattedCost(metrics.estimatedCostUSD)
                     )
                     HistoryUsageMetricTile(
                         label: model.t("Most used"),
@@ -1667,7 +1705,7 @@ struct HistoryCostEfficiencyCard: View {
                     Spacer(minLength: 0)
 
                     if let costPerRequest = efficiency.costPerRequestUSD {
-                        Text("\(TokenPilotFormatters.cost(costPerRequest)) / \(model.t("request"))")
+                        Text("\(model.formattedCost(costPerRequest)) / \(model.t("request"))")
                             .font(TokenPilotDesign.Typography.metricSmall)
                             .monospacedDigit()
                             .foregroundStyle(TokenPilotDesign.textSecondary)
@@ -1723,7 +1761,7 @@ struct HistoryCostEfficiencyCard: View {
 
     private var totalCostText: String {
         guard let total = efficiency.totalCostUSD else { return "—" }
-        return TokenPilotFormatters.cost(total)
+        return model.formattedCost(total)
     }
 }
 
@@ -2136,6 +2174,7 @@ struct HistoryUsageEventRow: View {
 
 struct HistoryExportCard: View {
     @ObservedObject var model: TokenPilotViewModel
+    @State private var showingSharePreview = false
 
     var body: some View {
         GlassCard(padding: TokenPilotDesign.cardPaddingCompact, surface: .cardMuted) {
@@ -2164,11 +2203,21 @@ struct HistoryExportCard: View {
                         .focusable()
                 }
 
-                HStack(alignment: .center, spacing: TokenPilotDesign.Spacing.md) {
-                    Text(privacyCopy)
-                        .font(TokenPilotDesign.Typography.caption)
-                        .foregroundStyle(TokenPilotDesign.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                Text(privacyCopy)
+                    .font(TokenPilotDesign.Typography.caption)
+                    .foregroundStyle(TokenPilotDesign.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                HStack(spacing: TokenPilotDesign.Spacing.sm) {
+                    Button {
+                        showingSharePreview = true
+                    } label: {
+                        Label(model.t("Preview & Save"), systemImage: "macwindow")
+                            .lineLimit(1)
+                    }
+                    .tokenPilotGlassButton()
+                    .controlSize(.small)
+                    .focusable()
 
                     Spacer(minLength: 0)
 
@@ -2185,10 +2234,73 @@ struct HistoryExportCard: View {
             }
         }
         .accessibilityElement(children: .contain)
+        .sheet(isPresented: $showingSharePreview) {
+            ShareCardPreviewSheet(model: model, isPresented: $showingSharePreview)
+        }
     }
 
     private var privacyCopy: String {
         model.t("Exports selected usage events and provider summaries only. Credentials, secret tokens, chat IDs, webhooks, local file paths, prompts, and responses are not included.")
+    }
+}
+
+private struct ShareCardPreviewSheet: View {
+    @ObservedObject var model: TokenPilotViewModel
+    @Binding var isPresented: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.lg) {
+            HStack {
+                Text(model.t("Share Card Preview"))
+                    .font(TokenPilotDesign.Typography.cardTitle)
+                    .foregroundStyle(TokenPilotDesign.text(.primary))
+
+                Spacer(minLength: 8)
+
+                Picker(model.t("Share Card Preview"), selection: $model.shareCardTheme) {
+                    ForEach(ShareCardTheme.allCases) { theme in
+                        Text(model.t(theme.labelKey)).tag(theme)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .frame(width: 140)
+            }
+
+            UsageShareCardView(
+                data: model.makeUsageShareCardData(),
+                language: model.settings.localization.language,
+                theme: model.shareCardTheme,
+                currency: model.settings.displayCurrency
+            )
+            .scaleEffect(0.78, anchor: .center)
+            .frame(width: 440, height: 245)
+
+            HStack(spacing: TokenPilotDesign.Spacing.sm) {
+                Button(model.t("Save PNG…")) {
+                    model.saveUsageShareCardPNG(theme: model.shareCardTheme)
+                }
+                .tokenPilotGlassButton()
+                .controlSize(.small)
+
+                Button(model.t("Copy Share Card")) {
+                    model.copyUsageShareCardToPasteboard(theme: model.shareCardTheme)
+                    isPresented = false
+                }
+                .tokenPilotProminentGlassButton(tint: TokenPilotDesign.trust)
+                .controlSize(.small)
+
+                Spacer(minLength: 0)
+
+                Button(model.t("Done")) {
+                    isPresented = false
+                }
+                .tokenPilotGlassButton()
+                .controlSize(.small)
+            }
+        }
+        .padding(TokenPilotDesign.Spacing.xl)
+        .frame(width: 484)
     }
 }
 

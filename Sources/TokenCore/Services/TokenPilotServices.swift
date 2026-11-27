@@ -2342,12 +2342,31 @@ public enum TokenPilotFormatters {
     }
 
     /// Cents for anything a cent or more; four places only below that, so a per-request cost of a
-    /// fraction of a cent does not collapse to $0.00. A fixed four places read "$1.4200".
-    public static func cost(_ value: Decimal) -> String {
-        let amount = NSDecimalNumber(decimal: value).doubleValue
+    /// fraction of a cent does not collapse to $0.00. Whole-unit currencies (KRW, JPY) round with
+    /// comma grouping using built-in offline reference rates.
+    public static func cost(_ value: Decimal, currency: DisplayCurrency = .usd) -> String {
+        let converted = value * currency.approximateRateFromUSD
+        let amount = NSDecimalNumber(decimal: converted).doubleValue
+        if currency.usesWholeUnits {
+            let rounded = Int(amount.rounded())
+            let formatted = wholeCurrencyFormatter.withLock { formatter in
+                formatter.string(from: NSNumber(value: rounded)) ?? "\(rounded)"
+            }
+            return "\(currency.symbol)\(formatted)"
+        }
         let magnitude = abs(amount)
-        return String(format: magnitude > 0 && magnitude < 0.01 ? "$%.4f" : "$%.2f", amount)
+        let numeric = String(format: magnitude > 0 && magnitude < 0.01 ? "%.4f" : "%.2f", amount)
+        return "\(currency.symbol)\(numeric)"
     }
+
+    private static let wholeCurrencyFormatter = OSAllocatedUnfairLock(initialState: {
+        let formatter = NumberFormatter()
+        formatter.numberStyle = .decimal
+        formatter.usesGroupingSeparator = true
+        formatter.maximumFractionDigits = 0
+        formatter.locale = Locale(identifier: "en_US")
+        return formatter
+    }())
 
     /// Credits are a provider-defined metering unit, never currency, so this formats a bare number
     /// with no currency symbol.
