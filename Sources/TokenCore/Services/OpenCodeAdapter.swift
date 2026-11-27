@@ -107,12 +107,17 @@ public struct OpenCodeSessionAdapter: ProviderAdapter, Sendable {
     }
 
     public func snapshot(settings: AppSettings) async -> ProviderSnapshot {
+        await collectSnapshotWithErrors(settings: settings).snapshot
+    }
+
+    func collectSnapshotWithErrors(settings: AppSettings, now: Date = Date()) async -> (snapshot: ProviderSnapshot, typedErrors: [CapacityRefreshError]) {
         guard settings.isProviderEnabled(.opencode) else {
-            return ProviderSnapshot(provider: .opencode, confidence: .low, statusMessage: "Disabled")
+            return (
+                ProviderSnapshot(provider: .opencode, confidence: .low, statusMessage: "Disabled"),
+                []
+            )
         }
 
-        // A granted folder covers the store inside it, so the sandbox reads the databases through
-        // the same grant instead of failing silently on a fixed home path.
         let grant = ProviderSourceAccess.resolve(
             provider: .opencode,
             settings: settings,
@@ -120,18 +125,20 @@ public struct OpenCodeSessionAdapter: ProviderAdapter, Sendable {
         )
         defer { grant.release() }
         guard !grant.needsUserGrant else {
-            return ProviderSnapshot(
-                provider: .opencode,
-                confidence: .low,
-                dataSource: .unknown,
-                statusMessage: "Choose the opencode folder to grant access"
+            return (
+                ProviderSnapshot(
+                    provider: .opencode,
+                    confidence: .low,
+                    dataSource: .unknown,
+                    statusMessage: "Choose the opencode folder to grant access"
+                ),
+                []
             )
         }
         let manager = FileManager.default
         let grantedDatabases = grant.roots.flatMap { root -> [URL] in
             var isDirectory: ObjCBool = false
             guard manager.fileExists(atPath: root.path, isDirectory: &isDirectory) else { return [] }
-            // A granted path is usually the store folder, but a custom path can name the file itself.
             guard isDirectory.boolValue else { return [root] }
             return ["opencode.db", "opencode-next.db"].map { root.appendingPathComponent($0) }
         }
@@ -149,23 +156,74 @@ public struct OpenCodeSessionAdapter: ProviderAdapter, Sendable {
             events = readLegacyEvents(roots: roots)
         }
 
-        guard !events.isEmpty else {
+        var snapshot: ProviderSnapshot
+        if events.isEmpty {
             let anySourcePresent = databases.contains { FileManager.default.fileExists(atPath: $0.path) }
-            return ProviderSnapshot(
+            snapshot = ProviderSnapshot(
                 provider: .opencode,
                 confidence: .low,
                 dataSource: anySourcePresent ? .localLog : .unknown,
                 statusMessage: anySourcePresent ? "No opencode usage recorded yet" : "opencode session store not found"
             )
+        } else {
+            snapshot = Self.makeSnapshot(from: events, staleThreshold: staleThreshold, now: now)
         }
 
-        var snapshot = Self.makeSnapshot(from: events, staleThreshold: staleThreshold)
+        var probeErrors: [CapacityRefreshError] = []
         if settings.openCode.rateLimitProbeEnabled,
-           let observer = makeRateLimitObserver?(),
-           case .success(let limit) = await observer.observe(settings: settings) {
-            snapshot = Self.applyingRateLimit(limit, to: snapshot)
+           let observer = makeRateLimitObserver?() {
+            switch await observer.observe(settings: settings, now: now) {
+            case .success(let limit):
+                snapshot = Self.applyingRateLimit(limit, to: snapshot)
+            case .failure(let reason):
+                if let error = Self.probeRefreshError(for: reason) {
+                    probeErrors.append(error)
+                }
+            }
         }
-        return snapshot
+        return (snapshot, probeErrors)
+    }
+
+    private static func probeRefreshError(for reason: OpenCodeRateLimitUnavailableReason) -> CapacityRefreshError? {
+        switch reason {
+        case .consentMissing, .cancelled:
+            return nil
+        case .unauthorized:
+            return CapacityRefreshError(
+                provider: .opencode,
+                category: .authenticationRequired,
+                code: "openCodeProbe.unauthorized",
+                redactedMessage: "OpenCode Go API key was rejected (HTTP 401/403)."
+            )
+        case .tokenUnavailable:
+            return CapacityRefreshError(
+                provider: .opencode,
+                category: .authenticationRequired,
+                code: "openCodeProbe.tokenUnavailable",
+                redactedMessage: "OpenCode Go API key not found in local store."
+            )
+        case .tokenExpired:
+            return CapacityRefreshError(
+                provider: .opencode,
+                category: .authenticationRequired,
+                code: "openCodeProbe.tokenExpired",
+                redactedMessage: "OpenCode token expired."
+            )
+        case .transportFailed:
+            return CapacityRefreshError(
+                provider: .opencode,
+                category: .sourceUnavailable,
+                code: "openCodeProbe.transportFailed",
+                redactedMessage: "OpenCode Go usage request failed."
+            )
+        case .usageUnavailable:
+            return CapacityRefreshError(
+                provider: .opencode,
+                category: .malformedResponse,
+                code: "openCodeProbe.usageUnavailable",
+                redactedMessage: "OpenCode Go usage response unavailable."
+            )
+        }
     }
 
     /// Merges provider-reported quota from the official Zen/Go usage API into a local-activity
@@ -667,7 +725,18 @@ private func openCodeCandidateFiles(in roots: [URL], maxFiles: Int) -> [URL] {
         .map { $0 }
 }
 
-extension OpenCodeSessionAdapter: ProviderRefreshAdapter {}
+extension OpenCodeSessionAdapter: ProviderRefreshAdapter {
+    public func refresh(settings: AppSettings, now: Date) async -> ProviderRefreshResult {
+        let collected = await collectSnapshotWithErrors(settings: settings, now: now)
+        let observedAt = collected.snapshot.updatedAt
+        return ProviderRefreshResult(
+            snapshot: collected.snapshot,
+            capacityObservations: CapacityObservationFactory.observations(from: collected.snapshot, settings: settings, observedAt: observedAt),
+            typedErrors: CapacityObservationFactory.errors(from: collected.snapshot, provider: .opencode) + collected.typedErrors,
+            observedAt: observedAt
+        )
+    }
+}
 
 private struct OpenCodeFileSignature: Equatable {
     var inode: UInt64

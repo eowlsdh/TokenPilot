@@ -1419,6 +1419,99 @@ final class OpenCodeRateLimitTests: XCTestCase {
         XCTAssertNil(OpenCodeLocalCredentialLoader.extractAPIKey(from: emptyKey))
         XCTAssertNil(OpenCodeLocalCredentialLoader.extractAPIKey(from: ["other": ["type": "api", "key": "x"]]))
     }
+
+    func testExtractsV2CredentialTableAPIKeysAndRejectsOAuthOrRefreshEntries() {
+        XCTAssertEqual(
+            OpenCodeLocalCredentialLoader.extractCredentialTableAPIKey(from: #"{"type":"key","key":"sk-go-1"}"#),
+            "sk-go-1"
+        )
+        XCTAssertEqual(
+            OpenCodeLocalCredentialLoader.extractCredentialTableAPIKey(from: #"{"type":"api","key":"sk-go-2"}"#),
+            "sk-go-2"
+        )
+        XCTAssertNil(
+            OpenCodeLocalCredentialLoader.extractCredentialTableAPIKey(from: #"{"type":"oauth","refresh":"RT","access":"AT"}"#)
+        )
+        XCTAssertNil(
+            OpenCodeLocalCredentialLoader.extractCredentialTableAPIKey(from: #"{"type":"key","key":"sk-go-3","refresh_token":"RT"}"#)
+        )
+    }
+
+    func testCredentialLoaderReadsV2CredentialTableOrderedAndDeduplicated() throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("opencode-creds-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let dbURL = dir.appendingPathComponent("opencode.db")
+        let authURL = dir.appendingPathComponent("auth.json")
+        try Data(#"{"opencode-go":{"type":"api","key":"sk-shared-first"}}"#.utf8).write(to: authURL)
+
+        // Create sqlite DB with `credential` table.
+        let sqlScript = """
+        CREATE TABLE credential (
+            id TEXT PRIMARY KEY,
+            integration_id TEXT NOT NULL,
+            label TEXT NOT NULL,
+            value TEXT NOT NULL,
+            active INTEGER,
+            time_created INTEGER NOT NULL,
+            time_updated INTEGER NOT NULL
+        );
+        INSERT INTO credential VALUES ('c1','opencode-go','API key','{"type":"key","key":"sk-shared-first"}',1,100,200);
+        INSERT INTO credential VALUES ('c2','opencode-go','OpenCode Go','{"type":"key","key":"sk-go-backup"}',0,100,150);
+        INSERT INTO credential VALUES ('c3','opencode','Default','{"type":"oauth","refresh":"RT","access":"AT"}',1,100,300);
+        INSERT INTO credential VALUES ('c4','deepseek','API key','{"type":"key","key":"sk-other-provider"}',1,100,400);
+        """
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/sqlite3")
+        proc.arguments = [dbURL.path, sqlScript]
+        try proc.run()
+        proc.waitUntilExit()
+        XCTAssertEqual(proc.terminationStatus, 0)
+
+        let loader = OpenCodeLocalCredentialLoader(databaseURLs: [dbURL], authFileURLs: [authURL])
+        let loaded = loader.loadCredentials().map(\.accessToken)
+        XCTAssertEqual(loaded, ["sk-shared-first", "sk-go-backup"])
+    }
+
+    func testObserverFallsBackWhenFirstCredentialIsUnauthorized() async {
+        struct MultiKeyLoader: OpenCodeCredentialLoading {
+            func loadCredential() -> OpenCodeCredential? { loadCredentials().first }
+            func loadCredentials() -> [OpenCodeCredential] {
+                [
+                    OpenCodeCredential(accessToken: "sk-stale-first"),
+                    OpenCodeCredential(accessToken: "sk-valid-second")
+                ]
+            }
+        }
+        struct FallbackProbe: OpenCodeRateLimitProbing {
+            func probeRateLimit(credential: OpenCodeCredential) async -> Result<Data, OpenCodeRateLimitUnavailableReason> {
+                if credential.accessToken == "sk-stale-first" {
+                    return .failure(.unauthorized)
+                }
+                return .success(usagePayload([
+                    "rolling": ["status": "ok", "percent": 14, "resetsAt": "2026-11-27T18:00:00Z"],
+                    "weekly": ["status": "ok", "percent": 32, "resetsAt": "2026-12-01T00:00:00Z"]
+                ]))
+            }
+        }
+
+        var settings = AppSettings()
+        _ = settings.setProviderEnabled(.opencode, isEnabled: true)
+        settings.openCode = OpenCodeSettings(rateLimitConsentVersion: 1)
+
+        let result = await OpenCodeRateLimitObserver(
+            makeCredentialLoader: { MultiKeyLoader() },
+            makeProbe: { FallbackProbe() }
+        ).observe(settings: settings, now: Date())
+
+        guard case .success(let limit) = result else {
+            return XCTFail("expected fallback probe to succeed: \(result)")
+        }
+        XCTAssertEqual(limit.rolling?.usedPercent, 14)
+        XCTAssertEqual(limit.weekly?.usedPercent, 32)
+    }
 }
 
 final class CredentialRedactionTests: XCTestCase {

@@ -55,10 +55,18 @@ public struct OpenCodeCredential: Sendable, Equatable {
     }
 }
 
-/// Loads the opencode access token. Production reads only the fixed `account` row and keeps the
-/// value in memory; it is never logged, persisted, diagnosed, or exported.
+/// Loads the opencode access token. Production reads only consent-gated plan API keys (and
+/// legacy account `access_token` as a fallback) and keeps them in memory; values are never logged,
+/// persisted, diagnosed, or exported.
 public protocol OpenCodeCredentialLoading: Sendable {
     func loadCredential() -> OpenCodeCredential?
+    func loadCredentials() -> [OpenCodeCredential]
+}
+
+public extension OpenCodeCredentialLoading {
+    func loadCredentials() -> [OpenCodeCredential] {
+        loadCredential().map { [$0] } ?? []
+    }
 }
 
 /// Performs the single probe request and surfaces the raw JSON response body.
@@ -66,12 +74,14 @@ public protocol OpenCodeRateLimitProbing: Sendable {
     func probeRateLimit(credential: OpenCodeCredential) async -> Result<Data, OpenCodeRateLimitUnavailableReason>
 }
 
-/// Reads opencode's stored access token from its local session database.
+/// Reads opencode's stored Go/Zen API keys or legacy `account` access token from its local store.
 ///
-/// This is a consent-gated exception to TokenPilot's no-credential rule. Only `access_token` and
-/// `token_expiry` are read from the fixed `account` table; `refresh_token` is deliberately ignored.
+/// This is a consent-gated exception to TokenPilot's no-credential rule. Only plan API keys
+/// (`type` is `key` or `api`, never OAuth refresh entries) or legacy `account` `access_token` +
+/// `token_expiry` are loaded in memory for the usage request; refresh tokens are never read.
 public struct OpenCodeLocalCredentialLoader: OpenCodeCredentialLoading, Sendable {
     private static let maximumTokenBytes = 8 * 1_024
+    private static let maxCandidates = 5
 
     private let databaseURLs: [URL]
     private let authFileURLs: [URL]
@@ -82,11 +92,65 @@ public struct OpenCodeLocalCredentialLoader: OpenCodeCredentialLoading, Sendable
     }
 
     public func loadCredential() -> OpenCodeCredential? {
-        // opencode Go stores a plan API key in auth.json; older/session installs keep an OAuth
-        // access token in the database. The key file is preferred because it is purpose-issued for
-        // API access and carries no refresh token.
-        if let fromFile = loadFromAuthFile() { return fromFile }
+        loadCredentials().first
+    }
 
+    public func loadCredentials() -> [OpenCodeCredential] {
+        var candidates: [OpenCodeCredential] = []
+        var seenTokens = Set<String>()
+
+        func appendCandidate(_ credential: OpenCodeCredential?) {
+            guard let credential, candidates.count < Self.maxCandidates else { return }
+            let trimmed = credential.accessToken.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty,
+                  trimmed.utf8.count <= Self.maximumTokenBytes,
+                  seenTokens.insert(trimmed).inserted else {
+                return
+            }
+            candidates.append(OpenCodeCredential(accessToken: trimmed, expiresAt: credential.expiresAt))
+        }
+
+        // OpenCode v2 migrates Go/Zen API keys into opencode.db's `credential` table.
+        // Read active/newest API keys first, then legacy auth.json and `account` table.
+        for credential in loadFromCredentialTable() {
+            appendCandidate(credential)
+        }
+        for credential in loadAllFromAuthFile() {
+            appendCandidate(credential)
+        }
+        for credential in loadFromLegacyAccountTable() {
+            appendCandidate(credential)
+        }
+        return candidates
+    }
+
+    private func loadFromCredentialTable() -> [OpenCodeCredential] {
+        var results: [OpenCodeCredential] = []
+        for url in databaseURLs where FileManager.default.fileExists(atPath: url.path) {
+            guard TokenPilotSQLite.tableExists(databasePath: url.path, table: "credential") else { continue }
+            let rows = TokenPilotSQLite.query(
+                databasePath: url.path,
+                sql: """
+                SELECT value FROM credential
+                WHERE integration_id IN ('opencode-go', 'opencode', 'zen')
+                ORDER BY COALESCE(active, 0) DESC, time_updated DESC
+                LIMIT 12
+                """,
+                maxRows: 12,
+                columnCount: 1
+            )
+            for row in rows {
+                guard let valueJSON = row.first ?? nil,
+                      let key = Self.extractCredentialTableAPIKey(from: valueJSON) else {
+                    continue
+                }
+                results.append(OpenCodeCredential(accessToken: key, expiresAt: nil))
+            }
+        }
+        return results
+    }
+
+    private func loadFromLegacyAccountTable() -> [OpenCodeCredential] {
         for url in databaseURLs where FileManager.default.fileExists(atPath: url.path) {
             guard TokenPilotSQLite.tableExists(databasePath: url.path, table: "account") else { continue }
             let rows = TokenPilotSQLite.query(
@@ -102,26 +166,44 @@ public struct OpenCodeLocalCredentialLoader: OpenCodeCredentialLoading, Sendable
                 continue
             }
             let expiry = row.count > 1 ? openCodeExpiryDate(row[1]) : nil
-            return OpenCodeCredential(
+            return [OpenCodeCredential(
                 accessToken: token.trimmingCharacters(in: .whitespacesAndNewlines),
                 expiresAt: expiry
-            )
+            )]
         }
-        return nil
+        return []
     }
 
-    private func loadFromAuthFile() -> OpenCodeCredential? {
+    private func loadAllFromAuthFile() -> [OpenCodeCredential] {
+        var results: [OpenCodeCredential] = []
         for url in authFileURLs where FileManager.default.fileExists(atPath: url.path) {
             guard let data = try? Data(contentsOf: url),
                   data.count <= Self.maximumTokenBytes,
-                  let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                  let key = Self.extractAPIKey(from: root) else {
+                  let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
                 continue
             }
-            // A plan API key has no expiry field, so freshness is decided by the response instead.
-            return OpenCodeCredential(accessToken: key, expiresAt: nil)
+            for name in ["opencode-go", "opencode", "zen"] {
+                guard let entry = root[name] as? [String: Any],
+                      let key = Self.extractAPIKey(fromEntry: entry) else {
+                    continue
+                }
+                // A plan API key has no expiry field, so freshness is decided by the response instead.
+                results.append(OpenCodeCredential(accessToken: key, expiresAt: nil))
+            }
         }
-        return nil
+        return results
+    }
+
+    /// Reads a plan API key stored in OpenCode v2's `credential.value` JSON column.
+    /// Accepts `{"type":"key","key":"..."}` and `{"type":"api","key":"..."}` while rejecting
+    /// OAuth entries or any object containing refresh token keys.
+    public static func extractCredentialTableAPIKey(from valueJSON: String) -> String? {
+        guard valueJSON.utf8.count <= maximumTokenBytes,
+              let data = valueJSON.data(using: .utf8),
+              let entry = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            return nil
+        }
+        return extractAPIKey(fromEntry: entry)
     }
 
     /// Reads only an `api`-type key for the Go/Zen entry. Any other entry shape is ignored so an
@@ -129,12 +211,21 @@ public struct OpenCodeLocalCredentialLoader: OpenCodeCredentialLoading, Sendable
     public static func extractAPIKey(from root: [String: Any]) -> String? {
         for name in ["opencode-go", "opencode", "zen"] {
             guard let entry = root[name] as? [String: Any] else { continue }
-            guard (entry["type"] as? String)?.lowercased() == "api" else { continue }
-            guard let key = entry["key"] as? String else { continue }
-            let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty { return trimmed }
+            if let key = extractAPIKey(fromEntry: entry) {
+                return key
+            }
         }
         return nil
+    }
+
+    private static func extractAPIKey(fromEntry entry: [String: Any]) -> String? {
+        guard entry["refresh"] == nil, entry["refresh_token"] == nil else { return nil }
+        let kind = (entry["type"] as? String)?.lowercased()
+        guard kind == "api" || kind == "key" else { return nil }
+        guard let key = entry["key"] as? String else { return nil }
+        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.utf8.count <= maximumTokenBytes else { return nil }
+        return trimmed
     }
 
     static func defaultAuthFileURLs() -> [URL] {
@@ -177,6 +268,7 @@ public struct OpenCodeRateLimitHTTPProbe: OpenCodeRateLimitProbing, Sendable {
         request.httpMethod = "GET"
         request.setValue("Bearer \(credential.accessToken)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("TokenPilot/1.0", forHTTPHeaderField: "User-Agent")
 
         do {
             let (data, response) = try await session.data(for: request)
@@ -209,20 +301,38 @@ public struct OpenCodeRateLimitObserver: Sendable {
         guard settings.isProviderEnabled(.opencode), settings.openCode.rateLimitProbeEnabled else {
             return .failure(.consentMissing)
         }
-        guard let credential = makeCredentialLoader().loadCredential() else {
+        let candidates = makeCredentialLoader().loadCredentials()
+        guard !candidates.isEmpty else {
             return .failure(.tokenUnavailable)
         }
-        guard !credential.isExpired(now: now) else {
+        let valid = candidates.filter { !$0.isExpired(now: now) }
+        guard !valid.isEmpty else {
             return .failure(.tokenExpired)
         }
 
-        switch await makeProbe().probeRateLimit(credential: credential) {
-        case .failure(let reason):
-            return .failure(reason)
-        case .success(let data):
-            guard let limit = Self.parse(data: data, now: now) else { return .failure(.usageUnavailable) }
-            return .success(limit)
+        let probe = makeProbe()
+        var lastFailure: OpenCodeRateLimitUnavailableReason = .usageUnavailable
+        var sawUnauthorized = false
+
+        for credential in valid {
+            switch await probe.probeRateLimit(credential: credential) {
+            case .success(let data):
+                if let limit = Self.parse(data: data, now: now) {
+                    return .success(limit)
+                }
+                lastFailure = .usageUnavailable
+            case .failure(.cancelled):
+                return .failure(.cancelled)
+            case .failure(.transportFailed):
+                return .failure(.transportFailed)
+            case .failure(.unauthorized):
+                sawUnauthorized = true
+                lastFailure = .unauthorized
+            case .failure(let reason):
+                lastFailure = reason
+            }
         }
+        return .failure(sawUnauthorized ? .unauthorized : lastFailure)
     }
 
     /// Parses the official `GET /zen/go/v1/usage` JSON response:
