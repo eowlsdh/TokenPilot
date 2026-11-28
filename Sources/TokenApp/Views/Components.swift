@@ -1042,7 +1042,7 @@ struct StatusBadge: View {
         .monospacedDigit()
         .lineLimit(1)
         .padding(.horizontal, TokenPilotDesign.Spacing.sm)
-        .padding(.vertical, TokenPilotDesign.Spacing.xxs)
+        .padding(.vertical, 2)
         .foregroundStyle(color ?? palette.status(.trust))
         .background {
             Capsule()
@@ -1051,7 +1051,7 @@ struct StatusBadge: View {
         .overlay {
             Capsule()
                 .stroke(
-                    palette.borderColor(),
+                    palette.borderColor().opacity(0.55),
                     lineWidth: palette.borderWidth()
                 )
         }
@@ -1136,7 +1136,7 @@ struct SemanticChip: View {
                 .minimumScaleFactor(0.82)
         }
         .padding(.horizontal, TokenPilotDesign.Spacing.sm)
-        .padding(.vertical, TokenPilotDesign.Spacing.xxs)
+        .padding(.vertical, 2)
         .foregroundStyle(foregroundColor)
         .background {
             Capsule()
@@ -1145,7 +1145,7 @@ struct SemanticChip: View {
         .overlay {
             Capsule()
                 .stroke(
-                    palette.borderColor(),
+                    palette.borderColor().opacity(0.55),
                     lineWidth: palette.borderWidth()
                 )
         }
@@ -1202,13 +1202,13 @@ struct GlassCard<Content: View>: View {
             if let accentGlow, !reduceTransparency {
                 RadialGradient(
                     colors: [
-                        accentGlow.opacity(colorScheme == .dark ? 0.26 : 0.15),
-                        accentGlow.opacity(colorScheme == .dark ? 0.10 : 0.05),
+                        accentGlow.opacity(colorScheme == .dark ? 0.10 : 0.07),
+                        accentGlow.opacity(colorScheme == .dark ? 0.03 : 0.02),
                         Color.clear
                     ],
                     center: .topTrailing,
                     startRadius: 4,
-                    endRadius: 240
+                    endRadius: 220
                 )
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
@@ -1227,8 +1227,8 @@ struct GlassCard<Content: View>: View {
             if colorScheme == .dark {
                 LinearGradient(
                     colors: [
-                        Color.white.opacity(surface == .cardElevated ? 0.055 : 0.025),
-                        Color(red: 0.02, green: 0.03, blue: 0.06).opacity(surface == .cardElevated ? 0.36 : 0.18)
+                        Color.white.opacity(surface == .cardElevated ? 0.03 : 0.015),
+                        Color.clear
                     ],
                     startPoint: .top,
                     endPoint: .bottom
@@ -1236,8 +1236,8 @@ struct GlassCard<Content: View>: View {
             } else {
                 LinearGradient(
                     colors: [
-                        Color.white.opacity(surface == .cardElevated ? 0.78 : 0.56),
-                        Color(red: 0.94, green: 0.96, blue: 0.99).opacity(0.32)
+                        Color.white.opacity(surface == .cardElevated ? 0.65 : 0.45),
+                        Color.white.opacity(0.30)
                     ],
                     startPoint: .top,
                     endPoint: .bottom

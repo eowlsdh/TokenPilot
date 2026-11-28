@@ -115,52 +115,14 @@ struct TokenPilotRootView: View {
     }
 
     private var header: some View {
-        HStack(spacing: TokenPilotDesign.Spacing.md) {
-            ZStack {
-                if model.dataSourceMode == .live {
-                    Circle()
-                        .fill(palette.status(.calm).opacity(colorScheme == .dark ? 0.24 : 0.16))
-                        .frame(width: 34, height: 34)
-                        .blur(radius: 5)
-                        .accessibilityHidden(true)
-                }
-                TokenPilotBrandMark()
-                    .frame(width: 30, height: 30)
-            }
+        HStack(spacing: TokenPilotDesign.Spacing.sm) {
+            TokenPilotBrandMark()
+                .frame(width: 22, height: 22)
 
-            VStack(alignment: .leading, spacing: 2) {
-                Text(model.t("TokenPilot"))
-                    .font(TokenPilotDesign.Typography.appTitle)
-                    .foregroundStyle(palette.text(.primary))
-                    .lineLimit(1)
-
-                HStack(spacing: 5) {
-                    Text(model.menuBarTitle)
-                        .font(TokenPilotDesign.Typography.micro)
-                        .monospacedDigit()
-                        .foregroundStyle(palette.text(.secondary))
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.76)
-                        .help(model.menuBarAccessibilityLabel)
-                        .accessibilityLabel(model.menuBarAccessibilityLabel)
-
-                    if let lastUpdated = model.lastUpdatedText {
-                        Text("·")
-                            .font(TokenPilotDesign.Typography.micro)
-                            .foregroundStyle(palette.text(.tertiary))
-                            .accessibilityHidden(true)
-
-                        Text(lastUpdated)
-                            .font(TokenPilotDesign.Typography.micro)
-                            .monospacedDigit()
-                            .foregroundStyle(palette.text(.tertiary))
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.72)
-                            .help(model.t("Last updated"))
-                    }
-                }
-            }
-            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            Text(model.t("TokenPilot"))
+                .font(TokenPilotDesign.Typography.cardTitle)
+                .foregroundStyle(palette.text(.primary))
+                .lineLimit(1)
 
             CockpitFreshnessPill(
                 label: model.t(model.dataSourceMode.displayLabel),
@@ -168,13 +130,23 @@ struct TokenPilotRootView: View {
                 isLive: model.dataSourceMode == .live
             )
 
+            if let lastUpdated = model.lastUpdatedText {
+                Text("· \(lastUpdated)")
+                    .font(TokenPilotDesign.Typography.micro)
+                    .monospacedDigit()
+                    .foregroundStyle(palette.text(.tertiary))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.76)
+                    .help(model.t("Last updated"))
+            }
+
+            Spacer(minLength: 0)
+
             hudButton
-
             pinButton
-
             refreshButton
         }
-        .frame(minHeight: 40)
+        .frame(minHeight: 30)
     }
 
     private var navigation: some View {
@@ -208,10 +180,14 @@ struct TokenPilotRootView: View {
         } label: {
             Image(systemName: model.isFloatingHUDVisible ? "pip.exit" : "pip.enter")
                 .font(TokenPilotDesign.Typography.glyph)
-                .frame(width: 30, height: 30)
-                .glassSurface(
-                    cornerRadius: 15,
-                    surface: (model.isFloatingHUDVisible || isHUDHovered) ? .cardElevated : .chip
+                .frame(width: 26, height: 26)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(
+                            (model.isFloatingHUDVisible || isHUDHovered)
+                                ? (colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
+                                : Color.clear
+                        )
                 )
         }
         .buttonStyle(.plain)
@@ -236,10 +212,14 @@ struct TokenPilotRootView: View {
         } label: {
             Image(systemName: model.isPopoverPinned ? "pin.fill" : "pin")
                 .font(TokenPilotDesign.Typography.glyph)
-                .frame(width: 30, height: 30)
-                .glassSurface(
-                    cornerRadius: 15,
-                    surface: (model.isPopoverPinned || isPinHovered) ? .cardElevated : .chip
+                .frame(width: 26, height: 26)
+                .background(
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(
+                            (model.isPopoverPinned || isPinHovered)
+                                ? (colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05))
+                                : Color.clear
+                        )
                 )
         }
         .buttonStyle(.plain)
@@ -272,8 +252,11 @@ struct TokenPilotRootView: View {
                         .rotationEffect(.degrees(refreshArrowRotation))
                 }
             }
-            .frame(width: 30, height: 30)
-            .glassSurface(cornerRadius: 15, surface: isRefreshHovered ? .cardElevated : .chip)
+            .frame(width: 26, height: 26)
+            .background(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(isRefreshHovered ? (colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.05)) : Color.clear)
+            )
         }
         .buttonStyle(.plain)
         .foregroundStyle(isRefreshHovered ? palette.text(.primary) : palette.text(.secondary))
@@ -385,7 +368,6 @@ struct OverviewScreen: View {
                 if activityCardCount > 0 {
                     CollapsibleSection(
                         title: model.t("Activity"),
-                        subtitle: model.t("Local activity, not provider quota"),
                         systemImage: "chart.bar.doc.horizontal",
                         badge: "\(activityCardCount)"
                     ) {
@@ -422,19 +404,20 @@ struct OverviewScreen: View {
     }
 
     private var quickActionDock: some View {
-        HStack(spacing: TokenPilotDesign.Spacing.sm) {
+        HStack(spacing: TokenPilotDesign.Spacing.xs) {
             CockpitActionButton(
                 title: model.t("Copy summary"),
                 systemImage: "doc.on.doc",
                 isCompact: true,
+                isGhost: true,
                 action: { model.copyUsageSummaryToPasteboard() }
             )
 
             CockpitActionButton(
                 title: model.t("Share Card"),
                 systemImage: "photo.on.rectangle.angled",
-                tint: palette.status(.goal),
                 isCompact: true,
+                isGhost: true,
                 action: onOpenShareCard
             )
 
@@ -444,6 +427,7 @@ struct OverviewScreen: View {
                 title: "\(model.t("Commands")) · ⌘K",
                 systemImage: "command",
                 isCompact: true,
+                isGhost: true,
                 action: { model.isCommandPalettePresented = true }
             )
         }
@@ -1075,10 +1059,10 @@ struct UsageSummaryCard: View {
     }
 
     private func primaryContent(for item: CapacityDisplayItem) -> some View {
-        let providerAccent = palette.accent(for: item.provider)
-        let heroGlowColor: Color = (item.assessment.risk == .critical || item.assessment.risk == .warning)
-            ? item.statusColor
-            : providerAccent
+        let isUrgentRisk = item.assessment.risk == .critical || item.assessment.risk == .warning
+        let heroGlowColor: Color? = isUrgentRisk ? item.statusColor : nil
+        let showAlertBadge = isUrgentRisk || item.assessment.risk == .stale
+        let metricColor: Color = isUrgentRisk ? item.statusColor : palette.text(.primary)
 
         return VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.sm) {
             if heroProviders.count > 1 {
@@ -1104,20 +1088,14 @@ struct UsageSummaryCard: View {
             }
 
             GlassCard(
-                padding: 16,
+                padding: 14,
                 surface: .cardElevated,
-                cornerRadius: TokenPilotDesign.Radius.lg,
+                cornerRadius: TokenPilotDesign.Radius.card,
                 accentGlow: heroGlowColor
             ) {
                 VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
                     HStack(alignment: .center, spacing: TokenPilotDesign.Spacing.sm) {
-                        ZStack {
-                            Circle()
-                                .fill(providerAccent.opacity(colorScheme == .dark ? 0.24 : 0.14))
-                                .frame(width: 26, height: 26)
-                                .accessibilityHidden(true)
-                            ProviderSignatureMark(provider: item.provider, size: 22)
-                        }
+                        ProviderSignatureMark(provider: item.provider, size: 18)
 
                         Text(item.title(language: language))
                             .font(TokenPilotDesign.Typography.cardTitle)
@@ -1131,6 +1109,7 @@ struct UsageSummaryCard: View {
                             CockpitActionButton(
                                 title: localized("Auto", language: language),
                                 isCompact: true,
+                                isGhost: true,
                                 action: { model.selectedOverviewHeroProvider = nil }
                             )
                         }
@@ -1141,74 +1120,41 @@ struct UsageSummaryCard: View {
                         )
                         .help(item.truthSummary(language: language))
 
-                        if item.showsRiskStatusBadge {
+                        if item.showsRiskStatusBadge && showAlertBadge {
                             StatusBadge(label: item.statusLabel(language: language), color: item.statusColor)
                         }
                     }
 
-                    HStack(alignment: .center, spacing: TokenPilotDesign.Spacing.md) {
-                        VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.sm) {
-                            MetricValueText(
-                                value: item.primaryValue(language: language),
-                                figureFont: TokenPilotDesign.Typography.heroStage,
-                                wordFont: TokenPilotDesign.Typography.metricLargeUnit,
-                                figureTracking: -1.4
-                            )
-                            .monospacedDigit()
-                            .contentTransition(.numericText())
-                            .foregroundStyle(
-                                LinearGradient(
-                                    colors: [
-                                        colorScheme == .dark ? Color.white.opacity(0.95) : item.valueColor,
-                                        item.valueColor
-                                    ],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.65)
-
-                            if let resetAt = item.resetAt, resetAt > Date() {
-                                HStack(spacing: TokenPilotDesign.Spacing.xs) {
-                                    Image(systemName: "clock")
-                                        .font(TokenPilotDesign.Typography.chipGlyph)
-                                        .foregroundStyle(providerAccent)
-                                        .accessibilityHidden(true)
-                                    Text(localized("Reset in", language: language))
-                                    LiveResetCountdown(resetAt: resetAt)
-                                }
-                                .font(TokenPilotDesign.Typography.micro)
-                                .foregroundStyle(palette.text(.secondary))
-                                .padding(.horizontal, TokenPilotDesign.Spacing.md)
-                                .padding(.vertical, 4)
-                                .background(
-                                    Capsule()
-                                        .fill(
-                                            colorScheme == .dark
-                                                ? Color.white.opacity(0.06)
-                                                : Color.white.opacity(0.75)
-                                        )
-                                )
-                                .overlay(
-                                    Capsule()
-                                        .stroke(providerAccent.opacity(colorScheme == .dark ? 0.42 : 0.32), lineWidth: 0.75)
-                                )
-                                .help(item.resetText(language: language))
-                            }
-                        }
+                    HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
+                        MetricValueText(
+                            value: item.primaryValue(language: language),
+                            figureFont: TokenPilotDesign.Typography.heroDisplay,
+                            wordFont: TokenPilotDesign.Typography.cardTitle,
+                            figureTracking: -1.4
+                        )
+                        .monospacedDigit()
+                        .contentTransition(.numericText())
+                        .foregroundStyle(metricColor)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.65)
 
                         Spacer(minLength: 0)
 
-                        if let progressPercent = item.progressPercent {
-                            CockpitArcGauge(
-                                percent: progressPercent,
-                                color: item.progressColor,
-                                accentColor: providerAccent,
-                                size: 96,
-                                lineWidth: 7.5,
-                                centerLabel: item.seriesLabel(language: language)
-                            )
+                        if let resetAt = item.resetAt, resetAt > Date() {
+                            HStack(spacing: TokenPilotDesign.Spacing.xs) {
+                                Image(systemName: "clock")
+                                    .font(TokenPilotDesign.Typography.chipGlyph)
+                                    .foregroundStyle(palette.text(.tertiary))
+                                    .accessibilityHidden(true)
+                                Text(localized("Reset in", language: language))
+                                LiveResetCountdown(resetAt: resetAt)
+                            }
+                            .font(TokenPilotDesign.Typography.caption)
+                            .foregroundStyle(palette.text(.secondary))
+                            .lineLimit(1)
+                            .help(item.resetText(language: language))
+                        } else {
+                            metadataLine(item.resetText(language: language))
                         }
                     }
 
@@ -1216,8 +1162,8 @@ struct UsageSummaryCard: View {
                         CockpitSegmentedBar(
                             percent: progressPercent,
                             color: item.progressColor,
-                            height: 8,
-                            showThresholdTicks: true,
+                            height: 6,
+                            showThresholdTicks: false,
                             accessibilityLabel: localized("Limit percent", language: language),
                             accessibilityValue: item.progressAccessibilityValue(language: language)
                         )
@@ -1236,59 +1182,44 @@ struct UsageSummaryCard: View {
                         }
                     }
 
-                if item.assessment.actionKey != .waitForReset {
-                    compactSummaryLine(item.guidanceLabel(language: language), color: palette.text(.secondary))
-                }
+                    if item.assessment.actionKey != .waitForReset {
+                        compactSummaryLine(item.guidanceLabel(language: language), color: palette.text(.secondary))
+                    }
 
-                if let recommendation = model.smartPilotRecommendation(for: item.assessment) {
-                    Button {
-                        model.toggleOverviewHeroProvider(recommendation.recommendedProvider)
-                    } label: {
-                        HStack(spacing: TokenPilotDesign.Spacing.xs) {
-                            Image(systemName: "sparkles")
-                                .font(TokenPilotDesign.Typography.micro)
-                                .accessibilityHidden(true)
-                            Text(
-                                String(
-                                    format: localized("Most headroom right now: %@ (%d%% left)", language: language),
-                                    localized(recommendation.recommendedProvider.displayName, language: language),
-                                    recommendation.remainingPercent
+                    if let recommendation = model.smartPilotRecommendation(for: item.assessment) {
+                        Button {
+                            model.toggleOverviewHeroProvider(recommendation.recommendedProvider)
+                        } label: {
+                            HStack(spacing: TokenPilotDesign.Spacing.xs) {
+                                Image(systemName: "sparkles")
+                                    .font(TokenPilotDesign.Typography.micro)
+                                    .accessibilityHidden(true)
+                                Text(
+                                    String(
+                                        format: localized("Most headroom right now: %@ (%d%% left)", language: language),
+                                        localized(recommendation.recommendedProvider.displayName, language: language),
+                                        recommendation.remainingPercent
+                                    )
                                 )
-                            )
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.74)
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.right")
-                                .font(TokenPilotDesign.Typography.chipGlyph)
-                                .accessibilityHidden(true)
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.74)
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right")
+                                    .font(TokenPilotDesign.Typography.chipGlyph)
+                                    .accessibilityHidden(true)
+                            }
+                            .font(TokenPilotDesign.Typography.caption)
+                            .foregroundStyle(palette.text(.secondary))
+                            .padding(.vertical, 2)
+                            .contentShape(Rectangle())
                         }
-                        .font(TokenPilotDesign.Typography.captionStrong)
-                        .foregroundStyle(TokenPilotDesign.status(.calm))
-                        .padding(.horizontal, TokenPilotDesign.Spacing.md)
-                        .padding(.vertical, TokenPilotDesign.Spacing.xs)
-                        .background(
-                            RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.sm, style: .continuous)
-                                .fill(TokenPilotDesign.calm.opacity(0.10))
-                        )
-                        .overlay(
-                            RoundedRectangle(cornerRadius: TokenPilotDesign.Radius.sm, style: .continuous)
-                                .stroke(TokenPilotDesign.calm.opacity(0.28), lineWidth: 0.8)
-                        )
+                        .buttonStyle(.plain)
+                        .focusable()
                     }
-                    .buttonStyle(.plain)
-                    .focusable()
-                }
 
-                HStack(spacing: TokenPilotDesign.Spacing.sm) {
-                    if item.resetAt == nil || (item.resetAt ?? .distantPast) <= Date() {
-                        metadataLine(item.resetText(language: language))
+                    if let error = model.capacityRefreshErrors.first {
+                        CapacityErrorInline(error: error)
                     }
-                    metadataLine(item.observedText(language: language))
-                }
-
-                if let error = model.capacityRefreshErrors.first {
-                    CapacityErrorInline(error: error)
-                }
                 }
             }
         }
@@ -1346,13 +1277,15 @@ struct UsageSummaryCard: View {
         }
 
         if let projection = item.paceProjection {
+            let zone = item.paceZone?.zone
+            let highlightZoneColor: Color? = (zone == .hot || zone == .steady) ? item.paceZoneColor : nil
             cells.append(
                 CockpitTelemetryCell(
                     id: "pace",
                     label: localized("Est. empty", language: language),
                     value: "~\(TokenPilotFormatters.compactRemainingTime(until: projection.estimatedExhaustionAt, language: language))",
                     detail: item.shortPaceLabel(language: language),
-                    valueColor: item.paceZoneColor
+                    valueColor: highlightZoneColor
                 )
             )
         }
@@ -1497,20 +1430,25 @@ struct ProviderOverviewList: View {
     var onSelectProvider: (Provider) -> Void = { _ in }
 
     var body: some View {
-        GlassCard {
-            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.lg) {
+        GlassCard(padding: TokenPilotDesign.cardPaddingCompact) {
+            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.sm) {
                 TokenPilotSectionHeader(
-                    title: localized("Providers", language: language),
-                    systemImage: "square.grid.2x2"
+                    title: localized("Providers", language: language)
                 ) {
-                    StatusBadge(label: "\(providerOrder.count)", color: TokenPilotDesign.text(.secondary))
+                    Text("\(providerOrder.count)")
+                        .font(TokenPilotDesign.Typography.micro)
+                        .monospacedDigit()
+                        .foregroundStyle(TokenPilotDesign.textSecondary)
                 }
 
                 if providerOrder.isEmpty {
                     EmptyInlineState(text: localized("No trusted capacity", language: language))
                 } else {
-                    VStack(spacing: TokenPilotDesign.Spacing.sm) {
-                        ForEach(providerOrder, id: \.self) { provider in
+                    VStack(spacing: 0) {
+                        ForEach(Array(providerOrder.enumerated()), id: \.element) { index, provider in
+                            if index > 0 {
+                                TokenPilotSeparator()
+                            }
                             providerRow(provider)
                         }
                     }
@@ -1604,6 +1542,8 @@ struct ProviderCapacityRow: View {
     var body: some View {
         let primary = items[0]
         let accent = palette.accent(for: provider)
+        let isUrgent = primary.assessment.risk == .warning || primary.assessment.risk == .critical
+        let rowValueColor = isUrgent ? primary.valueColor : palette.text(.primary)
         let showAccentBar = (isFeatured && canSelectHero) || (isHovered && canSelectHero)
 
         HStack(alignment: .top, spacing: TokenPilotDesign.Spacing.sm) {
@@ -1615,10 +1555,10 @@ struct ProviderCapacityRow: View {
                     .accessibilityHidden(true)
             }
 
-            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
+            VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.sm) {
                 if isFeatured && hideFeaturedPrimary && items.count > 1 {
                     HStack(spacing: TokenPilotDesign.Spacing.sm) {
-                        ProviderSignatureMark(provider: provider, size: 20)
+                        ProviderSignatureMark(provider: provider, size: 18)
                         Text(localized(provider.displayName, language: language))
                             .font(TokenPilotDesign.Typography.captionStrong)
                             .foregroundStyle(palette.text(.primary))
@@ -1637,10 +1577,10 @@ struct ProviderCapacityRow: View {
                             title: localized(provider.displayName, language: language),
                             subtitle: primary.seriesLabel(language: language),
                             value: primary.primaryValue(language: language),
-                            valueColor: primary.valueColor,
-                            providerMarkSize: 26
+                            valueColor: rowValueColor,
+                            providerMarkSize: 20
                         ) {
-                            if primary.showsRiskStatusBadge {
+                            if primary.showsRiskStatusBadge && isUrgent {
                                 StatusBadge(label: primary.statusLabel(language: language), color: primary.statusColor)
                             }
                         }
@@ -1653,8 +1593,8 @@ struct ProviderCapacityRow: View {
                         CockpitSegmentedBar(
                             percent: progressPercent,
                             color: primary.progressColor,
-                            height: 5,
-                            showThresholdTicks: true,
+                            height: 4,
+                            showThresholdTicks: false,
                             accessibilityLabel: "\(localized(provider.displayName, language: language)) \(localized("Limit percent", language: language))",
                             accessibilityValue: primary.progressAccessibilityValue(language: language)
                         )
@@ -1672,57 +1612,39 @@ struct ProviderCapacityRow: View {
                 }
             }
         }
-        .padding(10)
+        .padding(.vertical, 8)
+        .padding(.horizontal, 4)
         .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .fill(subCardFill)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(
-                    palette.borderColor(emphasized: (isFeatured && canSelectHero) || isHovered),
-                    lineWidth: 0.75
-                )
         )
         .onHover { hovering in
             isHovered = hovering
         }
+        .help("\(primary.truthSummary(language: language)) · \(primary.guidanceLabel(language: language))")
         .accessibilityElement(children: .combine)
         .accessibilityLabel(accessibilityLabel(primary: primary))
     }
 
     private var subCardFill: Color {
-        if colorScheme == .dark {
-            if isHovered && canSelectHero { return Color.white.opacity(0.065) }
-            if isFeatured && canSelectHero { return Color.white.opacity(0.05) }
-            return Color.white.opacity(0.032)
+        if isHovered && canSelectHero {
+            return colorScheme == .dark ? Color.white.opacity(0.04) : Color.black.opacity(0.03)
         }
-        if isHovered && canSelectHero { return Color.white.opacity(0.88) }
-        if isFeatured && canSelectHero { return Color.white.opacity(0.78) }
-        return Color.white.opacity(0.58)
+        return Color.clear
     }
 
     private func providerEvidenceSummary(for item: CapacityDisplayItem) -> some View {
-        VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.xs) {
-            if !isFeatured {
-                compactProviderLine(item.truthSummary(language: language), color: palette.text(.secondary))
-                compactProviderLine(item.guidanceLabel(language: language), color: palette.text(.secondary))
-                let paceText = item.paceText(language: language)
-                if !paceText.isEmpty {
-                    compactProviderLine(paceText, color: item.paceZoneColor)
-                }
+        HStack(spacing: TokenPilotDesign.Spacing.sm) {
+            providerMetadataLine(item.resetText(language: language))
+            if item.assessment.actionKey != .waitForReset {
+                providerMetadataLine("· \(item.actionLabel(language: language))")
             }
-            HStack(spacing: TokenPilotDesign.Spacing.sm) {
-                providerMetadataLine(item.metadataSummary(language: language))
-                if let snapshot, snapshot.todayTokens > 0, !isFeatured {
-                    Text("\(TokenPilotFormatters.compactNumber(snapshot.todayTokens)) \(localized("tok", language: language))")
-                        .font(TokenPilotDesign.Typography.micro)
-                        .monospacedDigit()
-                        .foregroundStyle(palette.text(.secondary))
-                        .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(palette.surface(.chip), in: Capsule())
-                }
+            Spacer(minLength: 0)
+            if let snapshot, snapshot.todayTokens > 0, !isFeatured {
+                Text("\(TokenPilotFormatters.compactNumber(snapshot.todayTokens)) \(localized("tok", language: language))")
+                    .font(TokenPilotDesign.Typography.micro)
+                    .monospacedDigit()
+                    .foregroundStyle(palette.text(.tertiary))
             }
         }
     }
@@ -1769,46 +1691,40 @@ struct CapacitySignalLine: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.sm) {
-            HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
+        let isUrgent = item.assessment.risk == .warning || item.assessment.risk == .critical
+        VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.xs) {
+            HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.sm) {
                 Text(item.seriesLabel(language: language))
-                    .font(TokenPilotDesign.Typography.caption)
+                    .font(TokenPilotDesign.Typography.captionStrong)
                     .foregroundStyle(TokenPilotDesign.textSecondary)
                     .lineLimit(1)
+
+                Text("· \(item.resetText(language: language))")
+                    .font(TokenPilotDesign.Typography.micro)
+                    .foregroundStyle(TokenPilotDesign.textTertiary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.74)
 
                 Spacer(minLength: 6)
 
                 MetricValueText(value: item.primaryValue(language: language), figureFont: TokenPilotDesign.Typography.metricCompact, wordFont: TokenPilotDesign.Typography.captionStrong)
                     .monospacedDigit()
-                    .foregroundStyle(item.valueColor)
+                    .foregroundStyle(isUrgent ? item.valueColor : TokenPilotDesign.textPrimary)
                     .lineLimit(1)
-            }
-
-            Text(item.metadataSummary(language: language))
-                .font(TokenPilotDesign.Typography.micro)
-                .foregroundStyle(TokenPilotDesign.textTertiary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.74)
-
-            if shouldShowEvidenceSummary {
-                Text(evidenceSummary)
-                    .font(TokenPilotDesign.Typography.caption)
-                    .foregroundStyle(TokenPilotDesign.textTertiary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.74)
             }
 
             if let progressPercent = item.progressPercent {
                 CockpitSegmentedBar(
                     percent: progressPercent,
                     color: item.progressColor,
-                    height: 4.5,
-                    showThresholdTicks: true,
+                    height: 4,
+                    showThresholdTicks: false,
                     accessibilityLabel: item.title(language: language),
                     accessibilityValue: item.progressAccessibilityValue(language: language)
                 )
             }
         }
+        .help("\(item.metadataSummary(language: language))\(shouldShowEvidenceSummary ? " · \(evidenceSummary)" : "")")
     }
 
     private var shouldShowEvidenceSummary: Bool {
@@ -1862,15 +1778,8 @@ struct ProviderCapacityUnavailableRow: View {
                 CapacityErrorInline(error: error)
             }
         }
-        .padding(10)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(colorScheme == .dark ? Color.white.opacity(0.032) : Color.white.opacity(0.58))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(palette.borderColor(), lineWidth: 0.75)
-        )
+        .padding(.vertical, 8)
+        .padding(.horizontal, 4)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(localized(provider.displayName, language: language)), \(statusLabel), \(detailText), \(guidanceText)")
     }

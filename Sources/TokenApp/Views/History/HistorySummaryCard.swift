@@ -7,12 +7,10 @@ struct HistoryUsageSummaryCard: View {
     @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
-        let heroGlow = metrics.mostUsedProvider.map { palette.accent(for: $0) } ?? palette.status(.goal)
         GlassCard(
-            padding: 16,
+            padding: 13,
             surface: .cardElevated,
-            cornerRadius: TokenPilotDesign.Radius.lg,
-            accentGlow: heroGlow
+            cornerRadius: TokenPilotDesign.Radius.card
         ) {
             VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
                 HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
@@ -29,15 +27,9 @@ struct HistoryUsageSummaryCard: View {
                             role: paceDelta > 50 ? .warning : .neutral
                         )
                     }
-
-                    SemanticChip(
-                        label: model.t(model.selectedHistoryPeriod.label),
-                        systemImage: "calendar",
-                        role: .neutral
-                    )
                 }
 
-                HStack(alignment: .center, spacing: TokenPilotDesign.Spacing.md) {
+                HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.md) {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.t("Total tokens"))
                             .font(TokenPilotDesign.Typography.micro)
@@ -45,20 +37,11 @@ struct HistoryUsageSummaryCard: View {
                             .lineLimit(1)
 
                         Text(TokenPilotFormatters.compactNumber(metrics.totalTokens))
-                            .font(TokenPilotDesign.Typography.summaryStage)
-                            .tracking(-1.0)
+                            .font(TokenPilotDesign.Typography.summaryHero)
+                            .tracking(-0.8)
                             .monospacedDigit()
                             .contentTransition(.numericText())
-                            .foregroundStyle(
-                                LinearGradient(
-                                    colors: [
-                                        colorScheme == .dark ? Color.white.opacity(0.96) : palette.text(.primary),
-                                        heroGlow
-                                    ],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                )
-                            )
+                            .foregroundStyle(palette.text(.primary))
                             .lineLimit(1)
                             .minimumScaleFactor(0.75)
                     }
@@ -79,16 +62,6 @@ struct HistoryUsageSummaryCard: View {
                             .lineLimit(1)
                             .minimumScaleFactor(0.8)
                     }
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .fill(colorScheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.04))
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
-                            .stroke(palette.borderColor(), lineWidth: 0.75)
-                    )
                 }
 
                 CockpitTokenCompositionBar(
@@ -120,13 +93,13 @@ struct HistoryUsageSummaryCard: View {
                 ], frameless: true)
 
                 if let coverageStart = model.historyCoverageStart {
-                    Label(
-                        String(format: model.t("Stored history begins %@. Earlier activity is not in these totals."), coverageStart.formatted(.dateTime.month().day().hour().minute())),
-                        systemImage: "clock.arrow.circlepath"
-                    )
-                    .font(TokenPilotDesign.Typography.caption)
-                    .foregroundStyle(palette.text(.secondary))
-                    .fixedSize(horizontal: false, vertical: true)
+                    let coverageText = String(format: model.t("Stored history begins %@. Earlier activity is not in these totals."), coverageStart.formatted(.dateTime.month().day().hour().minute()))
+                    Label(coverageText, systemImage: "clock.arrow.circlepath")
+                        .font(TokenPilotDesign.Typography.micro)
+                        .foregroundStyle(palette.text(.tertiary))
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .help(coverageText)
                 }
             }
         }

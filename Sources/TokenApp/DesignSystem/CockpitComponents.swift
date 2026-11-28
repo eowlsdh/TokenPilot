@@ -159,28 +159,21 @@ struct CockpitArcGauge: View {
 
 // MARK: - Precision Segmented Bar
 
-/// Telemetry bar with luminous gradient fill, top sheen, subtle 25%/50%/75% calibration ticks, and VoiceOver support.
+/// Clean capsule telemetry bar with smooth fill and VoiceOver support.
 struct CockpitSegmentedBar: View {
     let percent: Int
     let color: Color
-    var height: CGFloat = 7
-    var showThresholdTicks: Bool = true
+    var height: CGFloat = 6
+    var showThresholdTicks: Bool = false
     let accessibilityLabel: String
     let accessibilityValue: String
 
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tokenPilotSemanticPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.tokenPilotReduceMotionOverride) private var reduceMotionOverride
-    @Environment(\.accessibilityReduceTransparency) private var systemReduceTransparency
-    @Environment(\.tokenPilotReduceTransparencyOverride) private var reduceTransparencyOverride
 
     private var reduceMotion: Bool {
         reduceMotionOverride ?? systemReduceMotion
-    }
-
-    private var reduceTransparency: Bool {
-        reduceTransparencyOverride ?? systemReduceTransparency
     }
 
     private var clampedFraction: CGFloat {
@@ -196,39 +189,14 @@ struct CockpitSegmentedBar: View {
                     .fill(palette.surface(.progressTrack))
 
                 Capsule()
-                    .fill(
-                        LinearGradient(
-                            colors: [color.opacity(0.78), color],
-                            startPoint: .leading,
-                            endPoint: .trailing
-                        )
-                    )
-                    .overlay(
-                        Capsule()
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        Color.white.opacity(colorScheme == .dark ? 0.28 : 0.45),
-                                        Color.clear
-                                    ],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                )
-                            )
-                    )
+                    .fill(color)
                     .frame(width: fillWidth)
-                    .shadow(
-                        color: reduceTransparency || clampedFraction <= 0
-                            ? .clear
-                            : color.opacity(colorScheme == .dark ? 0.34 : 0.14),
-                        radius: 4
-                    )
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: clampedFraction)
 
                 if showThresholdTicks, width > 40 {
                     ForEach([0.25, 0.50, 0.75], id: \.self) { marker in
                         Rectangle()
-                            .fill(palette.surface(.card).opacity(0.72))
+                            .fill(palette.surface(.card).opacity(0.65))
                             .frame(width: 1, height: height)
                             .offset(x: width * marker - 0.5)
                     }
@@ -253,38 +221,27 @@ struct CockpitTelemetryCell: Identifiable {
 }
 
 /// Compact 2- or 3-column instrument readout strip inside hero cards.
-/// Defaults to `frameless: true` (sculpted recessed micro-HUD wells).
+/// `frameless: true` renders hairline-divided borderless columns with zero inner boxes.
 struct CockpitTelemetryStrip: View {
     let cells: [CockpitTelemetryCell]
     var frameless: Bool = true
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
         if !cells.isEmpty {
             if frameless {
-                HStack(spacing: 6) {
-                    ForEach(cells) { cell in
+                HStack(spacing: 0) {
+                    ForEach(Array(cells.enumerated()), id: \.element.id) { index, cell in
+                        if index > 0 {
+                            Rectangle()
+                                .fill(palette.separatorColor.opacity(0.65))
+                                .frame(width: 0.5)
+                                .padding(.vertical, 4)
+                        }
                         cellContent(cell)
-                            .padding(.horizontal, 9)
-                            .padding(.vertical, 8)
-                            .background(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(
-                                        colorScheme == .dark
-                                            ? Color.white.opacity(0.038)
-                                            : Color(red: 0.08, green: 0.14, blue: 0.28).opacity(0.035)
-                                    )
-                            )
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .stroke(
-                                        colorScheme == .dark
-                                            ? Color.white.opacity(0.075)
-                                            : palette.borderColor().opacity(0.6),
-                                        lineWidth: 0.75
-                                    )
-                            )
+                            .padding(.leading, index > 0 ? 10 : 0)
+                            .padding(.trailing, 8)
+                            .padding(.vertical, 2)
                     }
                 }
             } else {
@@ -344,7 +301,7 @@ struct CockpitTelemetryStrip: View {
 
 // MARK: - Cockpit Freshness Pill
 
-/// Compact header status pill showing current telemetry mode (`LIVE`, `STALE`, `MOCK`, etc.).
+/// Compact borderless header status indicator showing current telemetry mode (`LIVE`, `STALE`, `MOCK`, etc.).
 struct CockpitFreshnessPill: View {
     let label: String
     let role: TokenPilotDesign.StatusRole
@@ -365,9 +322,9 @@ struct CockpitFreshnessPill: View {
             ZStack {
                 if isLive && !reduceMotion {
                     Circle()
-                        .fill(dotColor.opacity(pulseActive ? 0.36 : 0.14))
-                        .frame(width: 10, height: 10)
-                        .scaleEffect(pulseActive ? 1.25 : 0.9)
+                        .fill(dotColor.opacity(pulseActive ? 0.30 : 0.12))
+                        .frame(width: 9, height: 9)
+                        .scaleEffect(pulseActive ? 1.2 : 0.9)
                 }
                 Circle()
                     .fill(dotColor)
@@ -382,17 +339,10 @@ struct CockpitFreshnessPill: View {
             }
 
             Text(label)
-                .font(TokenPilotDesign.Typography.cockpitTag)
+                .font(TokenPilotDesign.Typography.micro)
                 .foregroundStyle(palette.text(.secondary))
                 .lineLimit(1)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 4)
-        .background(palette.surface(.chip), in: Capsule())
-        .overlay(
-            Capsule()
-                .stroke(palette.borderColor(), lineWidth: palette.borderWidth())
-        )
         .accessibilityElement(children: .combine)
         .accessibilityLabel(label)
         .help(label)
@@ -442,8 +392,7 @@ struct CockpitSegmentedTabBar<Selection: Hashable>: View {
                     HStack(spacing: 5) {
                         Image(systemName: item.systemImage)
                             .font(TokenPilotDesign.Typography.captionStrong)
-                            .foregroundStyle(isSelected ? palette.status(.goal) : (isHovered ? palette.text(.primary) : palette.text(.secondary)))
-                            .shadow(color: isSelected && colorScheme == .dark ? palette.status(.goal).opacity(0.45) : .clear, radius: 4)
+                            .foregroundStyle(isSelected || isHovered ? palette.text(.primary) : palette.text(.secondary))
                             .accessibilityHidden(true)
 
                         Text(item.title)
@@ -452,7 +401,7 @@ struct CockpitSegmentedTabBar<Selection: Hashable>: View {
                             .minimumScaleFactor(0.82)
                     }
                     .frame(maxWidth: .infinity)
-                    .frame(height: 29)
+                    .frame(height: 28)
                     .foregroundStyle(isSelected || isHovered ? palette.text(.primary) : palette.text(.secondary))
                     .background {
                         if isSelected {
@@ -465,26 +414,21 @@ struct CockpitSegmentedTabBar<Selection: Hashable>: View {
                                 .overlay(
                                     Capsule()
                                         .stroke(
-                                            LinearGradient(
-                                                colors: [
-                                                    Color.white.opacity(colorScheme == .dark ? 0.24 : 0.85),
-                                                    palette.borderColor(emphasized: true)
-                                                ],
-                                                startPoint: .top,
-                                                endPoint: .bottom
-                                            ),
+                                            colorScheme == .dark
+                                                ? Color.white.opacity(0.14)
+                                                : palette.borderColor(),
                                             lineWidth: palette.borderWidth()
                                         )
                                 )
                                 .shadow(
-                                    color: Color.black.opacity(colorScheme == .dark ? 0.32 : 0.09),
-                                    radius: 6,
-                                    y: 2
+                                    color: Color.black.opacity(colorScheme == .dark ? 0.18 : 0.05),
+                                    radius: 3,
+                                    y: 1
                                 )
                                 .matchedGeometryEffect(id: "activeTabCapsule", in: activeTabNamespace)
                         } else if isHovered {
                             Capsule()
-                                .fill(palette.surface(.chip).opacity(0.65))
+                                .fill(palette.surface(.chip).opacity(0.55))
                         }
                     }
                     .contentShape(Capsule())
@@ -605,25 +549,20 @@ struct CockpitPeriodButton: View {
                             .overlay(
                                 Capsule()
                                     .stroke(
-                                        LinearGradient(
-                                            colors: [
-                                                Color.white.opacity(colorScheme == .dark ? 0.22 : 0.85),
-                                                palette.borderColor(emphasized: true)
-                                            ],
-                                            startPoint: .top,
-                                            endPoint: .bottom
-                                        ),
+                                        colorScheme == .dark
+                                            ? Color.white.opacity(0.14)
+                                            : palette.borderColor(),
                                         lineWidth: palette.borderWidth()
                                     )
                             )
                             .shadow(
-                                color: Color.black.opacity(colorScheme == .dark ? 0.28 : 0.08),
-                                radius: 5,
-                                y: 2
+                                color: Color.black.opacity(colorScheme == .dark ? 0.18 : 0.05),
+                                radius: 3,
+                                y: 1
                             )
                     } else if isHovered {
                         Capsule()
-                            .fill(palette.surface(.chip).opacity(0.65))
+                            .fill(palette.surface(.chip).opacity(0.55))
                     }
                 }
                 .contentShape(Capsule())
@@ -801,6 +740,7 @@ struct CockpitPillButtonStyle: ButtonStyle {
     var isProminent: Bool = false
     var isDestructive: Bool = false
     var isCompact: Bool = false
+    var isGhost: Bool = false
 
     @State private var isHovered = false
     @Environment(\.isEnabled) private var isEnabled
@@ -814,7 +754,7 @@ struct CockpitPillButtonStyle: ButtonStyle {
             .lineLimit(1)
             .minimumScaleFactor(0.78)
             .foregroundStyle(foregroundColor(tint: effectiveTint))
-            .padding(.horizontal, isCompact ? TokenPilotDesign.Spacing.sm : TokenPilotDesign.Spacing.md)
+            .padding(.horizontal, isGhost ? TokenPilotDesign.Spacing.sm : (isCompact ? TokenPilotDesign.Spacing.sm : TokenPilotDesign.Spacing.md))
             .padding(.vertical, isCompact ? 4 : 6)
             .background(
                 Capsule()
@@ -822,7 +762,7 @@ struct CockpitPillButtonStyle: ButtonStyle {
             )
             .overlay(
                 Capsule()
-                    .stroke(borderColor(tint: effectiveTint), lineWidth: 1)
+                    .stroke(borderColor(tint: effectiveTint), lineWidth: isGhost ? 0 : 1)
             )
             .contentShape(Capsule())
             .scaleEffect(configuration.isPressed && isEnabled ? 0.97 : 1)
@@ -839,6 +779,12 @@ struct CockpitPillButtonStyle: ButtonStyle {
         }
         if isProminent {
             return colorScheme == .dark ? palette.text(.primary) : Color.white
+        }
+        if isGhost {
+            if let explicitTint = self.tint {
+                return explicitTint
+            }
+            return isHovered ? palette.text(.primary) : palette.text(.secondary)
         }
         if self.tint != nil {
             return tint
@@ -857,10 +803,16 @@ struct CockpitPillButtonStyle: ButtonStyle {
             }
             return active ? tint.opacity(0.9) : tint
         }
+        if isGhost {
+            return active ? palette.surface(.chip) : Color.clear
+        }
         return active ? palette.surface(.cardElevated) : palette.surface(.chip)
     }
 
     private func borderColor(tint: Color) -> Color {
+        if isGhost {
+            return Color.clear
+        }
         if isDestructive {
             return palette.status(.danger).opacity(0.45)
         }
@@ -879,6 +831,7 @@ struct CockpitActionButton: View {
     var isProminent: Bool = false
     var isDestructive: Bool = false
     var isCompact: Bool = false
+    var isGhost: Bool = false
     var isDisabled: Bool = false
     let action: () -> Void
 
@@ -898,7 +851,8 @@ struct CockpitActionButton: View {
                 tint: tint,
                 isProminent: isProminent,
                 isDestructive: isDestructive,
-                isCompact: isCompact
+                isCompact: isCompact,
+                isGhost: isGhost
             )
         )
         .disabled(isDisabled)

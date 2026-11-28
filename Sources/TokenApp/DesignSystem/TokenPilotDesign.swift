@@ -183,7 +183,7 @@ enum TokenPilotDesign {
         static let md: CGFloat = 9
         static let lg: CGFloat = 11
         static let xl: CGFloat = 14
-        static let section: CGFloat = 12
+        static let section: CGFloat = 10
     }
 
     enum Radius {
@@ -829,7 +829,7 @@ struct VisualEffectBackground: NSViewRepresentable {
     }
 }
 
-/// Atmospheric Obsidian Studio / Alabaster Tahoe backdrop layered over behind-window vibrancy.
+/// Quiet neutral backdrop layered over behind-window vibrancy for minimalist contrast.
 struct CockpitAmbientBackdrop: View {
     var accentColor: Color = TokenPilotDesign.goal
 
@@ -845,16 +845,9 @@ struct CockpitAmbientBackdrop: View {
         if reduceTransparency {
             TokenPilotDesign.background
         } else {
-            ZStack {
-                baseGradient
-                topTrailingAurora
-                bottomLeadingAtmosphericWash
-                if colorScheme == .dark {
-                    microDotMatrix
-                }
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+            baseGradient
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
         }
     }
 
@@ -863,9 +856,8 @@ struct CockpitAmbientBackdrop: View {
             if colorScheme == .dark {
                 LinearGradient(
                     colors: [
-                        Color(red: 0x06 / 255, green: 0x09 / 255, blue: 0x11 / 255).opacity(0.80),
-                        Color(red: 0x0B / 255, green: 0x11 / 255, blue: 0x1E / 255).opacity(0.72),
-                        Color(red: 0x07 / 255, green: 0x0A / 255, blue: 0x13 / 255).opacity(0.84)
+                        Color(red: 0x0B / 255, green: 0x0C / 255, blue: 0x0F / 255).opacity(0.86),
+                        Color(red: 0x0E / 255, green: 0x10 / 255, blue: 0x14 / 255).opacity(0.90)
                     ],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
@@ -873,62 +865,12 @@ struct CockpitAmbientBackdrop: View {
             } else {
                 LinearGradient(
                     colors: [
-                        Color(red: 0xF7 / 255, green: 0xF9 / 255, blue: 0xFD / 255).opacity(0.86),
-                        Color(red: 0xED / 255, green: 0xF2 / 255, blue: 0xFA / 255).opacity(0.80),
-                        Color(red: 0xF5 / 255, green: 0xF7 / 255, blue: 0xFC / 255).opacity(0.88)
+                        Color(red: 0xF7 / 255, green: 0xF8 / 255, blue: 0xFA / 255).opacity(0.88),
+                        Color(red: 0xF2 / 255, green: 0xF4 / 255, blue: 0xF7 / 255).opacity(0.92)
                     ],
                     startPoint: .topLeading,
                     endPoint: .bottomTrailing
                 )
-            }
-        }
-    }
-
-    private var topTrailingAurora: some View {
-        RadialGradient(
-            colors: colorScheme == .dark
-                ? [accentColor.opacity(0.22), accentColor.opacity(0.06), .clear]
-                : [accentColor.opacity(0.13), accentColor.opacity(0.03), .clear],
-            center: .topTrailing,
-            startRadius: 10,
-            endRadius: 290
-        )
-    }
-
-    private var bottomLeadingAtmosphericWash: some View {
-        Group {
-            if colorScheme == .dark {
-                RadialGradient(
-                    colors: [Color(red: 0.22, green: 0.48, blue: 0.96).opacity(0.11), .clear],
-                    center: .bottomLeading,
-                    startRadius: 8,
-                    endRadius: 260
-                )
-            } else {
-                RadialGradient(
-                    colors: [Color(red: 0.30, green: 0.58, blue: 0.98).opacity(0.08), .clear],
-                    center: .topLeading,
-                    startRadius: 8,
-                    endRadius: 240
-                )
-            }
-        }
-    }
-
-    private var microDotMatrix: some View {
-        Canvas { context, size in
-            let step: CGFloat = 18
-            let maxY = min(size.height, 190)
-            let dotColor = Color.white.opacity(0.035)
-            var y: CGFloat = 10
-            while y < maxY {
-                var x: CGFloat = 12
-                while x < size.width {
-                    let rect = CGRect(x: x, y: y, width: 1.2, height: 1.2)
-                    context.fill(Path(ellipseIn: rect), with: .color(dotColor))
-                    x += step
-                }
-                y += step
             }
         }
     }
@@ -1007,38 +949,38 @@ struct GlassSurface: ViewModifier {
 
     private var topRimOpacity: Double {
         if colorScheme == .dark {
-            return surface == .cardElevated ? 0.28 : 0.15
+            return surface == .cardElevated ? 0.14 : 0.08
         }
-        return surface == .cardElevated ? 0.90 : 0.65
+        return surface == .cardElevated ? 0.65 : 0.40
     }
 
     private var elevationShadowColor: Color {
         if colorScheme == .dark {
             switch surface {
-            case .cardElevated: return Color.black.opacity(0.42)
-            case .card: return Color.black.opacity(0.24)
+            case .cardElevated: return Color.black.opacity(0.24)
+            case .card: return Color.black.opacity(0.12)
             default: return .clear
             }
         }
         switch surface {
-        case .cardElevated: return Color(red: 0.06, green: 0.10, blue: 0.20).opacity(0.08)
-        case .card: return Color(red: 0.06, green: 0.10, blue: 0.20).opacity(0.05)
+        case .cardElevated: return Color(red: 0.06, green: 0.10, blue: 0.20).opacity(0.05)
+        case .card: return Color(red: 0.06, green: 0.10, blue: 0.20).opacity(0.03)
         default: return .clear
         }
     }
 
     private var elevationShadowRadius: CGFloat {
         switch surface {
-        case .cardElevated: return colorScheme == .dark ? 16 : 14
-        case .card: return colorScheme == .dark ? 8 : 6
+        case .cardElevated: return 10
+        case .card: return 4
         default: return 0
         }
     }
 
     private var elevationShadowY: CGFloat {
         switch surface {
-        case .cardElevated: return colorScheme == .dark ? 7 : 5
-        case .card: return colorScheme == .dark ? 3 : 2
+        case .cardElevated: return 4
+        case .card: return 2
         default: return 0
         }
     }

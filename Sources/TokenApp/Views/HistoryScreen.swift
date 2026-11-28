@@ -101,10 +101,9 @@ struct HistoryScreen: View {
         ScrollView(.vertical, showsIndicators: false) {
             LazyVStack(alignment: .leading, spacing: TokenPilotDesign.sectionSpacing) {
                 TokenPilotSectionHeader(
-                    title: model.t("Usage events"),
-                    subtitle: model.t("Token totals come only from stored usage events."),
-                    systemImage: "doc.text.magnifyingglass"
+                    title: model.t("Usage events")
                 )
+                .help(model.t("Token totals come only from stored usage events."))
                 .accessibilityAddTraits(.isHeader)
 
                 CockpitPeriodSwitcher(
@@ -135,7 +134,6 @@ struct HistoryScreen: View {
                     if trendCardCount(derived) > 0 {
                         CollapsibleSection(
                             title: model.t("Trends"),
-                            subtitle: model.t("Local activity, not provider quota"),
                             systemImage: "chart.xyaxis.line",
                             badge: "\(trendCardCount(derived))",
                             initiallyExpanded: true
@@ -742,21 +740,9 @@ struct HistorySevenDayTrendCard: View {
                             }
                         }
                     }
-                    .frame(height: 56)
+                    .frame(height: 54)
                 }
-                .padding(10)
-                .background(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(
-                            colorScheme == .dark
-                                ? Color.black.opacity(0.22)
-                                : Color(red: 0.08, green: 0.14, blue: 0.28).opacity(0.03)
-                        )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .stroke(palette.borderColor().opacity(0.6), lineWidth: 0.75)
-                )
+                .padding(.top, 2)
 
                 Text(summaryText)
                     .font(TokenPilotDesign.Typography.caption)
@@ -823,7 +809,6 @@ private struct HistoryTrendBar: View {
                             )
                         )
                         .frame(height: max(geometry.size.height * fillRatio, bar.tokens > 0 ? 4 : 1.5))
-                        .shadow(color: barTopColor.opacity((isPeak || isHovered) ? 0.35 : 0), radius: 5)
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -941,19 +926,6 @@ struct HistoryHeatmapCard: View {
                             .frame(maxWidth: .infinity)
                         }
                     }
-                    .padding(10)
-                    .background(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .fill(
-                                colorScheme == .dark
-                                    ? Color.black.opacity(0.22)
-                                    : Color(red: 0.08, green: 0.14, blue: 0.28).opacity(0.03)
-                            )
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 10, style: .continuous)
-                            .stroke(palette.borderColor().opacity(0.6), lineWidth: 0.75)
-                    )
 
                     HStack(spacing: TokenPilotDesign.Spacing.md) {
                         Text(heatmapSummaryText)

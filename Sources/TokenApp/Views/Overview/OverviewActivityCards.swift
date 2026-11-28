@@ -325,52 +325,45 @@ struct AlertsStatusRow: View {
     var onResume: (() -> Void)? = nil
     var onSnooze: (() -> Void)? = nil
 
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tokenPilotSemanticPalette) private var palette
 
     var body: some View {
-        let bellColor = isSnoozed ? palette.status(.warning) : palette.status(.calm)
-        GlassCard(
-            padding: TokenPilotDesign.Spacing.md,
-            surface: .cardMuted,
-            cornerRadius: TokenPilotDesign.Radius.md
-        ) {
-            HStack(spacing: TokenPilotDesign.Spacing.md) {
-                ZStack {
-                    Circle()
-                        .fill(bellColor.opacity(colorScheme == .dark ? 0.16 : 0.12))
-                        .frame(width: 26, height: 26)
-                    Image(systemName: isSnoozed ? "bell.slash.fill" : "bell.badge.fill")
-                        .font(TokenPilotDesign.Typography.captionStrong)
-                        .foregroundStyle(bellColor)
-                }
+        let bellColor = isSnoozed ? palette.status(.warning) : palette.text(.tertiary)
+        HStack(spacing: TokenPilotDesign.Spacing.sm) {
+            Image(systemName: isSnoozed ? "bell.slash" : "bell")
+                .font(TokenPilotDesign.Typography.captionStrong)
+                .foregroundStyle(bellColor)
                 .accessibilityHidden(true)
 
-                Text(text)
-                    .font(TokenPilotDesign.Typography.caption)
-                    .monospacedDigit()
-                    .foregroundStyle(palette.text(.secondary))
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.75)
+            Text(text)
+                .font(TokenPilotDesign.Typography.micro)
+                .monospacedDigit()
+                .foregroundStyle(palette.text(.tertiary))
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .help(text)
 
-                Spacer(minLength: 0)
+            Spacer(minLength: 0)
 
-                if isSnoozed, let onResume {
-                    CockpitActionButton(
-                        title: resumeActionLabel,
-                        isCompact: true,
-                        action: onResume
-                    )
-                } else if !isSnoozed, let onSnooze, !snoozeActionLabel.isEmpty {
-                    CockpitActionButton(
-                        title: snoozeActionLabel,
-                        systemImage: "moon.zzz",
-                        isCompact: true,
-                        action: onSnooze
-                    )
-                }
+            if isSnoozed, let onResume {
+                CockpitActionButton(
+                    title: resumeActionLabel,
+                    isCompact: true,
+                    isGhost: true,
+                    action: onResume
+                )
+            } else if !isSnoozed, let onSnooze, !snoozeActionLabel.isEmpty {
+                CockpitActionButton(
+                    title: snoozeActionLabel,
+                    systemImage: "moon.zzz",
+                    isCompact: true,
+                    isGhost: true,
+                    action: onSnooze
+                )
             }
         }
+        .padding(.horizontal, 4)
+        .padding(.vertical, 4)
         .accessibilityElement(children: (isSnoozed || onSnooze != nil) ? .contain : .combine)
         .accessibilityLabel(text)
     }

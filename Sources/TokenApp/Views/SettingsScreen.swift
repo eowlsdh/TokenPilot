@@ -117,7 +117,7 @@ struct SettingsScreen: View {
     }
 
     private var consoleSummary: some View {
-        GlassCard(surface: .cardElevated, accentGlow: palette.status(.goal)) {
+        GlassCard(padding: 13, surface: .cardElevated) {
             VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.md) {
                 TokenPilotSectionHeader(
                     title: model.t("Settings overview"),
@@ -127,30 +127,38 @@ struct SettingsScreen: View {
                         CockpitActionButton(
                             title: model.t("Open in Window"),
                             systemImage: "macwindow.badge.plus",
+                            isCompact: true,
+                            isGhost: true,
                             action: openWindow
                         )
                     }
                 }
 
-                HStack(alignment: .top, spacing: TokenPilotDesign.Spacing.sm) {
-                    bentoSummaryTile(
-                        systemImage: "externaldrive.badge.checkmark",
+                HStack(alignment: .top, spacing: 0) {
+                    compactSummaryColumn(
                         title: model.t("Source health"),
                         headline: "\(readyProviderCount)/\(sourceHealthProviderCount)",
-                        detail: "\(readyProviderCount) \(model.t("Connected")) · \(attentionProviderCount) \(model.t("needs attention"))",
-                        status: sourceHealthStatusLabel,
-                        statusColor: sourceHealthStatusColor
+                        detail: sourceHealthStatusLabel,
+                        detailColor: (model.capacityRuntimeRecoveryRequired || attentionProviderCount > 0)
+                            ? sourceHealthStatusColor
+                            : palette.text(.secondary)
                     )
 
-                    bentoSummaryTile(
-                        systemImage: hasEffectiveNotificationChannel ? "bell.badge.fill" : "bell.slash",
+                    Rectangle()
+                        .fill(palette.separatorColor.opacity(0.65))
+                        .frame(width: 0.5)
+                        .padding(.vertical, 2)
+
+                    compactSummaryColumn(
                         title: model.t("Effective notification delivery"),
                         headline: "\(activeNotificationChannelCount)/3",
-                        detail: notificationEffectiveDetail,
-                        status: hasEffectiveNotificationChannel ? model.t("Effective ON") : model.t("Effective OFF"),
-                        statusColor: hasEffectiveNotificationChannel ? palette.status(.calm) : palette.text(.secondary)
+                        detail: hasEffectiveNotificationChannel ? model.t("Effective ON") : model.t("Effective OFF"),
+                        detailColor: palette.text(.secondary)
                     )
+                    .padding(.leading, 12)
                 }
+
+                TokenPilotSeparator()
 
                 VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.sm) {
                     consoleSummaryRow(
@@ -163,94 +171,41 @@ struct SettingsScreen: View {
 
                     privacyTruthChips
                 }
-                .padding(10)
-                .background(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(
-                            colorScheme == .dark
-                                ? Color.white.opacity(0.036)
-                                : Color(red: 0.08, green: 0.14, blue: 0.28).opacity(0.035)
-                        )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .stroke(
-                            colorScheme == .dark
-                                ? Color.white.opacity(0.08)
-                                : palette.borderColor().opacity(0.65),
-                            lineWidth: 0.75
-                        )
-                )
             }
         }
     }
 
-    private func bentoSummaryTile(
-        systemImage: String,
+    private func compactSummaryColumn(
         title: String,
         headline: String,
         detail: String,
-        status: String,
-        statusColor: Color
+        detailColor: Color
     ) -> some View {
-        VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.sm) {
-            HStack(spacing: TokenPilotDesign.Spacing.xs) {
-                ZStack {
-                    Circle()
-                        .fill(statusColor.opacity(colorScheme == .dark ? 0.18 : 0.12))
-                        .frame(width: 24, height: 24)
-                    Image(systemName: systemImage)
-                        .font(TokenPilotDesign.Typography.micro)
-                        .foregroundStyle(statusColor)
-                }
-                .accessibilityHidden(true)
-
-                Spacer(minLength: 0)
-
-                StatusBadge(label: status, color: statusColor)
-            }
-
+        VStack(alignment: .leading, spacing: 2) {
             Text(title)
-                .font(TokenPilotDesign.Typography.captionStrong)
-                .foregroundStyle(palette.text(.primary))
+                .font(TokenPilotDesign.Typography.micro)
+                .foregroundStyle(palette.text(.tertiary))
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
 
-            Text(headline)
-                .font(TokenPilotDesign.Typography.metric)
-                .monospacedDigit()
-                .foregroundStyle(statusColor)
-                .lineLimit(1)
-                .minimumScaleFactor(0.78)
+            HStack(alignment: .firstTextBaseline, spacing: TokenPilotDesign.Spacing.sm) {
+                Text(headline)
+                    .font(TokenPilotDesign.Typography.metric)
+                    .monospacedDigit()
+                    .foregroundStyle(palette.text(.primary))
+                    .lineLimit(1)
 
-            Text(detail)
-                .font(TokenPilotDesign.Typography.micro)
-                .foregroundStyle(palette.text(.secondary))
-                .lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
+                Text(detail)
+                    .font(TokenPilotDesign.Typography.micro)
+                    .foregroundStyle(detailColor)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.78)
+            }
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, alignment: .topLeading)
-        .background(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(
-                    colorScheme == .dark
-                        ? Color.white.opacity(0.036)
-                        : Color(red: 0.08, green: 0.14, blue: 0.28).opacity(0.035)
-                )
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .stroke(
-                    colorScheme == .dark
-                        ? Color.white.opacity(0.08)
-                        : palette.borderColor().opacity(0.65),
-                    lineWidth: 0.75
-                )
-        )
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(title)
-        .accessibilityValue(spokenSentences(detail, status))
+        .accessibilityValue(spokenSentences(headline, detail))
     }
 
     private var generalSettings: some View {
