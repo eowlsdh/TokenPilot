@@ -1167,6 +1167,7 @@ struct GlassCard<Content: View>: View {
     var surface: TokenPilotDesign.Surface = .card
     var cornerRadius: CGFloat = TokenPilotDesign.cardRadius
     var accentGlow: Color? = nil
+    var topAccentEdge: Color? = nil
     private let content: Content
 
     @Environment(\.colorScheme) private var colorScheme
@@ -1182,12 +1183,14 @@ struct GlassCard<Content: View>: View {
         surface: TokenPilotDesign.Surface = .card,
         cornerRadius: CGFloat = TokenPilotDesign.cardRadius,
         accentGlow: Color? = nil,
+        topAccentEdge: Color? = nil,
         @ViewBuilder content: () -> Content
     ) {
         self.padding = padding
         self.surface = surface
         self.cornerRadius = cornerRadius
         self.accentGlow = accentGlow
+        self.topAccentEdge = topAccentEdge
         self.content = content()
     }
 
@@ -1197,6 +1200,20 @@ struct GlassCard<Content: View>: View {
                 depthGlazeLayer
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
+            }
+
+            if let topAccentEdge, !reduceTransparency {
+                RadialGradient(
+                    colors: [
+                        topAccentEdge.opacity(colorScheme == .dark ? 0.09 : 0.05),
+                        Color.clear
+                    ],
+                    center: .topLeading,
+                    startRadius: 2,
+                    endRadius: 150
+                )
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
             }
 
             if let accentGlow, !reduceTransparency {
@@ -1217,6 +1234,26 @@ struct GlassCard<Content: View>: View {
             content
                 .padding(padding)
                 .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .overlay(alignment: .top) {
+            if let topAccentEdge {
+                Rectangle()
+                    .fill(
+                        LinearGradient(
+                            colors: [
+                                Color.clear,
+                                topAccentEdge.opacity(colorScheme == .dark ? 0.85 : 0.72),
+                                topAccentEdge.opacity(colorScheme == .dark ? 0.35 : 0.28),
+                                Color.clear
+                            ],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .frame(height: 2)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
         }
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
         .glassSurface(cornerRadius: cornerRadius, surface: surface)

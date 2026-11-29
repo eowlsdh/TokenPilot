@@ -520,15 +520,24 @@ struct UsageShareCardView: View {
                 .fill(borderColor.opacity(0.55))
                 .frame(height: 0.75)
 
-            HStack {
+            HStack(spacing: 8) {
                 Text(t("No file paths, project names, or prompts included."))
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(secondaryText)
                     .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+
                 Spacer(minLength: 8)
+
+                Text("TokenPilot · github.com/eowlsdh/TokenPilot")
+                    .font(.system(size: 9.5, weight: .semibold, design: .monospaced))
+                    .foregroundStyle(accentPrimary.opacity(0.92))
+                    .lineLimit(1)
+
                 Text(formattedDateStamp)
-                    .font(.system(size: 10, weight: .medium, design: .monospaced))
+                    .font(.system(size: 9.5, weight: .medium, design: .monospaced))
                     .foregroundStyle(secondaryText)
+                    .lineLimit(1)
             }
         }
     }

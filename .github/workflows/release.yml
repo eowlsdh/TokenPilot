@@ -1,0 +1,173 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to build and publish (for example, v1.0.0)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  secret-scan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Install gitleaks
+        run: |
+          set -euo pipefail
+          VERSION=8.30.1
+          curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+          gitleaks version
+
+      - name: Scan repository history for secrets
+        run: gitleaks git --redact --no-banner --exit-code 1
+
+      - name: Verify .gitignore rules
+        run: Scripts/check-gitignore.sh
+
+  release:
+    needs: secret-scan
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Resolve release tag
+        id: tag
+        run: |
+          set -euo pipefail
+          RAW_TAG="${{ inputs.tag || github.ref_name }}"
+          VERSION="${RAW_TAG#v}"
+          echo "raw_tag=${RAW_TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - name: Select newest Xcode
+        run: |
+          set -euo pipefail
+          newest=$(ls -d /Applications/Xcode_*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$newest" ]; then
+            newest=/Applications/Xcode.app
+          fi
+          sudo xcode-select -s "$newest/Contents/Developer"
+          xcodebuild -version
+
+      - name: Build strict and run tests
+        run: |
+          swift build --build-system native -Xswiftc -warnings-as-errors
+          swift test --build-system native
+
+      - name: Optional Developer ID signing setup
+        id: signing
+        env:
+          BUILD_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          KEYCHAIN_PASSWORD: ${{ secrets.MACOS_CI_KEYCHAIN_PASSWORD }}
+          NOTARY_APPLE_ID: ${{ secrets.APPLE_NOTARY_ID }}
+          NOTARY_TEAM_ID: ${{ secrets.APPLE_NOTARY_TEAM_ID }}
+          NOTARY_PASSWORD: ${{ secrets.APPLE_NOTARY_APP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${BUILD_CERTIFICATE_BASE64}" ] || [ -z "${P12_PASSWORD}" ]; then
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "notarized=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          CERT_PATH="$RUNNER_TEMP/signing.p12"
+          PASS="${KEYCHAIN_PASSWORD:-ci-temp-keychain}"
+          echo "$BUILD_CERTIFICATE_BASE64" | base64 --decode > "$CERT_PATH"
+
+          security create-keychain -p "$PASS" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$PASS" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH"
+          security set-key-partition-list -S apple-tool:,apple: -k "$PASS" "$KEYCHAIN_PATH"
+
+          echo "signed=true" >> "$GITHUB_OUTPUT"
+          if [ -n "${NOTARY_APPLE_ID}" ] && [ -n "${NOTARY_TEAM_ID}" ] && [ -n "${NOTARY_PASSWORD}" ]; then
+            echo "notarized=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "notarized=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build release bundle
+        run: ./build.sh
+
+      - name: Notarize release archive when credentials are configured
+        if: steps.signing.outputs.notarized == 'true'
+        env:
+          NOTARY_APPLE_ID: ${{ secrets.APPLE_NOTARY_ID }}
+          NOTARY_TEAM_ID: ${{ secrets.APPLE_NOTARY_TEAM_ID }}
+          NOTARY_PASSWORD: ${{ secrets.APPLE_NOTARY_APP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          xcrun notarytool submit build/TokenPilot.zip \
+            --apple-id "$NOTARY_APPLE_ID" \
+            --team-id "$NOTARY_TEAM_ID" \
+            --password "$NOTARY_PASSWORD" \
+            --wait
+          xcrun stapler staple build/TokenPilot.app
+          rm -f build/TokenPilot.zip
+          ditto -c -k --sequesterRsrc --keepParent build/TokenPilot.app build/TokenPilot.zip
+
+      - name: Compute SHA-256 and render Homebrew Cask
+        run: |
+          set -euo pipefail
+          SHA256=$(shasum -a 256 build/TokenPilot.zip | awk '{print $1}')
+          echo "${SHA256}  TokenPilot.zip" > build/TokenPilot.zip.sha256
+          chmod +x Scripts/render-homebrew-cask.sh
+          Scripts/render-homebrew-cask.sh "${{ steps.tag.outputs.version }}" "${SHA256}" > build/tokenpilot.rb
+          cat build/TokenPilot.zip.sha256
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="${{ steps.tag.outputs.raw_tag }}"
+          if [ "${{ steps.signing.outputs.notarized }}" = "true" ]; then
+            TRUST_NOTE="Signed with Apple Developer ID and notarized."
+          else
+            TRUST_NOTE="Standard GitHub-built macOS archive (ad-hoc signed; right-click TokenPilot.app -> Open on first launch if Gatekeeper prompts)."
+          fi
+
+          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          ## TokenPilot ${TAG}
+
+          Local-first macOS menu bar monitor & CLI (\`tokenpilot\`) for 12 AI coding agents.
+
+          - **Distribution**: ${TRUST_NOTE}
+          - **Requirements**: macOS 15.0+ (native Liquid Glass on macOS 26+)
+
+          ### Quick Install (Homebrew Tap)
+          \`\`\`bash
+          brew install --cask eowlsdh/tap/tokenpilot
+          \`\`\`
+          EOF
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" \
+              build/TokenPilot.zip \
+              build/TokenPilot.zip.sha256 \
+              build/tokenpilot.rb \
+              --clobber
+          else
+            gh release create "$TAG" \
+              build/TokenPilot.zip \
+              build/TokenPilot.zip.sha256 \
+              build/tokenpilot.rb \
+              --title "TokenPilot ${TAG}" \
+              --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi

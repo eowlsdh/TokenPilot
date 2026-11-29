@@ -854,23 +854,37 @@ struct CockpitAmbientBackdrop: View {
     private var baseGradient: some View {
         Group {
             if colorScheme == .dark {
-                LinearGradient(
-                    colors: [
-                        Color(red: 0x0B / 255, green: 0x0C / 255, blue: 0x0F / 255).opacity(0.86),
-                        Color(red: 0x0E / 255, green: 0x10 / 255, blue: 0x14 / 255).opacity(0.90)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
+                ZStack {
+                    LinearGradient(
+                        colors: [
+                            Color(red: 0x09 / 255, green: 0x0B / 255, blue: 0x10 / 255).opacity(0.88),
+                            Color(red: 0x0E / 255, green: 0x11 / 255, blue: 0x18 / 255).opacity(0.92)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.03), Color.clear],
+                        startPoint: .top,
+                        endPoint: .center
+                    )
+                }
             } else {
-                LinearGradient(
-                    colors: [
-                        Color(red: 0xF7 / 255, green: 0xF8 / 255, blue: 0xFA / 255).opacity(0.88),
-                        Color(red: 0xF2 / 255, green: 0xF4 / 255, blue: 0xF7 / 255).opacity(0.92)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                )
+                ZStack {
+                    LinearGradient(
+                        colors: [
+                            Color(red: 0xF7 / 255, green: 0xF9 / 255, blue: 0xFC / 255).opacity(0.90),
+                            Color(red: 0xEE / 255, green: 0xF2 / 255, blue: 0xF8 / 255).opacity(0.94)
+                        ],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    )
+                    LinearGradient(
+                        colors: [Color.white.opacity(0.55), Color.clear],
+                        startPoint: .top,
+                        endPoint: .center
+                    )
+                }
             }
         }
     }

@@ -54,6 +54,9 @@ public enum TokenPilotLocalizer {
     }
 
     private static let supplementalFallback: [String: [TokenPilotLanguage: String]] = [
+        "Mini HUD": [.en: "Mini HUD", .ko: "미니 HUD", .ja: "ミニ HUD", .zhHans: "迷你 HUD", .zhHant: "迷你 HUD"],
+        "Local activity": [.en: "Local activity", .ko: "로컬 활동", .ja: "ローカル活動", .zhHans: "本地活动", .zhHant: "本機活動"],
+        "Sources": [.en: "Sources", .ko: "소스", .ja: "ソース", .zhHans: "数据源", .zhHant: "資料來源"],
         "Aurora": [.en: "Aurora", .ko: "오로라", .ja: "オーロラ", .zhHans: "极光", .zhHant: "極光"],
         "Commands": [.en: "Commands", .ko: "명령", .ja: "コマンド", .zhHans: "命令", .zhHant: "指令"],
         "Quick actions": [.en: "Quick actions", .ko: "빠른 작업", .ja: "クイックアクション", .zhHans: "快捷操作", .zhHant: "快速操作"],

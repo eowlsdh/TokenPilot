@@ -1,96 +1,70 @@
-# TokenPilot — macOS 菜单栏 AI 额度 / 用量监控
+# TokenPilot
 
-**TokenPilot** 是一款 local-first macOS 工具，用最简洁的方式在菜单栏查看 AI coding provider 的剩余百分比：上方显示 provider 名称，下方显示剩余百分比。选中的 provider 可以注册为独立菜单栏项目，也可以合并为一个项目。
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/Platform-macOS%2015+-lightgrey.svg)](https://github.com/eowlsdh/TokenPilot)
+[![Swift](https://img.shields.io/badge/Swift-6.0-orange.svg)](https://swift.org)
 
-> TokenPilot 只围绕用量元数据工作。它不会读取 prompt/response 正文、浏览器 Cookie 或任意 Keychain 项。Provider 认证材料默认不会被收集；唯一例外是下文所述、默认关闭的 EXPERIMENTAL/UNOFFICIAL Grok OAuth 周用量功能。
+> **零 Cookie、纯 Swift 原生 macOS 菜单栏与 CLI AI 用量监控工具 — 开箱支持 12 个 AI 编程助手。**  
+> 无第三方依赖、单二进制集成实时剩余配额、消耗速率预测、悬浮 HUD 与终端 `statusline`。
 >
-> TokenPilot 不隶属于 OpenAI、Anthropic、Google、DeepSeek 或 xAI，也不是官方认证产品。
+> TokenPilot 不隶属于 OpenAI、Anthropic、Google、DeepSeek、xAI、opencode 或 AWS/Kiro，也不是官方认证产品。
 
-**系统要求：macOS 15.0 或更高版本**（macOS 26 及以上支持原生 Liquid Glass）。更早的版本无法启动。
-
-![将 Codex 和 Grok 菜单栏指标设为独立项目的 TokenPilot 设置界面](docs/assets/readme-screenshot.png)
+**系统要求：macOS 15.0 或更高版本**（macOS 26+ 支持原生 Liquid Glass）。
 
 [English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md)
 
----
-
-## 显示内容
-
-| 界面 | 作用 |
-|---|---|
-| **Menu bar** | 上方显示 provider 名称，下方显示剩余百分比；可按 provider 选择显示，并使用**独立项目**或**合并项目**布局。 |
-| **Overview** | 显示当前剩余额度、provider rows、DeepSeek topped-up balance、今日 token 和提醒状态。 |
-| **History** | 提供已保存的使用事件、最新 limit signals、默认折叠的最近额度信号和 JSON/CSV export。 |
-| **Settings** | 配置 Provider Diagnostics、Codex Limit Hints Connector、DeepSeek balance/API key setup、Grok 本地 context diagnostics、manual fallback、通知、Telegram/Discord、语言和 privacy 边界。 |
+![TokenPilot 深色/浅色概览与 7 天历史趋势界面](docs/assets/readme-screenshot.png)
 
 ---
 
-## 主要功能
-
-- **简洁的 provider 百分比**：通过双行 `NSStatusItem` 随时查看所选 AI 的剩余比例，并可独立排列或合并显示。
-- **剩余额度优先 UI**：优先显示“还剩多少”，而不是“已经用了多少”。
-- **Claude / Codex / Antigravity（旧版 Gemini telemetry）/ DeepSeek / Grok/xAI 集成**：把各 provider 的本地元数据、可选 balance 信号和 Grok 本地 context 元数据汇总到一个界面。
-- **DeepSeek balance**：保存 API key 后，使用官方 `/user/balance` 的 `topped_up_balance`，并按 native currency 显示。
-- **Grok/xAI source**：本地 context 仅读取 `~/.grok/sessions/**/signals.json` 中的数值元数据，不读取 `auth.json`/token/prompt/response。另有一项默认关闭的 EXPERIMENTAL/UNOFFICIAL OAuth 周用量功能，仅在明确同意后，才从固定路径 `~/.grok/auth.json` 读取所选 access token 与过期时间，用于一次固定 billing 请求；token 仅保留在内存中，从不显示、记录、存储、诊断或 export。手动周用量优先。
-- **Manual fallback 与 stale 标记**：没有 API key 或请求失败时，也会清楚标出数据可信度。
-- **低余额提醒**：当 topped-up balance 不高于 $5 时可以触发提醒。
-- **Privacy-first export**：JSON/CSV export 不包含 secret、API key、webhook、chat ID、raw prompt/response 或 local file path。
-
----
-
-## Provider 支持
-
-### Claude Code
-
-- Statusline JSON 与 local project JSONL fallback。
-- 解析 5 小时 / 每周 rate limit、context window、token、model 和 cost metadata。
-
-### Codex
-
-1. **Codex Limit Hints Connector**：只有用户明确开启时，才按顺序向本地 `codex app-server` 发送不含 `jsonrpc` 字段的 JSONL `initialize`、`initialized`、`account/rateLimits/read`。TokenPilot 不直接读取 Codex access token。
-2. **Manual Limit Snapshot / `/status` parse**：根据用户输入推算 5h / weekly 值。
-3. **Local Activity Beta**：实验性读取 local session JSONL 中的 token_count 类 row。
-
-### Antigravity CLI / 旧版 Gemini telemetry
-
-- 默认读取 `~/Library/Application Support/TokenPilot/antigravity-statusline.json` 中的 Antigravity `statusLine` bridge output。
-- 在 Settings → Setup Guide → **Connect Antigravity CLI** 安装 bridge，重启或重新打开 Antigravity CLI 后运行任意 prompt，JSON 就会更新。
-- 保存的只有 model、context-window input/output total、current usage token count、percentage 等 allowlist metadata。不会保存 prompt/response、email、cwd/workspace 或 provider auth material。
-- 旧版 Gemini source 只继续支持 `~/.gemini/telemetry.log`。
-
-### DeepSeek
-
-- 只有在 Settings 中明确保存 API key 后，才请求 `https://api.deepseek.com/user/balance`。
-- 显示值为 `balance_infos[].topped_up_balance`。非 USD currency 会按原 currency 显示。
-- API key 保存在 TokenPilot-owned Keychain item 中，不会被 export。
-- 请求失败时显示最后一次成功值的 stale 状态，或显示用户启用的 manual fallback。
-
-### Grok / xAI source
-
-TokenPilot 的 **本地 context** 路径只从以下文件读取数值本地 context 元数据：
-
-```text
-~/.grok/sessions/**/signals.json
-```
-
-该本地 context 功能不会读取 `auth.json`、OAuth token、prompt、response 或 provider billing/subscription 数据。Grok 菜单栏本地值为剩余 context（`100 - contextWindowUsage`），不是 provider quota，因此不可与 provider quota 或 API billing 比较。
-
-**另有**一项默认关闭的 **EXPERIMENTAL / UNOFFICIAL** OAuth 周用量功能，仅在明确同意后，才从固定路径 `~/.grok/auth.json` 读取所选 access token 与过期时间，发起一次固定的周 billing 请求，token 仅保留在内存中，从不显示、记录、存储、诊断或 export。手动周用量优先于 experimental OAuth 展示。
-
----
-
-## Build / Test
+## 快速安装
 
 ```bash
-swift test
-
-make bundle
-open build/TokenPilot.app
+brew install --cask eowlsdh/tap/tokenpilot
 ```
 
-产物：
+安装后即可同时使用 **`TokenPilot.app`** 与命令行工具 **`tokenpilot`**（`tokenpilot summary`、`tokenpilot statusline`、`tokenpilot blocks --watch`）。  
+也可通过 `make bundle && open build/TokenPilot.app` 从源码构建（同时生成 `build/TokenPilot.zip`）。
 
-```text
-build/TokenPilot.app
-build/TokenPilot.zip
+---
+
+## 为什么选择 TokenPilot？
+
+| 特性对比 | TokenPilot | CodexBar | ccusage |
+|---|---|---|---|
+| **零 Cookie / 无需账号登录** | ✅ 默认仅读取本地元数据与可选官方 API | 含浏览器会话选项 | ✅ 本地 JSONL |
+| **原生 macOS 菜单栏 + Bento 界面** | ✅ 纯 Swift / SwiftUI / Liquid Glass | ✅ Swift 菜单栏 | ❌ 仅 CLI |
+| **置顶悬浮 HUD (`⌘⇧M`) + `⌘K` 面板** | ✅ 内置 | 弹窗为主 | ❌ 仅 CLI |
+| **内置 CLI (`statusline` / `blocks --watch`)** | ✅ 单二进制一体集成 | 独立 CLI | ✅ CLI 工具 |
+| **支持 12 个主流 AI 编程工具** | ✅ Claude, Codex, Antigravity, opencode, Kiro, Command Code, Grok, JetBrains, DeepSeek, MiniMax, Z.ai, OpenRouter | 主流助手 | Claude Code / Codex |
+| **内置 5 种语言 + X/Threads 分享卡片** | ✅ EN / KO / JA / ZH-Hans / ZH-Hant | EN | EN |
+
+---
+
+## 核心界面与功能
+
+- **菜单栏双行指标**：在菜单栏以独立或合并形式显示剩余百分比，支持宽度档位与迷你趋势条。
+- **Bento 概览**：主视觉 Hero 卡片（剩余额度、重置倒计时、消耗速率与预计耗尽时间）+ 可点击切换焦点的双列提供方 Bento 卡片 + 快捷栏（`迷你 HUD` / `分享卡片` / `复制摘要`）。
+- **历史统计与分享卡片**：7 天/月度/小时/5 小时区块趋势、12 周热力图、月底支出与缓存节省预测、模型/项目分布、JSON/CSV 导出以及隐私脱敏的 PNG 分享卡片。
+- **命令行工具**：`tokenpilot summary`、`tokenpilot statusline`、`tokenpilot blocks --watch`、`tokenpilot export --format json|csv`。
+
+---
+
+## 支持的 Provider 与隐私边界
+
+TokenPilot 仅处理 **用量元数据**，不会读取 prompt/response 正文、浏览器 Cookie 或任意 Keychain 项。默认不收集 Provider 认证材料；唯一例外是默认关闭的 EXPERIMENTAL/UNOFFICIAL Grok OAuth 周用量功能。
+
+- **Claude Code**：Statusline JSON + 本地项目 JSONL。
+- **Codex**：显式开启的 Limit Hints Connector、手动 `/status` 估算、本地 JSONL。
+- **Antigravity CLI / 旧版 Gemini telemetry**：读取 `~/Library/Application Support/TokenPilot/antigravity-statusline.json` 与 `~/.gemini/telemetry.log`。
+- **DeepSeek / MiniMax / Z.ai / OpenRouter**：使用用户保存在 Keychain 中的 API key 请求官方端点（DeepSeek 调用 `/user/balance` 并按原币种展示 `topped_up_balance`）。
+- **Grok / xAI**：本地 context 路径仅读取 `~/.grok/sessions/**/signals.json` 的数值元数据（`100 - contextWindowUsage`），不读取 `auth.json` 或 OAuth token；仅在用户明确同意开启实验性周用量功能时，才会从固定路径 `~/.grok/auth.json` 内存读取一次用于 billing 请求。
+- **opencode / Kiro / Command Code / JetBrains**：只读解析本地会话库 `opencode.db`、Kiro 额度、本地 JSONL 与 IDE 缓存。
+
+## 构建与测试
+
+```bash
+make build-strict
+make test
+make bundle
 ```

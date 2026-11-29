@@ -159,7 +159,7 @@ struct CockpitArcGauge: View {
 
 // MARK: - Precision Segmented Bar
 
-/// Clean capsule telemetry bar with smooth fill and VoiceOver support.
+/// Clean capsule telemetry bar with two-stop luminance gradient and leading-edge highlight.
 struct CockpitSegmentedBar: View {
     let percent: Int
     let color: Color
@@ -168,6 +168,7 @@ struct CockpitSegmentedBar: View {
     let accessibilityLabel: String
     let accessibilityValue: String
 
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tokenPilotSemanticPalette) private var palette
     @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.tokenPilotReduceMotionOverride) private var reduceMotionOverride
@@ -189,7 +190,21 @@ struct CockpitSegmentedBar: View {
                     .fill(palette.surface(.progressTrack))
 
                 Capsule()
-                    .fill(color)
+                    .fill(
+                        LinearGradient(
+                            colors: [color.opacity(0.76), color],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    )
+                    .overlay(alignment: .trailing) {
+                        if clampedFraction > 0.02 {
+                            Capsule()
+                                .fill(Color.white.opacity(colorScheme == .dark ? 0.55 : 0.65))
+                                .frame(width: 2)
+                                .padding(.vertical, 0.5)
+                        }
+                    }
                     .frame(width: fillWidth)
                     .animation(reduceMotion ? nil : .easeOut(duration: 0.25), value: clampedFraction)
 
@@ -697,7 +712,7 @@ struct CockpitTokenCompositionBar: View {
             }
             .frame(height: 7)
 
-            HStack(spacing: TokenPilotDesign.Spacing.md) {
+            HStack(spacing: TokenPilotDesign.Spacing.sm) {
                 legendItem(label: inputLabel, count: inputTokens, color: palette.status(.goal))
                 legendItem(label: outputLabel, count: outputTokens, color: palette.status(.calm))
                 legendItem(label: cacheLabel, count: cacheTokens, color: cacheColor)
@@ -723,6 +738,7 @@ struct CockpitTokenCompositionBar: View {
                 .font(TokenPilotDesign.Typography.micro)
                 .foregroundStyle(palette.text(.tertiary))
                 .lineLimit(1)
+                .minimumScaleFactor(0.75)
 
             Text("\(TokenPilotFormatters.compactNumber(count)) \(percentString(for: count))")
                 .font(TokenPilotDesign.Typography.metricSmall)

@@ -93,7 +93,8 @@ struct HistoryUsageSummaryCard: View {
                 ], frameless: true)
 
                 if let coverageStart = model.historyCoverageStart {
-                    let coverageText = String(format: model.t("Stored history begins %@. Earlier activity is not in these totals."), coverageStart.formatted(.dateTime.month().day().hour().minute()))
+                    let coverageTimestamp = LocalizedDateLabels.dayAndTime(for: coverageStart, language: model.settings.localization.language)
+                    let coverageText = String(format: model.t("Stored history begins %@. Earlier activity is not in these totals."), coverageTimestamp)
                     Label(coverageText, systemImage: "clock.arrow.circlepath")
                         .font(TokenPilotDesign.Typography.micro)
                         .foregroundStyle(palette.text(.tertiary))

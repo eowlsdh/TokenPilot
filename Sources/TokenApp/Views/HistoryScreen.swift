@@ -795,12 +795,15 @@ private struct HistoryTrendBar: View {
             GeometryReader { geometry in
                 VStack(spacing: 2) {
                     Spacer(minLength: 0)
-                    if isPeak || isHovered {
-                        Circle()
-                            .fill(barTopColor)
-                            .frame(width: 4, height: 4)
+                    if (isPeak || isHovered) && bar.tokens > 0 {
+                        Text(TokenPilotFormatters.compactNumber(bar.tokens))
+                            .font(.system(size: 8.5, weight: .semibold, design: .monospaced))
+                            .monospacedDigit()
+                            .foregroundStyle(palette.text(.primary))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                     }
-                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    RoundedRectangle(cornerRadius: 5, style: .continuous)
                         .fill(
                             LinearGradient(
                                 colors: [barTopColor, barBottomColor],
@@ -808,7 +811,7 @@ private struct HistoryTrendBar: View {
                                 endPoint: .bottom
                             )
                         )
-                        .frame(height: max(geometry.size.height * fillRatio, bar.tokens > 0 ? 4 : 1.5))
+                        .frame(height: max((geometry.size.height - ((isPeak || isHovered) && bar.tokens > 0 ? 12 : 0)) * fillRatio, bar.tokens > 0 ? 4 : 1.5))
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -834,12 +837,12 @@ private struct HistoryTrendBar: View {
 
     private var barTopColor: Color {
         if isHovered { return palette.status(.calm) }
-        return isPeak ? palette.status(.calm) : palette.status(.goal).opacity(0.75)
+        return isPeak ? palette.status(.calm).opacity(0.95) : palette.status(.goal).opacity(0.75)
     }
 
     private var barBottomColor: Color {
-        if isHovered { return palette.status(.calm).opacity(0.55) }
-        return isPeak ? palette.status(.calm).opacity(0.52) : palette.status(.trust).opacity(0.32)
+        if isHovered { return palette.status(.calm).opacity(0.50) }
+        return isPeak ? palette.status(.calm).opacity(0.50) : palette.status(.trust).opacity(0.32)
     }
 }
 

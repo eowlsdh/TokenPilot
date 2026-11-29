@@ -158,6 +158,15 @@ struct SettingsScreen: View {
                     .padding(.leading, 12)
                 }
 
+                if !isStandaloneWindow {
+                    HStack(spacing: 6) {
+                        quickJumpButton(title: model.t("Sources"), systemImage: "externaldrive", targetID: "settings-sources", expandKey: "source")
+                        quickJumpButton(title: model.t("Notifications"), systemImage: "bell", targetID: "settings-alerts", expandKey: "notifications")
+                        quickJumpButton(title: model.t("General"), systemImage: "gearshape", targetID: "settings-general", expandKey: "general")
+                        quickJumpButton(title: model.t("Privacy"), systemImage: "lock.shield", targetID: "settings-privacy", expandKey: "privacy")
+                    }
+                }
+
                 TokenPilotSeparator()
 
                 VStack(alignment: .leading, spacing: TokenPilotDesign.Spacing.sm) {
@@ -173,6 +182,44 @@ struct SettingsScreen: View {
                 }
             }
         }
+    }
+
+    private func quickJumpButton(
+        title: String,
+        systemImage: String,
+        targetID: String,
+        expandKey: String
+    ) -> some View {
+        Button {
+            remembered(expandKey).wrappedValue = true
+            withAnimation(.easeInOut(duration: 0.22)) {
+                scrollPosition.scrollTo(id: targetID, anchor: .top)
+            }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: systemImage)
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .accessibilityHidden(true)
+                Text(title)
+                    .font(TokenPilotDesign.Typography.micro)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+            }
+            .foregroundStyle(palette.text(.secondary))
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .frame(maxWidth: .infinity)
+            .background(
+                Capsule()
+                    .fill(colorScheme == .dark ? Color.white.opacity(0.05) : Color.black.opacity(0.04))
+            )
+            .overlay(
+                Capsule()
+                    .stroke(palette.borderColor().opacity(0.5), lineWidth: palette.borderWidth())
+            )
+        }
+        .buttonStyle(.plain)
+        .focusable()
     }
 
     private func compactSummaryColumn(
@@ -384,6 +431,7 @@ struct SettingsScreen: View {
                 }
             }
         }
+        .id("settings-general")
     }
 
     private static let refreshIntervalPresets: [RefreshIntervalPreset] = [
@@ -494,6 +542,7 @@ struct SettingsScreen: View {
                 }
             }
         }
+        .id("settings-sources")
     }
 
     @ViewBuilder
@@ -1500,6 +1549,7 @@ struct SettingsScreen: View {
                 }
             }
         }
+        .id("settings-alerts")
     }
 
     private var telegramSettings: some View {
@@ -1898,6 +1948,7 @@ struct SettingsScreen: View {
                 .foregroundStyle(TokenPilotDesign.status(.goal))
             }
         }
+        .id("settings-privacy")
     }
 
     private var runtimeRecoveryBanner: some View {
