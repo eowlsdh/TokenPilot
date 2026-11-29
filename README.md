@@ -28,6 +28,14 @@ brew install --cask eowlsdh/tap/tokenpilot
 
 This installs both **`TokenPilot.app`** and the bundled **`tokenpilot`** CLI (`tokenpilot summary`, `tokenpilot statusline`, `tokenpilot blocks --watch`).
 
+> **Ad-hoc build note:** until the notarized build ships, Homebrew marks the app as quarantined. If `tokenpilot` hangs or opens the app instead of printing output, verify the SHA-256 and clear the attribute:
+>
+> ```bash
+> xattr -dr com.apple.quarantine "/Applications/TokenPilot.app"
+> ```
+>
+> A notarized release will not need this.
+
 ### GitHub Releases / Source
 
 - **Release ZIP**: Download `TokenPilot.zip` from [GitHub Releases](https://github.com/eowlsdh/TokenPilot/releases), unzip, and open `TokenPilot.app`. (If macOS Gatekeeper prompts on an ad-hoc signed build, right-click the app and choose **Open**.)

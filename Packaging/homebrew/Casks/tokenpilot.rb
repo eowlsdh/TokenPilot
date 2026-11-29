@@ -28,6 +28,9 @@ cask "tokenpilot" do
     or remove the quarantine attribute only if you verified the SHA-256 checksum:
       xattr -dr com.apple.quarantine "#{appdir}/TokenPilot.app"
 
+    If `tokenpilot` hangs or opens the app instead of printing output, the bundle is still
+    quarantined; run the xattr command above after verifying the checksum.
+
     The bundled CLI is available as `tokenpilot` (for example: `tokenpilot summary`, `tokenpilot statusline`).
   EOS
 end

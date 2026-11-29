@@ -26,6 +26,14 @@ brew install --cask eowlsdh/tap/tokenpilot
 安装后即可同时使用 **`TokenPilot.app`** 与命令行工具 **`tokenpilot`**（`tokenpilot summary`、`tokenpilot statusline`、`tokenpilot blocks --watch`）。  
 也可通过 `make bundle && open build/TokenPilot.app` 从源码构建（同时生成 `build/TokenPilot.zip`）。
 
+> **ad-hoc 构建提示：** 在 notarized 构建发布前，Homebrew 会给应用添加 quarantine 属性。如果 `tokenpilot` 卡住或打开应用而不输出，请先核对 SHA-256，再移除该属性：
+>
+> ```bash
+> xattr -dr com.apple.quarantine "/Applications/TokenPilot.app"
+> ```
+>
+> notarized 版本不需要此步骤。
+
 ---
 
 ## 不是对比表，而是适用范围

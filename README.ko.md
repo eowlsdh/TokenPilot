@@ -29,6 +29,14 @@ brew install --cask eowlsdh/tap/tokenpilot
 
 메뉴바 앱(`TokenPilot.app`)과 터미널 CLI(`tokenpilot`)가 한 번에 설치됩니다.
 
+> **ad-hoc 빌드 안내:** notarized 빌드가 나오기 전까지 Homebrew는 앱에 quarantine 속성을 붙입니다. `tokenpilot`이 멈추거나 출력 대신 앱을 열면 SHA-256을 확인한 뒤 속성을 제거하세요.
+>
+> ```bash
+> xattr -dr com.apple.quarantine "/Applications/TokenPilot.app"
+> ```
+>
+> notarized 릴리스에서는 필요하지 않습니다.
+
 ### GitHub Releases / 소스 빌드
 
 - **Release ZIP**: [GitHub Releases](https://github.com/eowlsdh/TokenPilot/releases)에서 `TokenPilot.zip`을 받아 압축 해제 후 `TokenPilot.app`을 실행합니다. (ad-hoc 서명 빌드에서 Gatekeeper 경고가 뜨면 우클릭 → **열기(Open)** 선택)
