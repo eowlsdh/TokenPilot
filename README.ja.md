@@ -28,16 +28,15 @@ brew install --cask eowlsdh/tap/tokenpilot
 
 ---
 
-## TokenPilot が選ばれる理由
+## 比較表ではなく適用範囲
 
-| 機能 | TokenPilot | CodexBar | ccusage |
-|---|---|---|---|
-| **Zero-cookie / アカウント不要の既定動作** | ✅ ローカルメタデータ＋任意 API | Cookie 連携オプション | ✅ ローカル JSONL |
-| **ネイティブ macOS メニューバー＋ベント UI** | ✅ 純粋 Swift / SwiftUI | ✅ Swift メニューバー | ❌ CLI のみ |
-| **フローティング HUD (`⌘⇧M`) ＋ `⌘K` パレット** | ✅ 内蔵 | ポップオーバー中心 | ❌ CLI のみ |
-| **内蔵 CLI (`statusline` / `blocks --watch`)** | ✅ 単一バイナリに統合 | 別 CLI | ✅ CLI ツール |
-| **12 種類の AI エージェント対応** | ✅ Claude, Codex, Antigravity, opencode, Kiro, Command Code, Grok, JetBrains, DeepSeek, MiniMax, Z.ai, OpenRouter | 主要エージェント | Claude Code / Codex |
-| **5 言語対応 ＋ シェアカード出力** | ✅ EN / KO / JA / ZH-Hans / ZH-Hant | EN | EN |
+TokenPilot は全プロバイダーを集めるダッシュボードではなく、狭く明確なツールです。
+
+- **構造としてローカル優先。** 既定では各ツールがすでに書き出す使用量メタデータと、ユーザーが明示的に有効化した公式 API だけを読みます。ブラウザ Cookie は読みません。プロンプト本文・レスポンス本文は抽出・保存・表示・エクスポートしません。別途、既定 OFF の実験的 OAuth プローブだけが、明示的な同意後にプロバイダーの認証情報ファイルを読みます。
+- **ラベルを混ぜない。** プロバイダーが報告したクォータ、ローカル活動、手動入力、推定値は別物として表示します。ローカル活動を公式の残量として提示しません。
+- **プロバイダー数より検証済みの範囲。** ここにある 12 個のアダプターはテストで end-to-end に検証している範囲です。CodexBar は 100 以上のプロバイダーと macOS 14+ に対応し、ccusage と codeburn は成熟したクロスプラットフォーム CLI です。網羅性や Windows/Linux を優先するなら、それらを使ってください。
+
+TokenPilot のニッチは、それらが一緒には提供しない組み合わせです。ネイティブで zero-cookie な macOS メニューバーアプリと読み取り専用 CLI を 1 つのバイナリで提供し、プライバシー境界を明示します。
 
 ---
 
@@ -52,7 +51,7 @@ brew install --cask eowlsdh/tap/tokenpilot
 
 ## Provider 対応とプライバシー境界
 
-TokenPilot は **使用量メタデータ** のみを扱い、プロンプト本文・レスポンス本文・ブラウザ Cookie・任意の Keychain 項目は読みません。Provider auth 素材は既定では収集せず、唯一の例外は既定 OFF の EXPERIMENTAL/UNOFFICIAL Grok OAuth 週間機能です。
+TokenPilot は **使用量メタデータ** のみを扱い、プロンプト本文・レスポンス本文は抽出・保存・表示・エクスポートせず、ブラウザ Cookie と任意の Keychain 項目は読みません。Provider auth 素材は既定では収集せず、唯一の例外は既定 OFF の EXPERIMENTAL/UNOFFICIAL Grok OAuth 週間機能です。
 
 - **Claude Code**: Statusline JSON とローカル JSONL fallback。
 - **Codex**: 明示的 ON の Limit Hints Connector、手動 `/status` 推定、ローカル JSONL。

@@ -42,17 +42,15 @@ brew install --cask eowlsdh/tap/tokenpilot
 
 ---
 
-## 왜 TokenPilot인가?
+## 비교표가 아니라 적용 범위
 
-| 비교 항목 | TokenPilot | CodexBar | ccusage |
-|---|---|---|---|
-| **Zero-cookie / 계정 로그인 불필요** | ✅ 로컬 메타데이터 & 선택 API만 사용 | 웹 세션/쿠키 경로 포함 | ✅ 로컬 JSONL |
-| **네이티브 macOS 메뉴바 + 벤토 UI** | ✅ 순수 Swift / SwiftUI / Liquid Glass | ✅ Swift 메뉴바 | ❌ CLI 전용 |
-| **플로팅 HUD (`⌘⇧M`) + 커맨드 팔레트 (`⌘K`)** | ✅ 내장 | 팝오버 중심 | ❌ CLI 전용 |
-| **단일 바이너리 CLI (`statusline`, `blocks --watch`)** | ✅ 앱에 내장 | 별도 CLI | ✅ CLI 중심 |
-| **12개 AI 코딩 도구 기본 지원** | ✅ Claude, Codex, Antigravity, opencode, Kiro, Command Code, Grok, JetBrains, DeepSeek, MiniMax, Z.ai, OpenRouter | 주요 도구 | Claude Code, Codex 중심 |
-| **서드파티 의존성 0개** | ✅ Apple 프레임워크만 사용 | 외부 의존성 포함 | Node / npm / Rust |
-| **5개 국어 + X/Threads 공유 카드** | ✅ 한/영/일/중(간/번) 기본 내장 | 영어 중심 | 영어 중심 |
+TokenPilot은 모든 provider를 모으는 대시보드가 아니라, 좁고 명확한 도구입니다.
+
+- **구조적으로 로컬 우선.** 기본적으로 각 도구가 이미 남기는 사용량 메타데이터와, 사용자가 명시적으로 켠 공식 API만 읽습니다. 브라우저 쿠키는 읽지 않으며, 프롬프트/응답 본문은 추출·저장·표시·내보내기하지 않습니다. 별도로 기본 OFF인 실험적 OAuth 프로브만 명시적 동의 후 provider 자격 증명 파일을 읽습니다.
+- **라벨을 섞지 않음.** provider가 보고한 한도, 로컬 활동, 수동 입력, 추정치는 서로 다른 것으로 표시됩니다. 로컬 활동을 공식 잔여 한도처럼 보여주지 않습니다.
+- **provider 수보다 검증된 표면.** 여기 있는 12개 어댑터는 테스트가 끝까지 검증하는 범위입니다. CodexBar는 100개 이상의 provider와 macOS 14+를 지원하고, ccusage와 codeburn은 성숙한 크로스 플랫폼 CLI입니다. 범위나 Windows/Linux가 우선이면 그쪽이 맞습니다.
+
+TokenPilot의 틈새는 그들이 함께 제공하지 않는 조합입니다. 네이티브 zero-cookie macOS 메뉴바 앱과 읽기 전용 CLI를 하나의 바이너리로 제공하고, 프라이버시 경계를 명시합니다.
 
 ---
 
@@ -68,7 +66,7 @@ brew install --cask eowlsdh/tap/tokenpilot
 
 ## Provider 지원 및 신뢰 경계
 
-TokenPilot은 사용량 **메타데이터** 중심으로 동작합니다. 프롬프트/응답 본문, 브라우저 쿠키, 임의 Keychain 항목은 읽지 않습니다. Provider auth 자료는 기본적으로 수집하지 않으며, 유일한 예외는 기본 OFF 상태인 EXPERIMENTAL/UNOFFICIAL Grok OAuth 주간 기능입니다.
+TokenPilot은 사용량 **메타데이터** 중심으로 동작합니다. 프롬프트/응답 본문은 추출·저장·표시·내보내기하지 않고, 브라우저 쿠키와 임의 Keychain 항목은 읽지 않습니다. Provider auth 자료는 기본적으로 수집하지 않으며, 유일한 예외는 기본 OFF 상태인 EXPERIMENTAL/UNOFFICIAL Grok OAuth 주간 기능입니다.
 
 - **Claude Code**: statusline JSON + 로컬 프로젝트 JSONL fallback (5시간/주간 rate limit, 컨텍스트, 토큰/비용).
 - **Codex**: opt-in `codex app-server` 한도 힌트 → 수동 `/status` 스냅샷 → 로컬 활동 JSONL(`EXPERIMENTAL`, official web quota 아님).
@@ -81,7 +79,7 @@ TokenPilot은 사용량 **메타데이터** 중심으로 동작합니다. 프롬
 
 ## Privacy / Security 경계
 
-- **읽지 않음**: 브라우저 쿠키, 프롬프트/응답 본문, 타 앱 Keychain 항목, 로컬 context 경로에서의 `auth.json`, Codex auth 파일.
+- **읽거나 보관하지 않음**: 브라우저 쿠키, 프롬프트/응답 본문(추출·저장·표시·내보내기 없음), 타 앱 Keychain 항목, 로컬 context 경로에서의 `auth.json`, Codex auth 파일.
 - **외부 전송**: 기본값 없음. 사용자가 켠 DeepSeek/MiniMax/Z.ai/OpenRouter 공식 API 및 Telegram/Discord 알림만 전송하며, `export`/`statusline`에는 경로·시크릿·웹훅이 절대 포함되지 않습니다. 상세 내용은 [docs/PRIVACY.md](docs/PRIVACY.md)와 [SECURITY.md](SECURITY.md) 참고.
 
 ---

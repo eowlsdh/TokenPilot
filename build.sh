@@ -138,9 +138,14 @@ if ! command -v codesign >/dev/null 2>&1; then
     echo "⚠️  codesign을 찾지 못해 서명을 건너뜁니다."
 else
     SIGN_IDENTITY="${TOKENPILOT_SIGN_IDENTITY:-}"
+    SIGN_IDENTITY_KIND=""
+    AVAILABLE_IDENTITIES=""
 
-    if [ -z "$SIGN_IDENTITY" ] && command -v security >/dev/null 2>&1; then
+    if command -v security >/dev/null 2>&1; then
         AVAILABLE_IDENTITIES="$(security find-identity -v -p codesigning 2>/dev/null || true)"
+    fi
+
+    if [ -z "$SIGN_IDENTITY" ] && [ -n "$AVAILABLE_IDENTITIES" ]; then
         # Developer ID를 우선 사용하고(배포 가능), 없으면 Apple Development를 사용합니다.
         # grep은 매치 실패 시 exit 1이므로 `set -o pipefail` 아래에서 스크립트를 중단시킵니다.
         # `|| true`로 실패를 흡수해야 첫 패턴이 없을 때도 다음 패턴을 계속 탐색합니다.
@@ -151,9 +156,23 @@ else
                 | sed -E 's/^[[:space:]]*[0-9]+\)[[:space:]]*([0-9A-F]{40}).*/\1/' || true)"
             if [ -n "$candidate" ]; then
                 SIGN_IDENTITY="$candidate"
+                SIGN_IDENTITY_KIND="$pattern"
                 break
             fi
         done
+    fi
+
+    # An explicitly supplied identity may be a hash or a full name. Resolve its kind so a
+    # Developer ID still gets the secure timestamp notarization requires.
+    if [ -n "$SIGN_IDENTITY" ] && [ -z "$SIGN_IDENTITY_KIND" ] && [ -n "$AVAILABLE_IDENTITIES" ]; then
+        SIGN_IDENTITY_NAME="$(printf '%s\n' "$AVAILABLE_IDENTITIES" \
+            | grep -F "$SIGN_IDENTITY" \
+            | head -1 \
+            | sed -E 's/.*"(.*)"/\1/' || true)"
+        case "$SIGN_IDENTITY_NAME" in
+            "Developer ID Application"*) SIGN_IDENTITY_KIND="Developer ID Application" ;;
+            "Apple Development"*) SIGN_IDENTITY_KIND="Apple Development" ;;
+        esac
     fi
 
     # Entitlements are selectable so the sandboxed App Store configuration can be built and tested
@@ -165,7 +184,16 @@ else
         echo "   entitlements: $(basename "$ENTITLEMENTS_FILE")"
     fi
 
-    if [ -n "$SIGN_IDENTITY" ] && codesign --force --deep --options runtime --timestamp=none \
+    # Notarization requires a secure timestamp on the Developer ID signature. Local Apple
+    # Development builds keep --timestamp=none so an offline machine can still build. When the
+    # identity is supplied explicitly, set TOKENPILOT_SECURE_TIMESTAMP=1 for a release build.
+    SIGN_TIMESTAMP_ARGS=(--timestamp=none)
+    if [ "$SIGN_IDENTITY_KIND" = "Developer ID Application" ] \
+        || [ "${TOKENPILOT_SECURE_TIMESTAMP:-0}" = "1" ]; then
+        SIGN_TIMESTAMP_ARGS=(--timestamp)
+    fi
+
+    if [ -n "$SIGN_IDENTITY" ] && codesign --force --deep --options runtime "${SIGN_TIMESTAMP_ARGS[@]}" \
         "${ENTITLEMENTS_ARGS[@]}" --sign "$SIGN_IDENTITY" "$APP_DIR" 2>/dev/null; then
         SIGN_AUTHORITY="$(codesign -dvvv "$APP_DIR" 2>&1 | grep '^Authority=' | head -1 | cut -d= -f2-)"
         SIGN_TEAM="$(codesign -dvvv "$APP_DIR" 2>&1 | grep '^TeamIdentifier=' | head -1 | cut -d= -f2-)"

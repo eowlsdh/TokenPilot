@@ -12,7 +12,7 @@ cask "tokenpilot" do
     strategy :github_latest
   end
 
-  depends_on macos: ">= :sequoia"
+  depends_on macos: :sequoia
 
   app "TokenPilot.app"
   binary "#{appdir}/TokenPilot.app/Contents/MacOS/TokenMonitor", target: "tokenpilot"

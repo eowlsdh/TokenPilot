@@ -49,17 +49,15 @@ This installs both **`TokenPilot.app`** and the bundled **`tokenpilot`** CLI (`t
 
 AI coding assistants hide quotas in different places. TokenPilot brings them into a native macOS menu bar strip (`CODEX 77% · CLAUDE 42%`), an at-a-glance Bento popover, an always-on-top Floating HUD (`⌘⇧M`), a `⌘K` command palette, and a terminal CLI — **with zero third-party packages and zero browser-cookie scraping**.
 
-### Honest Comparison
+### Scope, not a scoreboard
 
-| Capability | TokenPilot | CodexBar | ccusage |
-|---|---|---|---|
-| **Zero-cookie / zero-account default** | ✅ Local metadata & opt-in APIs only | Cookie/web-session options | ✅ Local JSONL files |
-| **Native macOS menu bar + Bento UI** | ✅ Pure Swift / SwiftUI / Liquid Glass | ✅ Swift macOS menu bar | ❌ CLI only |
-| **Always-on-top Floating HUD + `⌘K`** | ✅ Built-in (`⌘⇧M`, `⌘K`) | Menu bar popover | ❌ CLI only |
-| **Built-in CLI (`statusline` / `blocks --watch`)** | ✅ Included in the same binary | Companion CLI | ✅ Core CLI tool |
-| **12 AI coding agents out of the box** | ✅ Claude, Codex, Antigravity, opencode, Kiro, Command Code, Grok, JetBrains, DeepSeek, MiniMax, Z.ai, OpenRouter | Major agents | Claude Code & Codex |
-| **Zero third-party dependencies** | ✅ Pure Apple frameworks | External deps | Node / npm / Rust |
-| **Built-in 5 languages + X/Threads Share Card** | ✅ EN / KO / JA / ZH-Hans / ZH-Hant | EN | EN |
+TokenPilot is deliberately narrower than an all-provider dashboard:
+
+- **Local-first by construction.** By default it reads only usage metadata the tools already write, plus official APIs you explicitly enable. It never reads browser cookies and never extracts, stores, displays, logs, or exports prompt or response text; the separate default-off experimental OAuth probes can read a provider credential file only after explicit consent.
+- **Honest labels.** Provider-reported quota, local activity, manual values, and estimates are shown as different things. Local activity is never presented as official remaining quota.
+- **Tested surface over raw provider count.** The 12 adapters here are covered end to end by the test suite. CodexBar covers 100+ providers and macOS 14+; ccusage and codeburn are mature cross-platform CLIs. If breadth or Windows/Linux is your priority, use them.
+
+TokenPilot's niche is the combination they do not offer: a native, zero-cookie macOS menu bar app and a read-only CLI in one binary, with an explicit privacy boundary.
 
 ---
 
@@ -107,7 +105,7 @@ tokenpilot export --format csv --period today --out usage.csv
 
 ## Supported Providers & Trust Boundaries
 
-TokenPilot reads **usage metadata** from local files and explicitly configured sources. It does **not** read prompts, responses, or browser cookies. Provider auth material is not collected by default; the only exception is the separate default-off EXPERIMENTAL/UNOFFICIAL Grok OAuth weekly feature described below.
+TokenPilot reads **usage metadata** from local files and explicitly configured sources. It does **not** read browser cookies, and it never extracts, stores, displays, logs, or exports prompt or response text. Provider auth material is not collected by default; the only exception is the separate default-off EXPERIMENTAL/UNOFFICIAL Grok OAuth weekly feature described below.
 
 | Provider | Data Source | Trust Level |
 |---|---|---|
@@ -163,10 +161,10 @@ Release copy must stay evidence-bound: do not claim notarization, App Store avai
 
 ## Privacy
 
-| ✅ Reads | ❌ Never reads / never keeps |
+| ✅ Reads | ❌ Never extracts / stores / displays / exports |
 |----------|------------------------------|
 | Claude statusline JSON | Browser cookies |
-| Antigravity statusLine JSON bridge / Gemini `telemetry.log` | Raw prompts or responses |
+| Antigravity statusLine JSON bridge / Gemini `telemetry.log` | Raw prompt or response text |
 | User-entered Codex / DeepSeek values | Exported secrets or webhooks |
 | User-saved Keychain API keys (`TokenPilot` item) | Other apps' Keychain items |
 | Grok numeric local context (`~/.grok/sessions/**/signals.json`) | Grok prompts/responses or `auth.json` on local-context path |

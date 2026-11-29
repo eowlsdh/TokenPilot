@@ -28,16 +28,15 @@ brew install --cask eowlsdh/tap/tokenpilot
 
 ---
 
-## 为什么选择 TokenPilot？
+## 不是对比表，而是适用范围
 
-| 特性对比 | TokenPilot | CodexBar | ccusage |
-|---|---|---|---|
-| **零 Cookie / 无需账号登录** | ✅ 默认仅读取本地元数据与可选官方 API | 含浏览器会话选项 | ✅ 本地 JSONL |
-| **原生 macOS 菜单栏 + Bento 界面** | ✅ 纯 Swift / SwiftUI / Liquid Glass | ✅ Swift 菜单栏 | ❌ 仅 CLI |
-| **置顶悬浮 HUD (`⌘⇧M`) + `⌘K` 面板** | ✅ 内置 | 弹窗为主 | ❌ 仅 CLI |
-| **内置 CLI (`statusline` / `blocks --watch`)** | ✅ 单二进制一体集成 | 独立 CLI | ✅ CLI 工具 |
-| **支持 12 个主流 AI 编程工具** | ✅ Claude, Codex, Antigravity, opencode, Kiro, Command Code, Grok, JetBrains, DeepSeek, MiniMax, Z.ai, OpenRouter | 主流助手 | Claude Code / Codex |
-| **内置 5 种语言 + X/Threads 分享卡片** | ✅ EN / KO / JA / ZH-Hans / ZH-Hant | EN | EN |
+TokenPilot 不是汇集所有 provider 的仪表盘，而是一个范围明确的小工具。
+
+- **结构上本地优先。** 默认只读取各工具已经写出的用量元数据，以及用户显式启用的官方 API。不读取浏览器 Cookie；prompt/response 正文不会被提取、存储、显示或导出；只有单独默认关闭的实验性 OAuth 探针在获得明确同意后，才会读取 provider 凭据文件。
+- **不混用标签。** provider 上报的配额、本地活动、手动输入和估算值分别显示。不会把本地活动当作官方剩余额度。
+- **重验证范围，不重 provider 数量。** 这里的 12 个适配器都经过端到端测试。CodexBar 支持 100+ provider 和 macOS 14+；ccusage 与 codeburn 是成熟的跨平台 CLI。如果你优先考虑覆盖范围或 Windows/Linux，请用它们。
+
+TokenPilot 的定位是它们没有同时提供的组合：一个原生、zero-cookie 的 macOS 菜单栏应用和一个只读 CLI，打包在同一个二进制里，并明确隐私边界。
 
 ---
 
@@ -52,7 +51,7 @@ brew install --cask eowlsdh/tap/tokenpilot
 
 ## 支持的 Provider 与隐私边界
 
-TokenPilot 仅处理 **用量元数据**，不会读取 prompt/response 正文、浏览器 Cookie 或任意 Keychain 项。默认不收集 Provider 认证材料；唯一例外是默认关闭的 EXPERIMENTAL/UNOFFICIAL Grok OAuth 周用量功能。
+TokenPilot 仅处理 **用量元数据**，不会提取、存储、显示或导出 prompt/response 正文，也不会读取浏览器 Cookie 或任意 Keychain 项。默认不收集 Provider 认证材料；唯一例外是默认关闭的 EXPERIMENTAL/UNOFFICIAL Grok OAuth 周用量功能。
 
 - **Claude Code**：Statusline JSON + 本地项目 JSONL。
 - **Codex**：显式开启的 Limit Hints Connector、手动 `/status` 估算、本地 JSONL。
