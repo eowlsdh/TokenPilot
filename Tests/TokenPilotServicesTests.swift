@@ -2681,7 +2681,14 @@ final class TokenPilotServicesTests: XCTestCase {
 
     func testCLISummaryPeriodSelectsWindow() throws {
         let calendar = Calendar.current
-        let now = Date()
+        // Fixed mid-month timestamp: six days ago stays in the same month, so the
+        // thisMonth assertion does not depend on the real calendar date.
+        var components = DateComponents()
+        components.year = 2026
+        components.month = 8
+        components.day = 10
+        components.hour = 12
+        let now = try XCTUnwrap(calendar.date(from: components))
         // Six days ago sits at the inclusive edge of the last7Days window.
         let sixDaysAgo = calendar.date(byAdding: .day, value: -6, to: now)!
         let events = [
