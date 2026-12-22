@@ -24,8 +24,9 @@ cask "tokenpilot" do
   ]
 
   caveats <<~EOS
-    If macOS Gatekeeper warns on an ad-hoc signed build, right-click TokenPilot.app and choose Open,
-    or remove the quarantine attribute only if you verified the SHA-256 checksum:
+    If macOS blocks the first launch, the build is ad-hoc signed and not notarized. Open
+    System Settings > Privacy & Security, scroll down, and click Open Anyway, or remove the
+    quarantine attribute only if you verified the SHA-256 checksum:
       xattr -dr com.apple.quarantine "#{appdir}/TokenPilot.app"
 
     If `tokenpilot` hangs or opens the app instead of printing output, the bundle is still

@@ -40,7 +40,7 @@ This installs both **`TokenPilot.app`** and the bundled **`tokenpilot`** CLI (`t
 
 ### GitHub Releases / Source
 
-- **Release ZIP**: Download `TokenPilot.zip` from [GitHub Releases](https://github.com/eowlsdh/TokenPilot/releases), unzip, and open `TokenPilot.app`. (If macOS Gatekeeper prompts on an ad-hoc signed build, right-click the app and choose **Open**.)
+- **Release ZIP**: Download `TokenPilot.zip` from [GitHub Releases](https://github.com/eowlsdh/TokenPilot/releases), unzip, and open `TokenPilot.app`. (The ad-hoc signed build is not notarized, so macOS blocks the first launch. Open it once, then go to **System Settings → Privacy & Security**, scroll down, and click **Open Anyway**.)
 - **Build from Source**:
   ```bash
   git clone https://github.com/eowlsdh/TokenPilot.git

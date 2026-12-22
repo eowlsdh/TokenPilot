@@ -149,7 +149,7 @@ jobs:
           if [ "${{ steps.signing.outputs.notarized }}" = "true" ]; then
             TRUST_NOTE="Signed with Apple Developer ID and notarized."
           else
-            TRUST_NOTE="Standard GitHub-built macOS archive (ad-hoc signed; right-click TokenPilot.app -> Open on first launch if Gatekeeper prompts)."
+            TRUST_NOTE="Standard GitHub-built macOS archive (ad-hoc signed, not notarized; if macOS blocks the first launch, click Open Anyway in System Settings > Privacy & Security)."
           fi
 
           cat > "$RUNNER_TEMP/release-notes.md" <<EOF
