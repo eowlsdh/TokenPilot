@@ -58,7 +58,7 @@
 
 ## Apple Developer / App Store 상태
 
-- 이 Mac의 빌드는 이미 Apple 개발자 팀으로 서명돼 있다: `codesign` TeamIdentifier (값 생략).
+- 이 Mac의 빌드는 이미 Apple 개발자 팀으로 서명돼 있다: `codesign`에 TeamIdentifier가 나온다(값은 적지 않는다).
   (앱 번들은 ad-hoc이 아니라 실제 서명이다.)
 - App Store용 자산은 이미 있다: `Resources/TokenPilot-AppStore.entitlements`
   (app-sandbox, user-selected read-only, network client), `Resources/PrivacyInfo.xcprivacy`,
