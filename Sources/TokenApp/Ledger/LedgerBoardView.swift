@@ -441,7 +441,7 @@ struct LedgerProviderRow: View {
                     Spacer(minLength: 0)
                     if let short = worst.shortPace() {
                         LedgerChip(
-                            text: LedgerL10n.text(short == .holds ? "pace.short.holds" : (short == .tight ? "pace.short.tight" : "pace.short.risk"), language),
+                            text: LedgerL10n.text(short == .holds ? "pace.short.holds" : "pace.short.risk", language),
                             tone: short == .holds ? nil : LedgerPalette.warning(scheme)
                         )
                     }

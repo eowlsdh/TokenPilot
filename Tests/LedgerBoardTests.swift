@@ -31,7 +31,6 @@ final class LedgerBoardTests: XCTestCase {
             source: .providerReported,
             pace: emptyInHours.map {
                 LedgerPaceInfo(
-                    zone: .hot,
                     estimatedExhaustionAt: now.addingTimeInterval($0 * 3600),
                     hoursUntilExhaustion: $0,
                     hoursUntilReset: resetInHours ?? 0,
@@ -176,6 +175,30 @@ final class LedgerBoardTests: XCTestCase {
                 let window = try XCTUnwrap(board([reading], enabled: [.codex]).providers.first?.windows.first)
                 XCTAssertEqual(window.source, expected, "\(authority) \(stability) after \(age)s")
                 XCTAssertEqual(window.freshness, age == 0 ? .fresh : .stale, "age still shows, separately")
+            }
+        }
+    }
+
+    /// Five-hour window, two hours left, so three have passed. 51% used is on course to end with a
+    /// third of the rest unspent, and the board warned that it would run out.
+    func testPaceCopyMatchesTheProjection() throws {
+        let cases: [(used: Int, ratio: Double, runsOut: Bool)] = [(31, 0.3, false), (51, 0.7, false), (64, 1.2, true)]
+        for (used, ratio, runsOut) in cases {
+            let reading = try assessment(.codex, window: "primary", durationMinutes: 300, used: used, resetInHours: 2)
+            let zone = try XCTUnwrap(CapacityPaceService().pacingZone(observation: reading.observation, now: now))
+            XCTAssertEqual(zone.burnRatio, ratio, accuracy: 0.02)
+
+            let window = try XCTUnwrap(board([reading], enabled: [.codex]).binding)
+            XCTAssertEqual(window.shortPace(), runsOut ? .risk : .holds, "ratio \(ratio)")
+            for language in [TokenPilotLanguage.ko, .en] {
+                let sentence = try XCTUnwrap(window.paceSentence(language: language, now: now))
+                if runsOut {
+                    let left = TokenPilotFormatters.compactRemainingTime(until: try XCTUnwrap(window.pace).estimatedExhaustionAt, now: now, language: language)
+                    XCTAssertEqual(sentence, LedgerL10n.format("pace.runsOut", language, left))
+                } else {
+                    XCTAssertEqual(sentence, LedgerL10n.text("pace.holds", language), "ratio \(ratio)")
+                }
+                XCTAssertTrue(sentence.contains(language == .ko ? "(추정)" : "(est.)"), "a projection says it is one")
             }
         }
     }

@@ -26,7 +26,6 @@ public enum LedgerSource: Equatable, Sendable {
 }
 
 public struct LedgerPaceInfo: Equatable, Sendable {
-    public let zone: CapacityPacingZone
     public let estimatedExhaustionAt: Date
     public let hoursUntilExhaustion: Double
     public let hoursUntilReset: Double
@@ -181,9 +180,7 @@ public struct LedgerBoard: Sendable {
         let paceService = CapacityPaceService()
         var pace: LedgerPaceInfo?
         if let projection = paceService.projection(observation: observation, now: now) {
-            let zone = paceService.pacingZone(observation: observation, now: now)?.zone ?? .safe
             pace = LedgerPaceInfo(
-                zone: zone,
                 estimatedExhaustionAt: projection.estimatedExhaustionAt,
                 hoursUntilExhaustion: projection.hoursUntilExhaustion,
                 hoursUntilReset: max(observation.resetAt?.timeIntervalSince(now) ?? 0, 0) / 3600,
@@ -360,16 +357,14 @@ extension LedgerWindow {
             let eta = TokenPilotFormatters.compactRemainingTime(until: pace.estimatedExhaustionAt, now: now, language: language)
             return LedgerL10n.format("pace.runsOut", language, eta)
         }
-        if pace.zone == .steady || pace.zone == .hot {
-            return LedgerL10n.text("pace.tight", language)
-        }
         return LedgerL10n.text("pace.holds", language)
     }
 
     /// Two-or-three syllable verdict for the collapsed row; the full sentence lives in the detail.
+    /// Either the window lasts until its reset or it does not; anything between would be a warning
+    /// the projection does not support.
     public enum ShortPace: Equatable, Sendable {
         case holds
-        case tight
         case risk
     }
 
@@ -377,7 +372,6 @@ extension LedgerWindow {
         if remainingPercent == 0 { return .risk }
         guard let pace else { return nil }
         if let resetAt, pace.exhaustsBeforeReset(resetAt: resetAt) { return .risk }
-        if pace.zone == .steady || pace.zone == .hot { return .tight }
         return .holds
     }
 
