@@ -63,6 +63,8 @@ DeepSeek 잔액, MiniMax, ProviderStatus 등). `URLRequest(url:)`의 기본 타�
      동시성 스레드 풀이 차고 앱 전체가 멈춘다(수정 전 코드로 돌린 테스트에서 실제로 멈췄다).
    - 해당 provider는 `refreshTimeout` capacity error로 보고되고, 나머지 provider는 정상 반환.
    - 테스트용으로 `adapterDeadlineSeconds`를 주입할 수 있게 했다(기본 20초).
+   - 2026-12-22 M1-05에서 승인 창의 반복을 줄였다. 읽은 키와 거부를 앱 종료까지 기억하고, 저장 여부 표시는
+     키를 읽지 않는 조회로 바꿨다. 키마다 실행당 첫 승인 창은 여전히 뜬다(이유는 `docs/PLAN.md` M1-05).
 3. **파일 감시 refresh 하한 15초** — `WakeRefreshGate.shouldRefresh(..., minimumInterval: 15)`로
    에이전트 로그가 쏟아질 때의 refresh/재렌더 폭주를 막는다.
 4. **팝오버 열 때 최신화** — 마지막 refresh가 20초보다 오래됐으면 팝오버가 열릴 때 백그라운드 refresh.

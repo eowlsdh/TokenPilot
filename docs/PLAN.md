@@ -74,12 +74,13 @@
 - **수용 기준**: T(`RefreshDeadlineTests/testAStillBlockedAdapterIsNotStartedAgain`). 차단 중 두 번째 갱신에서 호출 횟수 1, 차단이 풀린 뒤 세 번째 갱신에서 2.
 - **선행**: M1-03 · **위험**: 표시를 못 지우면 그 공급자가 영구히 멈춘다. 해제 경로를 위 테스트로 고정한다.
 
-### M1-05 자동 갱신의 키체인 조회를 비대화형으로 · M
-- **목표**: 백그라운드 갱신이 키체인 승인 창을 띄우거나 기다리지 않는다(F4).
-- **파일**: `TokenPilotServices.swift`(`KeychainService`), `DataSourceAdapters.swift`, `BenchmarkAdapters.swift`, `Tests/KeychainInteractionTests.swift`(신규)
-- **접근**: `KeychainBackend` 읽기에 상호작용 허용 여부를 추가하고, DeepSeek·MiniMax·Z.ai·OpenRouter 어댑터는 허용하지 않음으로 부른다. 승인이 필요하면 오류 코드 `keychainInteractionRequired`로 돌려준다. 사용자가 직접 누른 저장·확인은 지금처럼 허용한다. 어댑터에는 이미 `KeychainService` 주입 지점이 있다.
-- **수용 기준**: T(`KeychainInteractionTests`). 스파이 백엔드로 네 어댑터의 읽기가 모두 비대화형임을, 승인 필요 상태가 위 오류 코드가 됨을 단언한다.
-- **선행**: M1-04 · **위험**: **확인 필요** — ad-hoc 서명 앱의 로그인 키체인 승인 창이 이 옵션으로 실제로 막히는지는 Apple 문서와 실기(HG-001)로 확인한다. 폐기 예정 API는 경고를 오류로 보는 빌드를 깬다. 막지 못해도 M1-03·04가 갱신을 보호한다.
+### M1-05 키체인 승인 창을 실행당 한 번만 · M
+- **목표(변경됨)**: 처음 계획은 "백그라운드 갱신이 승인 창을 띄우지 않는다"였다. 2026-12-22 구현 중 폐기되지 않은 API로는 할 수 없다고 판단해, 같은 키를 앱 실행당 한 번만 묻는 것으로 줄였다.
+- **근거**: Apple이 공개한 Security 소스(`libsecurity_keychain`의 `SecItem.cpp`, `Globals.cpp`)를 읽었다. 파일 기반 로그인 키체인 경로에는 `kSecUseAuthenticationContext`를 처리하는 코드가 없고, 승인 창 여부는 프로세스 전역 스위치(`SecKeychainSetUserInteractionAllowed`, macOS 10.10에서 폐기)만 본다. 공개 소스 기준이며 이 Mac의 macOS에서 실기로 확인하지는 않았다.
+- **파일**: `TokenPilotServices.swift`(`RememberingKeychainBackend`, `KeychainService`), `DataSourceAdapters.swift`, `BenchmarkAdapters.swift`, `DataSourceConnectionService.swift`, `TokenPilotViewModel.swift`, `Tests/KeychainInteractionTests.swift`(신규)
+- **접근**: 읽은 값과 사용자의 거부를 앱 종료까지 메모리에만 기억한다. 저장·삭제하면 잊는다. 저장 여부 표시는 값을 읽지 않는 조회로 바꾼다. 거부한 뒤에는 사용자가 연결 확인이나 알림 테스트를 누를 때만 다시 묻는다. 읽지 못한 키는 "키 필요"가 아니라 오류 코드 `keychainReadFailed`로 알린다.
+- **수용 기준**: T(`KeychainInteractionTests`). 스파이 백엔드로 반복 읽기와 거부 뒤 읽기가 1회임을, 교체·삭제한 키가 다시 쓰이지 않음을, 저장 여부 확인이 읽기 0회임을, 네 어댑터의 읽기 실패가 위 오류 코드가 됨을 단언한다.
+- **선행**: M1-04 · **남은 위험**: 실행마다 키별로 첫 승인 창은 뜬다. 없애려면 업데이트 뒤에도 유지되는 서명이 필요하다. 실기는 HG-001 6번.
 
 ### M1-06 Ledger 파생 로직과 문구 표를 TokenCore로 · M
 - **목표**: 보드 계산을 단위 테스트할 수 있게 한다. 동작은 바꾸지 않는다.
@@ -119,8 +120,8 @@
 ### M1-11 Inspector에서 저장한 DeepSeek 키의 상태 표시 · S
 - **목표**: 새 설정에서 DeepSeek 키를 저장·삭제하면 표시와 삭제 버튼이 바로 바뀐다.
 - **파일**: `Sources/TokenApp/ViewModels/TokenPilotViewModel.swift`, `Tests/LedgerSurfaceTests.swift`
-- **접근**: M1-03 보안 점검 중 발견했다. Inspector가 부르는 `saveAPIKey(for:)`·`deleteAPIKey(for:)`는 DeepSeek에서 `default: break`라 저장 표시를 갱신하지 않는다. DeepSeek이면 기존 `saveDeepSeekAPIKey()`·`deleteDeepSeekAPIKey()`로 넘긴다.
-- **수용 기준**: T(`LedgerSurfaceTests/testDeepSeekKeysTakeTheirOwnPath`). 두 함수 본문이 DeepSeek을 전용 함수로 넘기는지 단언한다.
+- **접근**: M1-03 보안 점검 중 발견했다. Inspector가 부르는 `saveAPIKey(for:)`·`deleteAPIKey(for:)`는 DeepSeek에서 `default: break`라 저장 표시를 갱신하지 않는다. DeepSeek이면 기존 `saveDeepSeekAPIKey()`·`deleteDeepSeekAPIKey()`로 넘긴다. 같은 표시 문제가 하나 더 있다(M1-05 점검에서 발견): MiniMax·Z.ai·OpenRouter는 키가 저장돼 있으면 읽기에 실패해도 연결 상태가 `.connected`다. 마지막 갱신이 `keychainReadFailed`면 연결됨으로 보이지 않게 한다.
+- **수용 기준**: T(`LedgerSurfaceTests/testDeepSeekKeysTakeTheirOwnPath`). 두 함수 본문이 DeepSeek을 전용 함수로 넘기는지, `keychainReadFailed`인 공급자가 연결됨으로 표시되지 않는지 단언한다.
 - **선행**: M1-08 · **위험**: 실제 저장은 키체인이 필요해 HG-001 5번에서 확인한다.
 
 ### G1 — M1 완료 판정
@@ -323,7 +324,7 @@ HG-010~013은 M1-01에서 `docs/HUMAN_GATES.md`로 옮겼다. 정본은 그 표�
 3. ⌘R이 갱신하고 ⌘,가 Inspector를 연다. Inspector가 앞에 있을 때 ⌘,가 빈 창을 열지 않는다(M1-09, M1-10).
 4. Inspector 6개 패널의 토글·선택·입력이 저장되고, 닫았다 열어도 탭과 창 크기가 유지된다.
 5. API 키 저장, 알림 테스트의 결과 메시지가 보인다(M1-08).
-6. 키체인 승인 창을 무시해도 다른 공급자가 계속 갱신된다(M1-03~05).
+6. 키체인 승인 창을 무시해도 다른 공급자가 계속 갱신된다. 창은 키마다 실행당 한 번만 뜨고, 거부하면 카드의 연결 확인을 눌러야 다시 뜬다. 설정을 여는 것만으로는 뜨지 않는다(M1-03~05).
 7. 일반 → 고급의 legacy 설정·History 창이 열리고 버튼이 동작한다(M2-07).
 8. macOS 알림 권한을 새 화면에서 허용할 수 있다(M2-08).
 

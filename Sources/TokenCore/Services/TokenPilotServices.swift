@@ -58,7 +58,24 @@ public struct ProviderRefreshResult: Sendable {
         self.typedErrors = typedErrors
         self.observedAt = observedAt
     }
+
+    /// The key is saved and macOS would not hand it over. Answering "API key required" here sent the
+    /// user off to paste a key that was already there.
+    static func keychainReadFailed(provider: Provider, now: Date) -> ProviderRefreshResult {
+        ProviderRefreshResult(
+            snapshot: ProviderSnapshot(provider: provider, updatedAt: now, confidence: .low, dataSource: .officialUsageAPI, statusMessage: "API key could not be read"),
+            typedErrors: [.keychainReadFailed(provider: provider)],
+            observedAt: now
+        )
+    }
 }
+
+extension CapacityRefreshError {
+    static func keychainReadFailed(provider: Provider) -> CapacityRefreshError {
+        CapacityRefreshError(provider: provider, category: .sourceUnavailable, code: "keychainReadFailed", redactedMessage: "The saved API key could not be read from Keychain. Check the connection to try again.")
+    }
+}
+
 public enum TokenPilotPrivacyRedactor {
     private static let replacements: [(pattern: String, template: String)] = [
         (#"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+"#, "[REDACTED]"),
@@ -2317,7 +2334,107 @@ public enum DiscordError: LocalizedError, Equatable {
 protocol KeychainBackend: Sendable {
     func saveSecret(_ secret: String, service: String, account: String) throws
     func readSecret(service: String, account: String) throws -> String?
+    /// Whether the item exists, without reading it. Only its data is guarded by the access prompt.
+    func containsSecret(service: String, account: String) throws -> Bool
     func deleteSecret(service: String, account: String, ignoreMissing: Bool) throws
+}
+
+/// Remembers, until the app quits, what reading an item led to.
+///
+/// An app whose signature macOS does not recognise (every ad-hoc build, after every update) is
+/// asked about on each read, and "Allow" covers that one read only. Refreshes read every saved key,
+/// so the same question came back every few minutes. Nothing here can stop the first question: the
+/// file-based keychain ignores `kSecUseAuthenticationContext`, and the process-wide switch it does
+/// honour has been deprecated since macOS 10.10.
+final class RememberingKeychainBackend: KeychainBackend {
+    private struct Item: Hashable {
+        let service: String
+        let account: String
+    }
+
+    private enum Outcome {
+        case secret(String)
+        case refused(KeychainError)
+    }
+
+    private struct Memory {
+        var outcomes: [Item: Outcome] = [:]
+        /// Counts saves and deletes, so a read that was waiting on the prompt meanwhile can tell
+        /// that its answer is out of date.
+        var changes = 0
+    }
+
+    private let base: any KeychainBackend
+    private let memory = OSAllocatedUnfairLock(initialState: Memory())
+
+    init(base: any KeychainBackend) {
+        self.base = base
+    }
+
+    func readSecret(service: String, account: String) throws -> String? {
+        let item = Item(service: service, account: account)
+        let (known, changes) = memory.withLock { ($0.outcomes[item], $0.changes) }
+        switch known {
+        case .secret(let secret): return secret
+        case .refused(let error): throw error
+        case nil: break
+        }
+
+        do {
+            guard let secret = try base.readSecret(service: service, account: account) else { return nil }
+            remember(.secret(secret), for: item, ifStillAt: changes)
+            return secret
+        } catch let error as KeychainError where Self.isRefusal(error) {
+            remember(.refused(error), for: item, ifStillAt: changes)
+            throw error
+        }
+    }
+
+    func containsSecret(service: String, account: String) throws -> Bool {
+        let exists = try base.containsSecret(service: service, account: account)
+        if !exists { forget(Item(service: service, account: account)) }
+        return exists
+    }
+
+    func saveSecret(_ secret: String, service: String, account: String) throws {
+        defer { forget(Item(service: service, account: account)) }
+        try base.saveSecret(secret, service: service, account: account)
+    }
+
+    func deleteSecret(service: String, account: String, ignoreMissing: Bool) throws {
+        defer { forget(Item(service: service, account: account)) }
+        try base.deleteSecret(service: service, account: account, ignoreMissing: ignoreMissing)
+    }
+
+    func forgetRefusal(service: String, account: String) {
+        let item = Item(service: service, account: account)
+        memory.withLock { memory in
+            if case .refused = memory.outcomes[item] { memory.outcomes[item] = nil }
+        }
+    }
+
+    private func remember(_ outcome: Outcome, for item: Item, ifStillAt changes: Int) {
+        memory.withLock { memory in
+            guard memory.changes == changes else { return }
+            memory.outcomes[item] = outcome
+        }
+    }
+
+    private func forget(_ item: Item) {
+        memory.withLock { memory in
+            memory.outcomes[item] = nil
+            memory.changes += 1
+        }
+    }
+
+    /// "Deny", and the prompt being dismissed. A locked keychain is not a refusal; it unlocks.
+    private static func isRefusal(_ error: KeychainError) -> Bool {
+        #if canImport(Security)
+        return error == .unhandledStatus(errSecAuthFailed) || error == .unhandledStatus(errSecUserCanceled)
+        #else
+        return false
+        #endif
+    }
 }
 
 private struct SecurityKeychainBackend: KeychainBackend {
@@ -2357,6 +2474,23 @@ private struct SecurityKeychainBackend: KeychainBackend {
         #endif
     }
 
+    func containsSecret(service: String, account: String) throws -> Bool {
+        #if canImport(Security)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        let status = SecItemCopyMatching(query as CFDictionary, nil)
+        if status == errSecItemNotFound { return false }
+        guard status == errSecSuccess else { throw KeychainError.unhandledStatus(status) }
+        return true
+        #else
+        return false
+        #endif
+    }
+
     func deleteSecret(service: String, account: String, ignoreMissing: Bool) throws {
         #if canImport(Security)
         let query: [String: Any] = [
@@ -2376,11 +2510,15 @@ private struct SecurityKeychainBackend: KeychainBackend {
 
 public final class KeychainService: @unchecked Sendable {
     public static let xaiManagementAPIKeyAccount = "xai.managementAPIKey"
+    /// Shared, because the adapters and the settings each make their own service and one answer to
+    /// the prompt has to hold for all of them.
+    private static let systemBackend = RememberingKeychainBackend(base: SecurityKeychainBackend())
+
     private let service: String
     private let backend: any KeychainBackend
 
     public convenience init(service: String = "com.tokenpilot.macos") {
-        self.init(service: service, backend: SecurityKeychainBackend())
+        self.init(service: service, backend: Self.systemBackend)
     }
 
     init(service: String, backend: any KeychainBackend) {
@@ -2394,6 +2532,17 @@ public final class KeychainService: @unchecked Sendable {
 
     public func readSecret(account: String) throws -> String? {
         try backend.readSecret(service: service, account: account)
+    }
+
+    /// Whether a secret is saved. Does not read it, so it never brings up the access prompt.
+    public func containsSecret(account: String) throws -> Bool {
+        try backend.containsSecret(service: service, account: account)
+    }
+
+    /// Lets the next read of this secret ask again after the user refused. For actions the user
+    /// takes, not refreshes. Other refused secrets stay refused.
+    public func forgetRefusedRead(account: String) {
+        (backend as? RememberingKeychainBackend)?.forgetRefusal(service: service, account: account)
     }
 
     public func deleteSecret(account: String) throws {

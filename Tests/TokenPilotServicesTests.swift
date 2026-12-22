@@ -19,6 +19,10 @@ private final class InMemoryKeychainBackend: KeychainBackend, @unchecked Sendabl
         return values[key(service: service, account: account)]
     }
 
+    func containsSecret(service: String, account: String) throws -> Bool {
+        try readSecret(service: service, account: account) != nil
+    }
+
     func deleteSecret(service: String, account: String, ignoreMissing: Bool) throws {
         lock.lock()
         defer { lock.unlock() }

@@ -322,7 +322,7 @@ final class TokenPilotViewModel: ObservableObject {
 
         Task {
             let present = await Task.detached(priority: .utility) {
-                accounts.map { ((try? keychain.readSecret(account: $0)) ?? nil) != nil }
+                accounts.map { (try? keychain.containsSecret(account: $0)) ?? false }
             }.value
 
             publishIfChanged(present[0], to: \.hasSavedTelegramToken)
@@ -2087,6 +2087,11 @@ final class TokenPilotViewModel: ObservableObject {
             bannerMessage = "\(t("Grok Build")): \(sourceStatusText(provider))"
             return
         }
+        if [.deepseek, .minimax, .zai, .openrouter].contains(provider) {
+            // Asked for by the user, so a Keychain prompt they turned down earlier may come up again.
+            keychain.forgetRefusedRead(account: Self.apiKeyAccount(for: provider))
+            await refresh(reason: .manual)
+        }
         let source = await connectionService.check(settings: settings, provider: provider)
         dataSources[provider] = source
         connectionStatus[provider] = sourceStatusText(source)
@@ -2793,6 +2798,7 @@ final class TokenPilotViewModel: ObservableObject {
         if preferringInput, !telegramTokenInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return telegramTokenInput
         }
+        if preferringInput { keychain.forgetRefusedRead(account: Self.telegramTokenAccount) }
         if let saved = try keychain.readSecret(account: Self.telegramTokenAccount) {
             return saved
         }
@@ -2866,6 +2872,7 @@ final class TokenPilotViewModel: ObservableObject {
         if preferringInput, !discordWebhookInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return discordWebhookInput
         }
+        if preferringInput { keychain.forgetRefusedRead(account: Self.discordWebhookAccount) }
         if let saved = try keychain.readSecret(account: Self.discordWebhookAccount) {
             return saved
         }

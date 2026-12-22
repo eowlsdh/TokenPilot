@@ -445,7 +445,7 @@ public final class DataSourceConnectionService: @unchecked Sendable {
         switch provider {
         case .minimax, .zai, .openrouter:
             let account = "\(provider.rawValue).apiKey"
-            return (try? KeychainService().readSecret(account: account))?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false
+            return (try? KeychainService().containsSecret(account: account)) ?? false
         default:
             return false
         }

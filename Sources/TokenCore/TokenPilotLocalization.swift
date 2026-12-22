@@ -54,6 +54,8 @@ public enum TokenPilotLocalizer {
     }
 
     private static let supplementalFallback: [String: [TokenPilotLanguage: String]] = [
+        "API key could not be read": [.en: "API key could not be read", .ko: "API 키를 읽지 못했습니다", .ja: "API キーを読み取れませんでした", .zhHans: "无法读取 API 密钥", .zhHant: "無法讀取 API 金鑰"],
+        "The saved API key could not be read from Keychain. Check the connection to try again.": [.en: "The saved API key could not be read from Keychain. Check the connection to try again.", .ko: "저장된 API 키를 키체인에서 읽지 못했습니다. 연결 확인을 누르면 다시 시도합니다.", .ja: "保存済みの API キーをキーチェーンから読み取れませんでした。接続を確認すると再試行します。", .zhHans: "无法从钥匙串读取已保存的 API 密钥。检查连接即可重试。", .zhHant: "無法從鑰匙圈讀取已儲存的 API 金鑰。檢查連線即可重試。"],
         "Mini HUD": [.en: "Mini HUD", .ko: "미니 HUD", .ja: "ミニ HUD", .zhHans: "迷你 HUD", .zhHant: "迷你 HUD"],
         "Local activity": [.en: "Local activity", .ko: "로컬 활동", .ja: "ローカル活動", .zhHans: "本地活动", .zhHant: "本機活動"],
         "Sources": [.en: "Sources", .ko: "소스", .ja: "ソース", .zhHans: "数据源", .zhHant: "資料來源"],
