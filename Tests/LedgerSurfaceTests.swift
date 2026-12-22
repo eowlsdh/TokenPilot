@@ -123,4 +123,13 @@ final class LedgerSurfaceTests: XCTestCase {
         XCTAssertTrue(banner.contains(".help(message)"), "what the limit cuts off is still readable")
         XCTAssertTrue(banner.contains("AccessibilityNotification.Announcement"))
     }
+
+    /// Which windows an opened row covers is decided and tested in `LedgerProvider.details`.
+    func testTheOpenedRowDrawsEveryWindowAndTheError() throws {
+        let row = try block("struct LedgerProviderRow", in: source("Ledger/LedgerBoardView.swift"))
+        XCTAssertTrue(row.contains("provider.details(binding: binding, now: now)"))
+        XCTAssertTrue(row.contains("provider.errorBesideValue"))
+        XCTAssertFalse(row.contains("percentWindows.dropFirst()"))
+        XCTAssertFalse(row.contains("worst.unusedHint"))
+    }
 }

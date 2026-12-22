@@ -254,6 +254,42 @@ final class LedgerBoardTests: XCTestCase {
         }
     }
 
+    /// Opening a row used to skip the tightest window, look for unused allowance only there, and hide
+    /// an error whenever an older value was still on screen.
+    func testExpandedDetailCoversEveryWindow() throws {
+        let result = board(
+            [
+                try assessment(.codex, window: "primary", durationMinutes: 300, used: 64, resetInHours: 1),
+                try assessment(.codex, window: "secondary", durationMinutes: 10_080, used: 10, resetInHours: 6),
+                try assessment(.claude, window: "five-hour", durationMinutes: 300, used: 90, resetInHours: 2)
+            ],
+            errors: [CapacityRefreshError(provider: .codex, category: .sourceUnavailable, code: "test", redactedMessage: "unavailable")],
+            enabled: [.claude, .codex]
+        )
+        XCTAssertEqual(result.binding?.provider, .claude)
+        let codex = try XCTUnwrap(result.providers.first { $0.provider == .codex })
+        let detail = codex.details(binding: result.binding, now: now)
+        XCTAssertEqual(detail.map(\.window.label), ["5h", "7d"])
+        XCTAssertEqual(detail.map(\.isRowWindow), [true, false], "the row already shows the first number and bar")
+        XCTAssertEqual(detail.map(\.showsPace), [true, true])
+        XCTAssertEqual(detail.map(\.showsUnusedHint), [false, true], "the week has room even though five hours is tighter")
+        XCTAssertEqual(codex.errorBesideValue, "unavailable")
+
+        // The hero has already said it for the binding window, so its row does not say it again.
+        let claude = try XCTUnwrap(result.providers.first { $0.provider == .claude })
+        let bound = claude.details(binding: result.binding, now: now)
+        XCTAssertEqual(bound.map(\.showsPace), [false])
+        XCTAssertEqual(bound.map(\.isEmpty), [true])
+        XCTAssertNil(claude.errorBesideValue)
+
+        // With no value the closed row carries the error, so the detail does not repeat it.
+        let failed = board([], errors: [CapacityRefreshError(provider: .kiro, category: .sourceUnavailable, code: "test", redactedMessage: "unavailable")], enabled: [.kiro])
+        XCTAssertEqual(failed.providers[0].errorMessage, "unavailable")
+        XCTAssertNil(failed.providers[0].errorBesideValue)
+
+        XCTAssertEqual(LedgerL10n.format("board.unusedHint", .en, "6h", 90), "Resets in 6h · 90% unused. Some of it is still there to use.")
+    }
+
     func testASecondSnapshotOfAProviderIsIgnored() {
         let result = board(
             [],

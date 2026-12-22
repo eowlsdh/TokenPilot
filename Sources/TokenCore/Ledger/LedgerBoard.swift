@@ -88,6 +88,35 @@ public struct LedgerProvider: Identifiable, Sendable {
     public var worst: LedgerWindow? { percentWindows.first }
     public var isStale: Bool { snapshot?.isStale ?? (!windows.isEmpty && windows.allSatisfy { $0.freshness == .stale }) }
     public var windows: [LedgerWindow] { percentWindows + valueWindows }
+
+    /// What the opened row adds for each percentage window, tightest first. The hero already gives the
+    /// projection for `binding`, so that window does not repeat it.
+    public func details(binding: LedgerWindow?, now: Date) -> [LedgerWindowDetail] {
+        percentWindows.enumerated().map { index, window in
+            LedgerWindowDetail(
+                window: window,
+                isRowWindow: index == 0,
+                showsPace: window.shortPace() != nil && window.id != binding?.id,
+                showsUnusedHint: window.unusedHint(now: now)
+            )
+        }
+    }
+
+    /// The last refresh failed but an earlier value is still shown. Without a value the closed row
+    /// already carries the error.
+    public var errorBesideValue: String? { worst == nil ? nil : errorMessage }
+}
+
+/// One percentage window in an opened provider row.
+public struct LedgerWindowDetail: Identifiable, Equatable, Sendable {
+    public let window: LedgerWindow
+    /// The closed row above already shows this window's number, bar and reset.
+    public let isRowWindow: Bool
+    public let showsPace: Bool
+    public let showsUnusedHint: Bool
+
+    public var id: String { window.id }
+    public var isEmpty: Bool { isRowWindow && !showsPace && !showsUnusedHint }
 }
 
 public struct LedgerBoard: Sendable {

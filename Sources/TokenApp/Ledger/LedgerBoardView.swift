@@ -199,6 +199,7 @@ struct LedgerRootView: View {
                     ForEach(Array(board.providers.enumerated()), id: \.element.id) { index, provider in
                         LedgerProviderRow(
                             provider: provider,
+                            binding: board.binding,
                             model: model,
                             now: board.now,
                             isExpanded: expanded.contains(provider.provider),
@@ -361,6 +362,7 @@ struct LedgerHeroCard: View {
 struct LedgerProviderRow: View {
     @Environment(\.colorScheme) private var scheme
     let provider: LedgerProvider
+    let binding: LedgerWindow?
     @ObservedObject var model: TokenPilotViewModel
     let now: Date
     let isExpanded: Bool
@@ -473,10 +475,17 @@ struct LedgerProviderRow: View {
     @ViewBuilder
     private var detail: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if provider.percentWindows.count > 1 {
+            if let message = provider.errorBesideValue {
+                Text("\(LedgerL10n.text("board.failed", language)) · \(message)")
+                    .font(LedgerType.label(11))
+                    .foregroundStyle(LedgerPalette.textMuted(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            let details = provider.details(binding: binding, now: now).filter { !$0.isEmpty }
+            if !details.isEmpty {
                 VStack(spacing: 8) {
-                    ForEach(provider.percentWindows.dropFirst()) { window in
-                        LedgerWindowDetailRow(window: window, model: model, now: now)
+                    ForEach(details) { detail in
+                        LedgerWindowDetailRow(detail: detail, model: model, now: now)
                     }
                 }
             }
@@ -506,13 +515,6 @@ struct LedgerProviderRow: View {
                     LedgerSparkline(samples: spark)
                         .frame(height: 26)
                 }
-            }
-            if let worst = provider.worst, worst.unusedHint(now: now), let resetAt = worst.resetAt {
-                let left = TokenPilotFormatters.compactRemainingTime(until: resetAt, now: now, language: language)
-                Text(LedgerL10n.format("board.unusedHint", language, left, worst.remainingPercent ?? 0))
-                    .font(LedgerType.label(11))
-                    .foregroundStyle(LedgerPalette.textMuted(scheme))
-                    .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 6) {
                 if let worst = provider.worst {
@@ -553,43 +555,56 @@ struct LedgerProviderRow: View {
     }
 }
 
-/// One extra window shown inside an expanded provider row.
+/// One window inside an expanded provider row. For the window the row above already shows, only the
+/// lines that row leaves out.
 struct LedgerWindowDetailRow: View {
     @Environment(\.colorScheme) private var scheme
-    let window: LedgerWindow
+    let detail: LedgerWindowDetail
     @ObservedObject var model: TokenPilotViewModel
     let now: Date
 
     private var language: TokenPilotLanguage { model.settings.localization.language }
+    private var window: LedgerWindow { detail.window }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(window.label)
-                    .font(LedgerType.label(11, .semibold))
-                    .foregroundStyle(LedgerPalette.textMuted(scheme))
-                Spacer(minLength: 0)
-                Text("\(window.shownPercent(model.settings.capacityPercentDisplay) ?? 0)%")
-                    .font(LedgerType.number(12, .semibold))
-                    .foregroundStyle(LedgerPalette.risk(window.risk, scheme))
-                if let reset = window.resetText(language: language, now: now) {
-                    Text("· \(reset)")
-                        .font(LedgerType.label(11))
+            if !detail.isRowWindow {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(window.label)
+                        .font(LedgerType.label(11, .semibold))
                         .foregroundStyle(LedgerPalette.textMuted(scheme))
+                    Spacer(minLength: 0)
+                    Text("\(window.shownPercent(model.settings.capacityPercentDisplay) ?? 0)%")
+                        .font(LedgerType.number(12, .semibold))
+                        .foregroundStyle(LedgerPalette.risk(window.risk, scheme))
+                    if let reset = window.resetText(language: language, now: now) {
+                        Text("· \(reset)")
+                            .font(LedgerType.label(11))
+                            .foregroundStyle(LedgerPalette.textMuted(scheme))
+                    }
                 }
+                LedgerBar(
+                    fraction: window.fillFraction(model.settings.capacityPercentDisplay),
+                    elapsedFraction: window.elapsedFraction(now: now),
+                    color: LedgerPalette.risk(window.risk, scheme)
+                )
             }
-            LedgerBar(
-                fraction: window.fillFraction(model.settings.capacityPercentDisplay),
-                elapsedFraction: window.elapsedFraction(now: now),
-                color: LedgerPalette.risk(window.risk, scheme)
-            )
-            if let sentence = window.paceSentence(language: language, now: now) {
-                Text(sentence)
-                    .font(LedgerType.label(11))
-                    .foregroundStyle(LedgerPalette.textMuted(scheme))
-                    .lineLimit(1)
+            if detail.showsPace, let sentence = window.paceSentence(language: language, now: now) {
+                line(sentence)
+            }
+            if detail.showsUnusedHint, let resetAt = window.resetAt {
+                let left = TokenPilotFormatters.compactRemainingTime(until: resetAt, now: now, language: language)
+                line(LedgerL10n.format("board.unusedHint", language, left, window.remainingPercent ?? 0))
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func line(_ text: String) -> some View {
+        Text(text)
+            .font(LedgerType.label(11))
+            .foregroundStyle(LedgerPalette.textMuted(scheme))
+            .fixedSize(horizontal: false, vertical: true)
     }
 }
 
