@@ -78,7 +78,7 @@ submit.
       — app-sandbox, user-selected read-only, and network client all present in the signed bundle.
 - [x] `make build-strict` and `make test` exit 0; `gitleaks` clean on history, worktree, and staged
       diff.
-- [x] Bundle metadata: version 1.0.0 (1), `LSMinimumSystemVersion` 15.0, `LSUIElement`,
+- [x] Bundle metadata: version 1.1.0 (2), `LSMinimumSystemVersion` 15.0, `LSUIElement`,
       `com.tokenpilot.macos`, privacy manifest, icon, and string catalog all present.
 - [ ] The build you submit is signed with the real Team ID.
 - [x] Version and OS floor each have exactly one source (`project.yml`); tests pin that `build.sh`

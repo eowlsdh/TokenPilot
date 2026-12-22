@@ -18,8 +18,6 @@
 
 <sub>Sample data, not a real account.</sub>
 
-> **This page describes the current source code.** The released v1.0.0, which is what Homebrew and the Release ZIP install, still has the earlier tabbed popover. The Ledger board and the Inspector window arrive with the next release. To use them now, [build from source](#github-releases--source).
-
 ---
 
 ## Install in 10 Seconds

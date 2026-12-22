@@ -17,8 +17,6 @@
 
 <sub>图中是示例数据，不是真实账户。应用的中文为机器翻译，尚未经母语者校对。</sub>
 
-> **本页介绍的是当前源码。** 通过 Homebrew 和 Release ZIP 安装的 v1.0.0 仍是带标签页的旧版弹窗。Ledger 面板和 Inspector 窗口会随下一个版本发布。想现在使用，请从源码构建（`make bundle && open build/TokenPilot.app`）。
-
 ---
 
 ## 快速安装
