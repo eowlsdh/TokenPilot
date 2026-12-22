@@ -316,23 +316,6 @@ struct LedgerBanner: View {
     }
 }
 
-/// Section heading in the board: small muted caps-like label + optional trailing count.
-struct LedgerSectionHeader<Trailing: View>: View {
-    @Environment(\.ledgerScheme) private var scheme
-    let title: String
-    @ViewBuilder var trailing: () -> Trailing
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(title)
-                .font(LedgerType.label(11, .semibold))
-                .foregroundStyle(LedgerPalette.textMuted(scheme))
-            Spacer(minLength: 0)
-            trailing()
-        }
-    }
-}
-
 /// Provider mark from the bundled official assets, falling back to an SF Symbol.
 /// Uses the same glyph/tile treatment as the rest of the app so a dark logo never dissolves
 /// into the dark background.

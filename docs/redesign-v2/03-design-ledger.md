@@ -26,17 +26,17 @@ LLM Wiki `design/Design Master`, `design/tokens`, `design/decisions`, `design/co
   숫자의 기본 색은 본문색이고, 30% 미만·리셋 임박 같은 경우에만 상태색을 입힌다.
 - 한국어 문장은 비례폭(SF Pro/시스템), 숫자는 같은 글꼴의 `monospacedDigit()` (`design/decisions`:
   한글에 고정폭 금지, 숫자만 고정폭·정렬). SF Mono는 쓰지 않는다.
-- 큰 숫자는 숫자만 크게, 단위는 작고 muted하게. (`42` 크게 `% 남음` 작게)
+- 큰 숫자는 화면에 하나만 둔다(`42%`). 무엇의 숫자인지는 옆에 본문 크기로 쓴다(`Claude Code 5h 남음`).
 
 ## 3. User Path
 
 1. **메뉴바**: 기존 컴팩트 타이틀(예: `42% · 76%`)을 그대로 읽는다.
 2. **팝오버 (보드)**: 헤더 → **Binding Hero** → provider 표 → 오늘 지표와 링크가 있는 푸터.
 3. **행 클릭**: 그 자리에서 펼쳐져 모든 창·페이스·근거·오늘 사용량을 본다(별도 탭 없음).
-4. **하단 `이력`/`설정`**: Inspector 창(리사이즈 가능)이 열린다. 사이드바:
+4. **하단 `사용량`/`설정`**: Inspector 창(리사이즈 가능)이 열린다. 사이드바:
    사용량 · 공급자 · 알림 · 메뉴바 · 일반 · 개인정보.
-5. 데이터가 없으면: 빈 상태 카드 하나와 "공급자 설정 열기" 버튼. 샘플/목 데이터를 실제 값처럼
-   보여주지 않는다.
+5. 데이터가 없으면: 무엇을 하면 되는지 한 문장과 "공급자 설정 열기" 버튼. 샘플 보기는 개인정보 페이지에서
+   직접 켤 때만 나오고, 헤더에 `MOCK`이, 출처에 "샘플 데이터"가 붙는다.
 
 ## 4. Layout Archetype
 
@@ -58,10 +58,10 @@ LLM Wiki `design/Design Master`, `design/tokens`, `design/decisions`, `design/co
 │ ◆ Codex               5h  36%    7d  67%   │  표 (행 46)
 │   5h · 1시간 뒤 리셋   ▓▓░░│░    ▓▓▓▓│░    │
 │ ──────────────────────────────────────────│
-│ ◆ DeepSeek                  Balance $3.34  │
+│ ◆ DeepSeek                     잔액 $3.34  │
 │ ...                                        │
 ├────────────────────────────────────────────┤
-│ 오늘 3.9K 토큰 $1.42 캐시 10%    이력… 설정 │  푸터 38 (스크롤 밖)
+│ 오늘 3.9K 토큰 $1.42 캐시 10%  사용량  설정 │  푸터 38 (스크롤 밖)
 └────────────────────────────────────────────┘
 ```
 
@@ -75,9 +75,11 @@ LLM Wiki `design/Design Master`, `design/tokens`, `design/decisions`, `design/co
   테두리 칩은 `MOCK`처럼 놓치면 안 되는 표시에만 쓴다. 색만으로 상태를 말하지 않는다(텍스트 병기).
 - **행**: 아이콘 18px, 이름 13 semibold, 보조 11 muted. 44~48px. 클릭하면 펼침(아코디언)이며
   펼친 내용은 같은 행의 배경이 아니라 아래 헤어라인 안에 든다.
-- **버튼**: 텍스트 버튼 또는 1px 테두리. 채워진 강조 버튼은 화면당 최대 하나.
-- **포커스/접근성**: 모든 행은 Button이고 accessibilityLabel에 "provider, window, % 남음, 리셋"을
-  문장으로 담는다. 증가 대비는 시스템 설정을 따른다.
+- **버튼과 컨트롤**: macOS의 버튼·스위치·팝업·세그먼트·입력칸을 그대로 쓴다. 비슷하게 그린 모양은 헤드리스 렌더에만
+  쓴다. 기본 동작 버튼은 화면당 최대 하나.
+- **접근성**: 히어로와 닫힌 행은 VoiceOver에서 각각 한 항목이고, 문장은 `LedgerBoard`가 만든다("Claude Code, 5시간 42% 남음,
+  51분 뒤 리셋, 공급자 보고"). 컨트롤의 라벨은 필수 인자다. 대비 증가를 켜면 글자 7:1, 구분선 3:1 이상으로 바뀌고,
+  동작 줄이기를 켜면 새로고침 아이콘이 돌지 않는다.
 
 ## 6. Anti-Sameness Check
 
@@ -95,43 +97,45 @@ LLM Wiki `design/Design Master`, `design/tokens`, `design/decisions`, `design/co
 
 - `TokenPilotViewModel.capacityAssessments`(+ `capacityPresentations`) : 창별 남은 비율·리셋·위험도·신선도
 - `TokenPilotViewModel.snapshots` : 오늘 토큰·비용·모델·상태 메시지
-- `CapacityPaceService` : 창별 페이스(과속/안정)와 예상 소진 시각 (모두 `est.` 라벨)
+- `CapacityPaceService` : 리셋 전에 바닥나는지와 예상 소진 시각 (모두 `(추정)` 표시)
 - `TokenPilotViewModel.overviewUsage` : 오늘 지표 스트립
 - `limitHistorySamples` : 펼친 상세의 한도 이력 스파크라인
 - 출처 표기: `CapacityAssessment.eligibilityReason` / `observation.authority` / `freshness`
-  → "provider 보고 / 로컬 활동 / 추정 / stale" 짧은 배지.
+  → "공급자 보고 / 로컬 활동 / 추정 / 오래된 값"을 보조 줄의 글자로 쓴다.
 
 ## 8. 구현 위치
 
 - `Sources/TokenApp/Ledger/LedgerTokens.swift` — 색·타이포·간격·공통 뷰
-- `Sources/TokenCore/Ledger/LedgerText.swift` — 새 UI 문구(ko/en)
-- `Sources/TokenCore/Ledger/LedgerBoard.swift` — 화면 모델(바인딩 창 선택, 페이스 계산)
+- `Sources/TokenCore/Ledger/LedgerText.swift` — 새 UI 문구(ko/en/ja/zh-Hans/zh-Hant)
+- `Sources/TokenCore/Ledger/LedgerBoard.swift` — 화면 모델(바인딩 창 선택, 순서, 페이스, 보조 줄, 읽기 문장)
 - `Sources/TokenApp/Ledger/LedgerBoardView.swift` — 팝오버 루트
 - `Sources/TokenApp/Ledger/LedgerInspector.swift` — Inspector 창(사용량/공급자/알림/메뉴바/일반/개인정보)
 - `Sources/TokenApp/Ledger/LedgerDebugRender.swift` — DEBUG 픽스처로 PNG 렌더
-- 기존 `TokenPilotRootView`(3탭)는 팝오버에서 더 이상 쓰지 않는다. 이력·설정 등의 오래된 탭
-  화면은 코드에 남아 있지만 새 동선에서는 열리지 않는다.
+- `Sources/TokenApp/Ledger/LedgerInspectorPanels.swift` — 공급자·알림·메뉴바 페이지
+- 기존 `TokenPilotRootView`(3탭)는 팝오버에서 더 이상 쓰지 않는다. `History`와 `Settings`는 별도 창으로 열린다(9절).
 
 ## 9. 구현 현황 (2026-12-22)
 
 구현 완료:
 
-- 팝오버 `LedgerRootView`(보드) + `LedgerInspectorView`(6개 패널) + 공통 토큰/컨트롤
-  (`LedgerTokens.swift`, `LedgerText.swift`, `LedgerBoard.swift`, `LedgerBoardView.swift`,
-  `LedgerInspector.swift`, `LedgerInspectorPanels.swift`).
-- 바인딩 히어로, 시간 경과 눈금, 페이스 문장/짧은 칩, 미사용 힌트, 오늘 지표, provider 행 확장
-  (모든 창·출처 배지·오늘 사용량·한도 이력 스파크라인), 미사용/실험/브리지 출처 라벨.
-- 메뉴바·상태 아이템 로직, CLI, 알림 엔진, 히스토리 저장소는 기존 TokenCore/ViewModel을 그대로 사용.
-- 이전 화면은 코드에 남아 있다. `History`와 `Settings`는 Inspector → 일반 → "고급"에서 기존 화면으로
-  열 수 있고, `Overview`(Bento)는 새 보드로 완전히 대체되어 도달 경로가 없다.
-- DEBUG 빌드에서 `TokenMonitor --render-ledger <dir> [--light] [--scenario <이름>] [--language <코드>] [--expanded]` 로 보드·Inspector 6개 패널을
-  헤드리스 PNG로 렌더한다(`LedgerDebugRender.swift`). `ImageRenderer`는 `ScrollView`와 AppKit
-  컨트롤을 그리지 못해서, `ledgerHeadless` 환경값이 켜지면 스크롤 컨테이너를 일반 스택으로,
-  스위치·드롭다운·텍스트필드를 SwiftUI 도형 컨트롤로 바꿔 그린다.
-- README 4개 언어의 화면 설명과 `docs/assets/readme-screenshot.png`를 새 렌더로 교체.
+- 팝오버 보드와 Inspector 6개 페이지. 파일은 8절에 있다.
+- 히어로(시간 단위 눈금, 경과 표시, 페이스 문장), 창 두 개를 나란히 보여 주는 표, 행 펼침(나머지 창·출처·오늘 사용량·한도 이력
+  스파크라인), 오늘 지표 푸터, 첫 실행 안내, 샘플 보기.
+- 새 UI 문구 5개 언어. ja·zh-Hans·zh-Hant는 기계 번역이고 원어민 검수를 받지 않았다. 표의 키가 서로 같은지, 모든 키를
+  화면에서 쓰는지를 테스트가 확인한다.
+- VoiceOver 라벨, 대비 증가, 동작 줄이기. 실제 기기에서 듣고 보는 확인은 남아 있다(HG-001).
+- 앱 아이콘(`Scripts/generate-app-icons.swift`). 보드의 눈금과 "지금" 선을 그대로 쓴 벡터 그림이다. 채택 여부는 HG-014.
+- 메뉴바·상태 아이템 로직, CLI, 알림 엔진은 기존 TokenCore/ViewModel을 그대로 사용한다. 히스토리 저장소는 샘플 기록을
+  저장하지 않도록만 고쳤다.
+- 이전 `History`와 `Settings`는 Inspector → 일반 → "고급"에서 별도 창으로 연다. 이전 `Overview`는 새 보드로 대체되어
+  도달 경로가 없다.
+- DEBUG 빌드에서 `TokenMonitor --render-ledger <dir> [--light] [--scenario <이름>] [--language <코드>] [--expanded]` 로 보드와 Inspector를
+  헤드리스 PNG 8장으로 렌더한다(`LedgerDebugRender.swift`). `ImageRenderer`는 `ScrollView`와 AppKit
+  컨트롤을 그리지 못해서, `ledgerHeadless` 환경값이 켜지면 스크롤 없이 전체를 그리고 컨트롤은 비슷한 도형으로 대신한다.
+- README 4개 언어의 화면 설명과 `docs/assets/`의 이미지.
 
-아직 하지 않은 것(갭 분석 3절의 보류 항목과 동일):
+아직 하지 않은 것(결정은 `docs/HUMAN_GATES.md`):
 
-- 새 UI 문구의 ja / zh-Hans / zh-Hant 번역(현재 en 폴백, 기존 카탈로그 문자열은 각 언어 유지).
-- 번다운 "균등 사용선" 차트, 위젯, 노치, 다계정, 스크립트 provider 확장, 자동 업데이트.
-- 이전 Overview(Bento) 코드 삭제와 소스 스캔 테스트 정리(지금은 쓰이지 않는 코드로 남아 있음).
+- 번다운 "균등 사용선" 차트, 위젯, 노치, 다계정, 스크립트 provider 확장, 자동 업데이트(HG-006).
+- "남은 %" 표시에서 경과 눈금을 어디에 둘지(HG-010).
+- 이전 `Overview` 코드 삭제와 그것을 검사하는 소스 스캔 테스트 정리(HG-012).
