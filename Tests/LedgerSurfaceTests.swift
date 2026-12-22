@@ -38,8 +38,13 @@ final class LedgerSurfaceTests: XCTestCase {
         let inspector = try block("struct LedgerInspectorView: View", in: source("Ledger/LedgerInspector.swift"))
         XCTAssertTrue(try block("var body: some View", in: inspector).contains("LedgerBanner(model: model)"))
 
-        let history = try block("private func openLegacyHistoryWindow()", in: source("TokenMonitorApp.swift"))
+        let app = try source("TokenMonitorApp.swift")
+        XCTAssertTrue(try block("private func openLegacyHistoryWindow()", in: app).contains("LegacyHistoryRoot(model: model)"))
+        let history = try block("private struct LegacyHistoryRoot: View", in: app)
         XCTAssertTrue(history.contains("LedgerBanner(model: model)"))
+        // The window is kept, so a language read once when it opened would never change.
+        XCTAssertTrue(history.contains("@ObservedObject var model"))
+        XCTAssertTrue(history.contains(".environment(\\.tokenPilotLanguage, model.settings.localization.language)"))
     }
 
     func testWindowsOpenDeterministically() throws {
@@ -289,6 +294,7 @@ final class LedgerSurfaceTests: XCTestCase {
         let usage = try block("struct LedgerUsagePage", in: inspector)
         XCTAssertTrue(usage.contains("model.historyCoverageStart"))
         XCTAssertTrue(usage.contains("usage.coverage"))
+        XCTAssertTrue(usage.contains("if model.dataSourceMode == .mock"), "sample totals must never look like recorded usage")
 
         let model = try source("ViewModels/TokenPilotViewModel.swift")
         for check in ["private func checkBudgetAlerts()", "private func checkMilestoneNotifications()"] {
@@ -298,6 +304,54 @@ final class LedgerSurfaceTests: XCTestCase {
         let header = try block("private var header: some View", in: try source("Ledger/LedgerBoardView.swift"))
         XCTAssertTrue(header.contains("if model.dataSourceMode == .mock"), "sample values must never look real")
         XCTAssertTrue(header.contains("\"MOCK\""))
+    }
+
+    /// The Inspector's one switch used to set one of the two flags delivery checks. A test message went
+    /// out, and no alert ever did.
+    func testTurningOnAChannelInTheInspectorIsEnoughForDelivery() throws {
+        var settings = AppSettings()
+        settings.globalNotificationsEnabled = true
+        settings.telegram.chatID = "12345"
+        let routing = CapacityAlertRouting(macOS: true, telegram: true, discord: true)
+        func delivers(_ channel: CapacityAlertChannel) -> Bool {
+            CapacityAlertChannelSettings(settings: settings, telegramCredentialPresent: true, discordCredentialPresent: true)
+                .isEnabled(channel, routing: routing)
+        }
+        XCTAssertFalse(delivers(.telegram) || delivers(.discord))
+        settings.telegramAlertsEnabled = true
+        settings.discordAlertsEnabled = true
+        XCTAssertTrue(delivers(.telegram) && delivers(.discord))
+
+        // Half on, from the advanced window: nothing is sent, so the switch has to say off.
+        settings.telegram.isEnabled = false
+        XCTAssertFalse(settings.telegramAlertsEnabled)
+
+        let page = try block("struct LedgerAlertsPage", in: try source("Ledger/LedgerInspectorPanels.swift"))
+        for half in ["telegramNotificationsEnabled", "discordNotificationsEnabled"] {
+            XCTAssertFalse(page.contains(half), "\(half) alone delivers nothing")
+        }
+    }
+
+    /// The History window can be filtered to one provider. Nothing in the Ledger shows that filter, so
+    /// following it made the totals and the trend lines quietly wrong.
+    func testTheLedgerDoesNotFollowTheHistoryWindowsFilter() throws {
+        let usage = try block("struct LedgerUsagePage", in: try source("Ledger/LedgerInspector.swift"))
+        XCTAssertTrue(usage.contains("model.ledgerUsage"))
+        XCTAssertFalse(usage.contains("model.historyUsage"))
+        let board = try source("Ledger/LedgerBoardView.swift")
+        XCTAssertTrue(board.contains("model.ledgerLimitSamples"))
+        XCTAssertFalse(board.contains("model.limitHistorySamples"))
+        let line = try block("struct LedgerSparkline: View", in: board)
+        XCTAssertTrue(line.contains("display.shown("), "the line runs the same way as the number above it")
+    }
+
+    /// A stored interval the picker does not list leaves the control blank.
+    func testBothSettingsScreensOfferTheSameRefreshIntervals() throws {
+        let legacy = try source("Views/SettingsScreen.swift")
+        let page = try block("struct LedgerGeneralPage", in: try source("Ledger/LedgerInspector.swift"))
+        let presets = legacy.components(separatedBy: "RefreshIntervalPreset(seconds: ").dropFirst().compactMap { $0.split(separator: ",").first }
+        XCTAssertFalse(presets.isEmpty)
+        XCTAssertTrue(page.contains("options: [\(presets.joined(separator: ", "))]"))
     }
 
     func testProvidersAreOneTable() throws {

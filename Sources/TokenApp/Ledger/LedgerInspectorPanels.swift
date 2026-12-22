@@ -167,9 +167,9 @@ struct LedgerAlertsPage: View {
                         permissionRow
                     }
                     LedgerDivider()
-                    settingRow(LedgerL10n.text("alerts.telegram", language), \.telegramNotificationsEnabled)
+                    settingRow(LedgerL10n.text("alerts.telegram", language), \.telegramAlertsEnabled)
                     LedgerDivider()
-                    settingRow(LedgerL10n.text("alerts.discord", language), \.discordNotificationsEnabled)
+                    settingRow(LedgerL10n.text("alerts.discord", language), \.discordAlertsEnabled)
                     if model.isAlertsSnoozed {
                         LedgerDivider()
                         LedgerFormRow(title: LedgerL10n.text("alerts.snoozed", language)) {
@@ -179,7 +179,7 @@ struct LedgerAlertsPage: View {
                 }
             }
 
-            if model.settings.telegramNotificationsEnabled {
+            if model.settings.telegramAlertsEnabled {
                 LedgerFormSection(title: "Telegram") {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 6) {
@@ -206,7 +206,7 @@ struct LedgerAlertsPage: View {
                 }
             }
 
-            if model.settings.discordNotificationsEnabled {
+            if model.settings.discordAlertsEnabled {
                 LedgerFormSection(title: "Discord") {
                     HStack(spacing: 6) {
                         LedgerTextField(placeholder: LedgerL10n.text("alerts.discord.webhook", language), text: $model.discordWebhookInput, secure: true)

@@ -125,6 +125,28 @@ final class LedgerBoardTests: XCTestCase {
         XCTAssertEqual(LedgerBoard.countText("?", "count.tokens", .en), "? tokens")
     }
 
+    /// Grok's context and DeepSeek's last known balance come with no evidence. The board used to call
+    /// them "no value", or show the first-run screen when nothing else was connected.
+    func testValuesWithoutEvidenceAreStillShown() throws {
+        let grok = ProviderSnapshot(provider: .xai, updatedAt: now, confidence: .low, dataSource: .localLog, contextWindowUsedPercent: 30)
+        let alone = board([], snapshots: [grok], enabled: [.xai])
+        XCTAssertFalse(alone.needsSetup)
+        XCTAssertNil(alone.binding, "a context window is not a limit")
+        let context = try XCTUnwrap(alone.providers.first?.valueWindows.first)
+        XCTAssertEqual([context.label, context.valueText, context.source.label(.en)], ["Context", "70%", LedgerSource.localActivity.label(.en)])
+        XCTAssertEqual(context.eligibility, .ineligible)
+
+        let cached = ProviderSnapshot(
+            provider: .deepseek, updatedAt: now, confidence: .medium, dataSource: .officialTelemetry, isStale: true,
+            balance: ProviderBalance(currency: "USD", toppedUpBalance: 12)
+        )
+        let failed = CapacityRefreshError(provider: .deepseek, category: .sourceUnavailable, code: "test", redactedMessage: "unavailable")
+        let deepSeek = try XCTUnwrap(board([], snapshots: [cached], errors: [failed], enabled: [.deepseek]).providers.first)
+        XCTAssertEqual(deepSeek.valueWindows.map(\.valueText), [TokenPilotFormatters.cost(12)])
+        XCTAssertEqual(deepSeek.valueWindows.first?.freshness, .stale)
+        XCTAssertEqual(deepSeek.rowCaption(language: .en, now: now).warning, "stale")
+    }
+
     // MARK: - Sample data
 
     /// Sample snapshots carry no evidence, on purpose: nothing about them may reach the history or the
@@ -205,6 +227,17 @@ final class LedgerBoardTests: XCTestCase {
         ].sorted(by: LedgerBoard.isMoreBinding)
 
         XCTAssertEqual(ordered.map(\.id), ["e", "a", "b", "c", "d"])
+    }
+
+    /// Ratios this close used to fall through to the remaining percentage, pair by pair, which put a
+    /// before b, b before c and c before a.
+    func testNearlyEqualProjectionsStillSortConsistently() {
+        let a = window("a", remaining: 10, resetInHours: 10, emptyInHours: 5.0015)
+        let b = window("b", remaining: 20, resetInHours: 10, emptyInHours: 5.0008)
+        let c = window("c", remaining: 30, resetInHours: 10, emptyInHours: 5.0000)
+        for order in [[a, b, c], [c, b, a], [b, a, c]] {
+            XCTAssertEqual(order.sorted(by: LedgerBoard.isMoreBinding).map(\.id), ["c", "b", "a"])
+        }
     }
 
     // MARK: - The board

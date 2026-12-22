@@ -234,6 +234,12 @@ final class KeychainInteractionTests: XCTestCase {
         XCTAssertEqual(shown.status, .permissionDenied)
         XCTAssertEqual(shown.statusMessage, "API key could not be read")
         XCTAssertEqual(shown.connectionDiagnostic().nextAction, .refreshWhenStale, "there is no folder to grant")
+        XCTAssertTrue(shown.connectionDiagnostic().redactedDetail.contains("Keychain"), "macOS refused a key, not a file")
+        for provider in [Provider.minimax, .zai, .openrouter] {
+            let unset = ProviderDataSource(provider: provider, status: .manual).connectionDiagnostic()
+            XCTAssertEqual(unset.nextAction, .enterAPIKey, "\(provider) has no status to paste")
+            XCTAssertFalse(unset.redactedDetail.contains("Codex"), "\(provider)")
+        }
 
         XCTAssertEqual(saved.reflecting([]), saved)
         let another = ProviderDataSource(provider: .zai, status: .connected)

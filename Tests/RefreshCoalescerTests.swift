@@ -70,6 +70,26 @@ final class RefreshCoalescerTests: XCTestCase {
         XCTAssertEqual(log.last, "second returned")
     }
 
+    /// A settings change cancels the refresh the previous one started. The pass queued behind it ran in
+    /// that cancelled task, so every provider answered "cancelled" and the change was never applied.
+    func testAQueuedPassSurvivesTheFirstCallersCancellation() async {
+        let refreshes = RefreshCoalescer()
+        var cancelled: [Bool] = []
+        let first = Task {
+            await refreshes.run {
+                await self.pass()
+                cancelled.append(Task.isCancelled)
+            }
+        }
+        await settle(until: { log == ["start 1"] })
+        await refreshes.run { await self.pass() }
+        first.cancel()
+        await finishPass()
+        await finishPass()
+        await first.value
+        XCTAssertEqual(cancelled, [true, false])
+    }
+
     func testOtherCallersDoNotWaitAndShareOnePass() async {
         let refreshes = RefreshCoalescer()
         let timer = Task { await refreshes.run { await self.pass() } }

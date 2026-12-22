@@ -230,6 +230,9 @@ public struct LedgerBoard: Sendable {
         for sample in snapshots where sample.dataSource == .mock && windowsByProvider[sample.provider] == nil {
             windowsByProvider[sample.provider] = sampleWindows(sample, language: language)
         }
+        for snapshot in snapshots where snapshot.dataSource != .mock && windowsByProvider[snapshot.provider] == nil {
+            windowsByProvider[snapshot.provider] = snapshotWindows(snapshot, percentDisplay: percentDisplay, language: language)
+        }
 
         let snapshotByProvider = Dictionary(snapshots.map { ($0.provider, $0) }, uniquingKeysWith: { first, _ in first })
         let errorByProvider = Dictionary(grouping: errors.filter { $0.category != .disabled }, by: \.provider).compactMapValues { $0.first?.localizedMessage(language) }
@@ -359,6 +362,42 @@ public struct LedgerBoard: Sendable {
         ].compactMap { $0 }
     }
 
+    /// Values that come without evidence: how full Grok's context is, and the last DeepSeek balance after
+    /// a failed request. Neither is a limit, but a row that says "no value" beside them is wrong.
+    private static func snapshotWindows(_ snapshot: ProviderSnapshot, percentDisplay: CapacityPercentDisplay, language: TokenPilotLanguage) -> [LedgerWindow] {
+        func window(_ id: String, kind: CapacitySeriesKind, unit: CapacityUnit, used: Int?, source: LedgerSource, valueText: String) -> LedgerWindow {
+            LedgerWindow(
+                id: "snapshot-\(snapshot.provider.rawValue)-\(id)",
+                provider: snapshot.provider,
+                providerWindowID: id,
+                label: windowName(id, language),
+                seriesUnit: unit,
+                kind: kind,
+                usedPercent: used,
+                remainingPercent: used.map { min(max(100 - $0, 0), 100) },
+                resetAt: nil,
+                durationMinutes: nil,
+                observedAt: snapshot.updatedAt,
+                risk: snapshot.isStale ? .stale : .informational,
+                freshness: snapshot.isStale ? .stale : .fresh,
+                eligibility: .ineligible,
+                source: source,
+                pace: nil,
+                valueText: valueText
+            )
+        }
+        return [
+            snapshot.balance.map {
+                window("balance", kind: .balance, unit: .currency, used: nil, source: snapshot.dataSource == .manual ? .manual : .providerReported,
+                       valueText: moneyText("\($0.toppedUpBalance)", currency: $0.currency))
+            },
+            snapshot.contextWindowUsedPercent.map {
+                window("context", kind: .context, unit: .percent, used: $0, source: .localActivity,
+                       valueText: "\(percentDisplay.shown(remaining: min(max(100 - $0, 0), 100), used: $0))%")
+            }
+        ].compactMap { $0 }
+    }
+
     static func source(assessment: CapacityAssessment) -> LedgerSource {
         // Growing old does not change who said it. A stale assessment only says "stale", so ask again
         // as of the moment the reading was taken.
@@ -421,16 +460,17 @@ public struct LedgerBoard: Sendable {
         LedgerL10n.format(key, language, Int(count).map(TokenPilotFormatters.compactNumber) ?? count)
     }
 
+    private static func moneyText(_ amount: String, currency: String) -> String {
+        guard currency.uppercased() == "USD" else { return "\(currency.uppercased()) \(amount)" }
+        return TokenPilotFormatters.cost(Decimal(string: amount) ?? 0)
+    }
+
     private static func valueText(presentation: CapacityPresentation?, series: CapacitySeriesID, language: TokenPilotLanguage) -> String? {
         guard let data = presentation?.data else { return nil }
         switch series.unit {
         case .currency:
             guard let amount = data["amount"], let currency = data["currency"] else { return nil }
-            let value = Decimal(string: amount) ?? 0
-            if currency.uppercased() == "USD" {
-                return TokenPilotFormatters.cost(value)
-            }
-            return "\(currency.uppercased()) \(amount)"
+            return moneyText(amount, currency: currency)
         case .requestCount:
             return data["count"].map { countText($0, "count.requests", language) }
         case .tokens:
@@ -457,7 +497,7 @@ public struct LedgerBoard: Sendable {
         case 1:
             let lr = ratio(lhs)
             let rr = ratio(rhs)
-            if abs(lr - rr) > 0.0001 { return lr < rr }
+            if lr != rr { return lr < rr }
         default:
             break
         }
@@ -481,7 +521,8 @@ public struct LedgerBoard: Sendable {
 
     private static func ratio(_ window: LedgerWindow) -> Double {
         guard let pace = window.pace else { return .infinity }
-        return pace.hoursUntilExhaustion / max(pace.hoursUntilReset, 0.01)
+        // Rounded rather than compared within a tolerance, which would not be transitive.
+        return (pace.hoursUntilExhaustion / max(pace.hoursUntilReset, 0.01) * 10_000).rounded()
     }
 }
 

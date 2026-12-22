@@ -6,17 +6,20 @@ import TokenCore
 /// without being rebuilt, which would lose its size and anything half typed.
 @MainActor
 final class LedgerInspectorSelection: ObservableObject {
-    @Published var tab: LedgerInspectorTab
+    @Published var tab: LedgerInspectorTab {
+        didSet { if tab != .usage { lastSettingsTab = tab } }
+    }
+    private var lastSettingsTab: LedgerInspectorTab
 
     init(_ tab: LedgerInspectorTab = .usage) {
         self.tab = tab
+        lastSettingsTab = tab == .usage ? .general : tab
     }
 
     /// `.general` is what every "Settings" button asks for, and it returns to the settings page that
     /// was open last. The other pages are asked for by name.
     func open(_ requested: LedgerInspectorTab) {
-        if requested == .general, tab != .usage { return }
-        tab = requested
+        tab = requested == .general ? lastSettingsTab : requested
     }
 }
 
@@ -251,7 +254,7 @@ struct LedgerUsagePage: View {
     @Environment(\.ledgerScheme) private var scheme
 
     private var language: TokenPilotLanguage { model.settings.localization.language }
-    private var usage: AggregatedUsage { model.historyUsage }
+    private var usage: AggregatedUsage { model.ledgerUsage }
 
     private var periodIndex: Int {
         switch model.selectedHistoryPeriod {
@@ -263,10 +266,16 @@ struct LedgerUsagePage: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
-            LedgerPageHeader(
-                title: LedgerL10n.text("tab.usage", language),
-                subtitle: LedgerL10n.text("usage.exportHint", language)
-            )
+            HStack(alignment: .top) {
+                LedgerPageHeader(
+                    title: LedgerL10n.text("tab.usage", language),
+                    subtitle: LedgerL10n.text("usage.exportHint", language)
+                )
+                Spacer(minLength: 12)
+                if model.dataSourceMode == .mock {
+                    LedgerChip(text: "MOCK", tone: LedgerPalette.warning(scheme))
+                }
+            }
 
             LedgerChoiceRow(
                 label: LedgerL10n.text("tab.usage", language),
@@ -489,7 +498,7 @@ struct LedgerGeneralPage: View {
                     LedgerFormRow(title: LedgerL10n.text("general.refreshInterval", language)) {
                         LedgerMenuPicker(
                             label: LedgerL10n.text("general.refreshInterval", language),
-                            options: [30, 60, 120, 300, 900].map { seconds in
+                            options: [30, 60, 120, 300, 600, 900].map { seconds in
                                 (seconds, LedgerL10n.format("general.refreshIntervalValue", language, seconds))
                             },
                             selection: model.settings.refreshIntervalSeconds
@@ -593,8 +602,9 @@ struct LedgerPrivacyPage: View {
                 }
             }
             LedgerButton(title: LedgerL10n.text("privacy.dataFolder", language)) {
-                let url = FileManager.default.homeDirectoryForCurrentUser
-                    .appendingPathComponent("Library/Application Support/TokenPilot", isDirectory: true)
+                let url = FileUsageHistoryStorage.defaultDirectory.deletingLastPathComponent()
+                // Written on the first save. Before that Finder would have nothing to show.
+                try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
                 NSWorkspace.shared.activateFileViewerSelecting([url])
             }
         }

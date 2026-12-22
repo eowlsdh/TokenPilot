@@ -39,6 +39,25 @@ struct TokenMonitorApp: App {
     }
 }
 
+/// Observes the model itself: the window outlives a change of language or percentage display, and values
+/// read once when it opened would stay in the old one.
+private struct LegacyHistoryRoot: View {
+    @ObservedObject var model: TokenPilotViewModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            LedgerBanner(model: model)
+            HistoryScreen(model: model)
+                .padding(16)
+        }
+        .frame(minWidth: 460, maxWidth: .infinity, minHeight: 560, maxHeight: .infinity)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .tokenPilotSemanticPalette()
+        .environment(\.tokenPilotLanguage, model.settings.localization.language)
+        .environment(\.tokenPilotPercentDisplay, model.settings.capacityPercentDisplay)
+    }
+}
+
 private enum TokenPilotCLIRunner {
     static func run(arguments: [String]) async -> Int32 {
         switch TokenPilotCLIService.parse(arguments: arguments) {
@@ -964,7 +983,11 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
     private func configurePopover() {
         popover.behavior = .transient
         // The board says how tall it is, up to its own maximum, and the popover follows.
-        let host = NSHostingController(rootView: LedgerRootView(model: model))
+        let root = LedgerRootView(model: model)
+#if DEBUG
+            .tokenPilotDebugAccessibilityProfile(debugAccessibilityProfile)
+#endif
+        let host = NSHostingController(rootView: root)
         host.sizingOptions = [.preferredContentSize]
         popover.contentViewController = host
     }
@@ -1249,23 +1272,15 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
     /// The pre-Ledger History screen (heatmap, forecast, export, share card) hosted in its own
     /// window as an escape hatch while those tools wait to be redesigned.
     private func openLegacyHistoryWindow() {
+        let title = "TokenPilot — \(model.t("History"))"
         if let window = legacyHistoryWindow {
+            window.title = title
             NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)
             return
         }
-        let root = VStack(spacing: 0) {
-            LedgerBanner(model: model)
-            HistoryScreen(model: model)
-                .padding(16)
-        }
-            .frame(width: 460, height: 640)
-            .background(Color(nsColor: .windowBackgroundColor))
-            .tokenPilotSemanticPalette()
-            .environment(\.tokenPilotLanguage, model.settings.localization.language)
-            .environment(\.tokenPilotPercentDisplay, model.settings.capacityPercentDisplay)
-        let window = NSWindow(contentViewController: NSHostingController(rootView: root))
-        window.title = "TokenPilot — History"
+        let window = NSWindow(contentViewController: NSHostingController(rootView: LegacyHistoryRoot(model: model)))
+        window.title = title
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         window.setContentSize(NSSize(width: 492, height: 672))
         window.minSize = NSSize(width: 460, height: 560)

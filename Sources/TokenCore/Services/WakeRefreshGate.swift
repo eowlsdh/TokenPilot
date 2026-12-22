@@ -24,4 +24,19 @@ public enum WakeRefreshGate {
         guard elapsed >= 0 else { return true }
         return elapsed >= minimumInterval
     }
+
+    /// How long a change seen now has to wait. Dropping it instead would leave the last thing an agent
+    /// wrote before going idle unread until the timer came round.
+    public static func delay(
+        lastRefreshFinishedAt: Date?,
+        now: Date,
+        isRefreshing: Bool,
+        minimumInterval: TimeInterval
+    ) -> TimeInterval {
+        // The running pass may have read this change or not, and will only just have finished.
+        if isRefreshing { return minimumInterval }
+        guard let lastRefreshFinishedAt,
+              !shouldRefresh(lastRefreshFinishedAt: lastRefreshFinishedAt, now: now, minimumInterval: minimumInterval) else { return 0 }
+        return minimumInterval - now.timeIntervalSince(lastRefreshFinishedAt)
+    }
 }

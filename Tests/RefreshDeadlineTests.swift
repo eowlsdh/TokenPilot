@@ -86,7 +86,7 @@ final class RefreshDeadlineTests: XCTestCase {
         XCTAssertTrue(result.snapshots.contains { $0.provider == .codex }, "Healthy providers still report")
         XCTAssertFalse(result.snapshots.contains { $0.provider == .claude })
         XCTAssertTrue(
-            result.capacityErrors.contains { $0.provider == .claude && $0.code == "refreshTimeout" },
+            result.capacityErrors.contains { $0.provider == .claude && $0.code == "refreshTimeout" && $0.category == .timeout },
             "The timed-out provider is reported as an error instead of silently vanishing"
         )
     }
@@ -155,6 +155,19 @@ final class RefreshDeadlineTests: XCTestCase {
         let codes = await refresh.value.capacityErrors.map(\.code)
 
         XCTAssertLessThan(Date().timeIntervalSince(started), 2)
+        XCTAssertEqual(codes, ["refreshCancelled"])
+    }
+
+    /// The same for a call that never looks at cancellation, such as a keychain read behind a prompt.
+    func testCancellingABlockedAdapterIsNotReportedAsATimeout() async {
+        let blocked = GatedRefreshAdapter(provider: .claude)
+        defer { blocked.open(times: 100) }
+        let store = UsageStore(refreshAdapters: [blocked], adapterDeadlineSeconds: 1)
+        let refresh = Task { await store.refresh(settings: AppSettings()) }
+        for _ in 0..<100 where blocked.startCount == 0 { try? await Task.sleep(nanoseconds: 5_000_000) }
+        XCTAssertEqual(blocked.startCount, 1)
+        refresh.cancel()
+        let codes = await refresh.value.capacityErrors.map(\.code)
         XCTAssertEqual(codes, ["refreshCancelled"])
     }
 

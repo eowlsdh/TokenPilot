@@ -84,6 +84,10 @@ final class TokenPilotViewModel: ObservableObject {
     @Published var limitHistorySamples: [ProviderLimitSample] = []
     @Published var overviewUsage = AggregatedUsage(period: .today)
     @Published var historyUsage = AggregatedUsage(period: .today)
+    /// The same for the Ledger, which has no provider filter and must not follow the History window's.
+    @Published var ledgerUsage = AggregatedUsage(period: .today)
+    /// The last seven days of every provider's limits, whatever period History shows.
+    @Published var ledgerLimitSamples: [ProviderLimitSample] = []
     @Published var isRefreshing = false
     @Published var dataSourceMode: DataSourceMode = .disconnected
     @Published var connectionStatus: [Provider: String] = [:]
@@ -202,6 +206,7 @@ final class TokenPilotViewModel: ObservableObject {
     private var lastRefreshFinishedAt: Date?
     private var settingsSaveTask: Task<Void, Never>?
     private var settingsRefreshTask: Task<Void, Never>?
+    private var sourceChangeTask: Task<Void, Never>?
     private var experimentalShutdownTask: Task<Void, Never>?
 #if DEBUG
     private let debugFixtureMode: Bool
@@ -271,6 +276,8 @@ final class TokenPilotViewModel: ObservableObject {
         limitHistorySamples = fixture.limitHistorySamples
         overviewUsage = aggregationService.aggregate(snapshots: fixture.historySnapshots, period: .today)
         historyUsage = aggregationService.aggregate(snapshots: fixture.historySnapshots, period: selectedHistoryPeriod)
+        ledgerUsage = historyUsage
+        ledgerLimitSamples = fixture.limitHistorySamples
         isRefreshing = false
         dataSourceMode = fixture.dataSourceMode
         dataSources = fixture.dataSources
@@ -1318,6 +1325,8 @@ final class TokenPilotViewModel: ObservableObject {
         timer?.invalidate()
         timer = nil
         sourceFileWatcher.stop()
+        sourceChangeTask?.cancel()
+        sourceChangeTask = nil
     }
 
     private func armSourceFileWatcher() {
@@ -1331,12 +1340,20 @@ final class TokenPilotViewModel: ObservableObject {
                 // Agents write logs continuously while they work. Each relevant event used to start
                 // a full pass every 3 seconds (the watcher's own cooldown); a 15-second floor keeps
                 // the board fresh without turning every log line into a refresh + re-render storm.
-                guard WakeRefreshGate.shouldRefresh(
+                // Everything written before the floor shares the one pass that runs at it.
+                guard self.sourceChangeTask == nil else { return }
+                let delay = WakeRefreshGate.delay(
                     lastRefreshFinishedAt: self.lastRefreshFinishedAt,
                     now: Date(),
+                    isRefreshing: self.refreshPasses.isRunning,
                     minimumInterval: 15
-                ) else { return }
-                await self.refresh(reason: .automaticTimer)
+                )
+                self.sourceChangeTask = Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(delay))
+                    guard !Task.isCancelled, let self else { return }
+                    self.sourceChangeTask = nil
+                    await self.refresh(reason: .automaticTimer)
+                }
             }
         }
     }
@@ -1598,13 +1615,13 @@ final class TokenPilotViewModel: ObservableObject {
         if reason == .manual {
             menuBarNow = Date()
         }
-        await refreshPasses.run(waiting: waiting) {
+        await refreshPasses.run(waiting: waiting) { [self] in
             isRefreshing = true
             await performRefreshPass(reason: reason)
             isRefreshing = false
             let now = Date()
             menuBarNow = now
-            lastRefreshFinishedAt = now
+            if !Task.isCancelled { lastRefreshFinishedAt = now }
         }
     }
 
@@ -1612,6 +1629,9 @@ final class TokenPilotViewModel: ObservableObject {
         let settingsAtStart = settings
         let intent = usageRefreshIntent(for: reason)
         let result = await usageStore.refresh(settings: settingsAtStart, intent: intent)
+        // Cancelled to make way for the next settings refresh. What came back is mostly "cancelled", and
+        // showing it would blank the board until that one lands.
+        guard !Task.isCancelled else { return }
 
         snapshots = result.snapshots
         // Presentation-only: never merge into snapshots/capacity/history/export/alerts.
@@ -1904,11 +1924,15 @@ final class TokenPilotViewModel: ObservableObject {
 #if DEBUG
         guard !debugFixtureMode else {
             historyUsage = aggregationService.aggregate(snapshots: scopedSnapshots, period: period)
+            ledgerUsage = aggregationService.aggregate(snapshots: historySnapshots, period: period)
             return
         }
 #endif
         historyUsage = aggregationService.aggregate(snapshots: scopedSnapshots, period: period)
-        let samples = limitHistoryStore.samples(period: period, enabledProviders: Set(settings.enabledProviders))
+        ledgerUsage = activeProviderFilter == nil ? historyUsage : aggregationService.aggregate(snapshots: historySnapshots, period: period)
+        let enabledProviders = Set(settings.enabledProviders)
+        let samples = limitHistoryStore.samples(period: period, enabledProviders: enabledProviders)
+        ledgerLimitSamples = period == .last7Days ? samples : limitHistoryStore.samples(period: .last7Days, enabledProviders: enabledProviders)
         limitHistorySamples = activeProviderFilter.map { filter in
             samples.filter { $0.provider == filter }
         } ?? samples
@@ -2615,6 +2639,7 @@ final class TokenPilotViewModel: ObservableObject {
         )
         dataSources[.deepseek] = source
         connectionStatus[.deepseek] = sourceStatusText(source)
+        scheduleSettingsDrivenRefresh()
     }
 
     func saveDeepSeekAPIKey() {
@@ -2689,6 +2714,8 @@ final class TokenPilotViewModel: ObservableObject {
             dataSources[provider] = await connectionService.check(settings: settings, provider: provider)
             connectionStatus[provider] = sourceStatusText(provider)
         }
+        // A pass that started with the old key may still be running, and would put its error back.
+        scheduleSettingsDrivenRefresh()
     }
 
     func saveAPIKey(for provider: Provider) {

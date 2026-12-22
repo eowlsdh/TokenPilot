@@ -119,6 +119,18 @@ extension AppSettings {
 }
 
 extension AppSettings {
+    /// Delivery needs two flags: the channel is chosen, and the service itself is on. The advanced window
+    /// has a switch for each. The Inspector has one, so it has to stand for both.
+    public var telegramAlertsEnabled: Bool {
+        get { telegramNotificationsEnabled && telegram.isEnabled }
+        set { telegramNotificationsEnabled = newValue; telegram.isEnabled = newValue }
+    }
+
+    public var discordAlertsEnabled: Bool {
+        get { discordNotificationsEnabled && discord.isEnabled }
+        set { discordNotificationsEnabled = newValue; discord.isEnabled = newValue }
+    }
+
     public var claudeUsageProbeEnabled: Bool {
         experimentalUsage.claudeProbeEnabled
     }

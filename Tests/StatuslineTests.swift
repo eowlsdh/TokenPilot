@@ -686,6 +686,20 @@ final class WakeRefreshGateTests: XCTestCase {
         XCTAssertTrue(WakeRefreshGate.shouldRefresh(lastRefreshFinishedAt: now.addingTimeInterval(-3_600), now: now))
     }
 
+    /// The last line an agent writes before it goes idle often lands inside the floor. It was dropped, and
+    /// the board stayed behind until the timer, up to fifteen minutes later.
+    func testAChangeInsideTheFloorWaitsInsteadOfBeingDropped() {
+        let now = Date()
+        func delay(_ age: TimeInterval?, refreshing: Bool = false) -> TimeInterval {
+            WakeRefreshGate.delay(lastRefreshFinishedAt: age.map { now.addingTimeInterval(-$0) }, now: now, isRefreshing: refreshing, minimumInterval: 15)
+        }
+        XCTAssertEqual(delay(5), 10, accuracy: 0.001)
+        XCTAssertEqual(delay(15), 0)
+        XCTAssertEqual(delay(nil), 0)
+        XCTAssertEqual(delay(-120), 0, "the clock moved backwards")
+        XCTAssertEqual(delay(60, refreshing: true), 15, "a pass is about to finish, so this is not a minute old")
+    }
+
     func testRefreshesWhenTheClockMovedBackwards() {
         let now = Date()
         XCTAssertTrue(WakeRefreshGate.shouldRefresh(lastRefreshFinishedAt: now.addingTimeInterval(120), now: now))

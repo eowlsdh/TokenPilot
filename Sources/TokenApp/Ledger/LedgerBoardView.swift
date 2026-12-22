@@ -487,7 +487,7 @@ struct LedgerProviderRow: View {
                     Text(window.label)
                         .font(LedgerType.label(10, .semibold))
                         .foregroundStyle(LedgerPalette.textFaint(scheme))
-                    LedgerSparkline(samples: spark)
+                    LedgerSparkline(samples: spark, display: model.settings.capacityPercentDisplay)
                         .frame(height: 26)
                 }
             }
@@ -512,7 +512,7 @@ struct LedgerProviderRow: View {
 
     private func sparkline(for window: LedgerWindow) -> [ProviderLimitSample]? {
         guard let kind = limitKind(for: window) else { return nil }
-        let samples = model.limitHistorySamples
+        let samples = model.ledgerLimitSamples
             .filter { $0.provider == window.provider && $0.window == kind }
             .sorted { $0.timestamp < $1.timestamp }
         guard samples.count >= 3 else { return nil }
@@ -605,10 +605,11 @@ struct LedgerWindowDetailRow: View {
     }
 }
 
-/// Remaining-percent history for one window, drawn as a plain polyline.
+/// One window's history as a plain polyline, in the same direction as the number and bar above it.
 struct LedgerSparkline: View {
     @Environment(\.ledgerScheme) private var scheme
     let samples: [ProviderLimitSample]
+    let display: CapacityPercentDisplay
 
     var body: some View {
         GeometryReader { geo in
@@ -637,7 +638,8 @@ struct LedgerSparkline: View {
         let maxY = max(size.height - 4, 1)
         return samples.enumerated().map { index, sample in
             let x = 1 + maxX * CGFloat(index) / CGFloat(samples.count - 1)
-            let y = 2 + maxY * (1 - CGFloat(sample.remainingPercent) / 100.0)
+            let shown = display.shown(remaining: sample.remainingPercent, used: sample.usedPercent)
+            let y = 2 + maxY * (1 - CGFloat(shown) / 100.0)
             return CGPoint(x: x, y: y)
         }
     }

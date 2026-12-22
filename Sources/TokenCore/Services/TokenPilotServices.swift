@@ -1730,7 +1730,7 @@ public final class UsageStore: @unchecked Sendable {
             case .cancelled, .none:
                 capacityErrors.append(CapacityRefreshError(provider: adapter.provider, category: .cancelled, code: "refreshCancelled", redactedMessage: "Provider refresh cancelled."))
             case .timedOut:
-                capacityErrors.append(CapacityRefreshError(provider: adapter.provider, category: .sourceUnavailable, code: "refreshTimeout", redactedMessage: "Provider refresh exceeded the time limit."))
+                capacityErrors.append(CapacityRefreshError(provider: adapter.provider, category: .timeout, code: "refreshTimeout", redactedMessage: "Provider refresh exceeded the time limit."))
             case .refreshed(let result, let cancelledAfterwards):
                 var snapshot = result.snapshot
                 snapshot.updatedAt = result.observedAt
@@ -1810,7 +1810,8 @@ public final class UsageStore: @unchecked Sendable {
                     } catch {
                         return
                     }
-                    race.finish(.timedOut, onWin: { overdue.withLock { _ = $0.insert(provider) } })
+                    // A call that ignored the cancellation is still parked, but nobody was waiting for it.
+                    race.finish(work.isCancelled ? .cancelled : .timedOut, onWin: { overdue.withLock { _ = $0.insert(provider) } })
                     work.cancel()
                 }
                 Task {

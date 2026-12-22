@@ -12,19 +12,24 @@ public final class RefreshCoalescer {
 
     /// The timer and the popover only need a pass to happen, so while one runs they queue the next and
     /// return. A caller about to report the outcome passes `waiting` and returns after its own pass.
-    public func run(waiting: Bool = false, _ pass: @MainActor () async -> Void) async {
+    ///
+    /// The first pass runs in the caller's task, so cancelling that task cancels it. Later ones answer
+    /// other callers and get a task of their own.
+    public func run(waiting: Bool = false, _ pass: @escaping @MainActor () async -> Void) async {
         guard !isRunning else {
             isQueued = true
             if waiting { await withCheckedContinuation { waiters.append($0) } }
             return
         }
         isRunning = true
+        var isFirst = true
         repeat {
             isQueued = false
             // Only those who asked before this pass began; anyone later needs the next one.
             let answered = waiters
             waiters = []
-            await pass()
+            if isFirst { await pass() } else { await Task { await pass() }.value }
+            isFirst = false
             answered.forEach { $0.resume() }
         } while isQueued
         isRunning = false
