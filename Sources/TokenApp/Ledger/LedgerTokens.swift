@@ -359,18 +359,17 @@ struct LedgerMark: View {
     }
 }
 
-/// Switch drawn with shapes instead of NSSwitch: same look in the app and in the ImageRenderer
-/// design preview (AppKit controls do not draw there).
+/// The system switch. A headless render draws a stand-in, because ImageRenderer leaves AppKit
+/// controls out.
 struct LedgerSwitch: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerHeadless) private var headless
     let isOn: Bool
     var help: String? = nil
     let onChange: (Bool) -> Void
 
     var body: some View {
-        Button {
-            onChange(!isOn)
-        } label: {
+        if headless {
             ZStack(alignment: isOn ? .trailing : .leading) {
                 Capsule()
                     .fill(isOn ? Color.accentColor : LedgerPalette.borderStrong(scheme))
@@ -380,17 +379,17 @@ struct LedgerSwitch: View {
                     .frame(width: 13, height: 13)
                     .padding(2)
             }
-            .contentShape(Rectangle())
+        } else {
+            Toggle(help ?? "", isOn: Binding(get: { isOn }, set: { onChange($0) }))
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .labelsHidden()
+                .help(help ?? "")
         }
-        .buttonStyle(.plain)
-        .help(help ?? "")
-        .accessibilityLabel(help ?? "")
-        .accessibilityValue(isOn ? "On" : "Off")
     }
 }
 
-/// Compact dropdown. A Menu in the app; a static plate in headless renders where NSMenu labels
-/// do not lay out.
+/// The system pop-up button, with the same headless stand-in arrangement.
 struct LedgerMenuPicker<Value: Hashable>: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.ledgerHeadless) private var headless
@@ -398,54 +397,37 @@ struct LedgerMenuPicker<Value: Hashable>: View {
     let selection: Value
     let onSelect: (Value) -> Void
 
-    private var currentLabel: String {
-        options.first { $0.value == selection }?.label ?? "—"
-    }
-
     var body: some View {
         if headless {
             plate
         } else {
-            Menu {
-                ForEach(Array(options.enumerated()), id: \.offset) { _, option in
-                    Button(option.label) { onSelect(option.value) }
+            Picker("", selection: Binding(get: { selection }, set: { onSelect($0) })) {
+                ForEach(options, id: \.value) { option in
+                    Text(option.label).tag(option.value)
                 }
-            } label: {
-                plate
             }
-            .menuStyle(.borderlessButton)
-            .menuIndicator(.hidden)
+            .pickerStyle(.menu)
+            .labelsHidden()
             .fixedSize()
         }
     }
 
     private var plate: some View {
         HStack(spacing: 6) {
-            Text(currentLabel)
+            Text(options.first { $0.value == selection }?.label ?? "—")
                 .font(LedgerType.label(12))
                 .foregroundStyle(LedgerPalette.text(scheme))
                 .lineLimit(1)
-            Spacer(minLength: 4)
-            Image(systemName: "chevron.down")
+            Image(systemName: "chevron.up.chevron.down")
                 .font(.system(size: 9, weight: .semibold))
-                .foregroundStyle(LedgerPalette.textFaint(scheme))
+                .foregroundStyle(LedgerPalette.textMuted(scheme))
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .frame(minWidth: 110)
-        .background(
-            RoundedRectangle(cornerRadius: LedgerMetrics.radiusControl, style: .continuous)
-                .fill(LedgerPalette.surface(scheme))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: LedgerMetrics.radiusControl, style: .continuous)
-                .stroke(LedgerPalette.border(scheme), lineWidth: LedgerMetrics.hairline)
-        )
+        .ledgerPlate(scheme)
     }
 }
 
-/// Text field with the Ledger plate. In headless renders it draws the value as static text
-/// because NSTextField is not rendered by ImageRenderer.
+/// The system text field. In headless renders it draws the value as static text because NSTextField
+/// is not rendered by ImageRenderer.
 struct LedgerTextField: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.ledgerHeadless) private var headless
@@ -454,37 +436,40 @@ struct LedgerTextField: View {
     var monospaced: Bool = false
     var secure: Bool = false
 
-    private var font: Font {
-        monospaced ? LedgerType.number(12, .regular) : LedgerType.label(12)
+    var body: some View {
+        if headless {
+            Text(text.isEmpty ? placeholder : (secure ? String(repeating: "•", count: min(text.count, 12)) : text))
+                .font(font)
+                .foregroundStyle(text.isEmpty ? LedgerPalette.textFaint(scheme) : LedgerPalette.text(scheme))
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .ledgerPlate(scheme)
+        } else {
+            Group {
+                if secure {
+                    SecureField(placeholder, text: $text)
+                } else {
+                    TextField(placeholder, text: $text)
+                }
+            }
+            .textFieldStyle(.roundedBorder)
+            .font(font)
+        }
     }
 
-    var body: some View {
-        Group {
-            if headless {
-                Text(text.isEmpty ? placeholder : (secure && !text.isEmpty ? String(repeating: "•", count: min(text.count, 12)) : text))
-                    .font(font)
-                    .foregroundStyle(text.isEmpty ? LedgerPalette.textFaint(scheme) : LedgerPalette.text(scheme))
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            } else if secure {
-                SecureField(placeholder, text: $text)
-                    .textFieldStyle(.plain)
-                    .font(font)
-            } else {
-                TextField(placeholder, text: $text)
-                    .textFieldStyle(.plain)
-                    .font(font)
-            }
-        }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 5)
-        .background(
-            RoundedRectangle(cornerRadius: LedgerMetrics.radiusControl, style: .continuous)
-                .fill(LedgerPalette.surfaceRaised(scheme))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: LedgerMetrics.radiusControl, style: .continuous)
-                .stroke(LedgerPalette.border(scheme), lineWidth: LedgerMetrics.hairline)
-        )
+    private var font: Font {
+        monospaced ? LedgerType.number(12, .regular) : LedgerType.label(12, .regular)
+    }
+}
+
+private extension View {
+    /// What the headless stand-ins for buttons, pop-ups and fields sit on.
+    func ledgerPlate(_ scheme: ColorScheme) -> some View {
+        padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background(
+                RoundedRectangle(cornerRadius: LedgerMetrics.radiusControl, style: .continuous)
+                    .fill(LedgerPalette.surfaceRaised(scheme))
+            )
     }
 }
 
@@ -498,35 +483,27 @@ struct LedgerDivider: View {
     }
 }
 
-/// A plain bordered button. One filled primary per screen; everything else is this.
+/// The system button. One prominent one per screen at most; everything else is plain.
 struct LedgerButton: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerHeadless) private var headless
     let title: String
     var isPrimary: Bool = false
     let action: () -> Void
-    @State private var hovered = false
 
     var body: some View {
-        Button(action: action) {
+        if headless {
             Text(title)
                 .font(LedgerType.label(12, .medium))
-                .foregroundStyle(isPrimary ? LedgerPalette.background(scheme) : LedgerPalette.text(scheme))
-                .padding(.horizontal, 10)
-                .padding(.vertical, 5)
-                .background(
-                    RoundedRectangle(cornerRadius: LedgerMetrics.radiusControl, style: .continuous)
-                        .fill(isPrimary ? LedgerPalette.text(scheme) : (hovered ? LedgerPalette.surfaceRaised(scheme) : LedgerPalette.surface(scheme)))
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: LedgerMetrics.radiusControl, style: .continuous)
-                        .stroke(LedgerPalette.borderStrong(scheme), lineWidth: LedgerMetrics.hairline)
-                )
+                .foregroundStyle(LedgerPalette.text(scheme))
+                .ledgerPlate(scheme)
+        } else if isPrimary {
+            Button(title, action: action).tokenPilotProminentGlassButton(tint: .accentColor)
+        } else {
+            Button(title, action: action).tokenPilotGlassButton()
         }
-        .buttonStyle(.plain)
-        .onHover { hovered = $0 }
     }
 }
-
 
 /// Headless (ImageRenderer) mode: ScrollView does not lay out its children under ImageRenderer,
 /// so the debug renderer swaps the scroll containers for plain stacks. Never set in the app.

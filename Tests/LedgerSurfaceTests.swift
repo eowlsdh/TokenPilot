@@ -212,6 +212,28 @@ final class LedgerSurfaceTests: XCTestCase {
         }
     }
 
+    /// Hand-drawn switches and segments ignore the accent colour, focus ring and keyboard that macOS gives
+    /// for free. Only the PNG renderer, which cannot draw AppKit controls, still needs them.
+    func testControlsAreNativeOutsideHeadlessRenders() throws {
+        let tokens = try source("Ledger/LedgerTokens.swift")
+        let inspector = try source("Ledger/LedgerInspector.swift")
+        for (name, file, native) in [
+            ("struct LedgerSwitch: View", tokens, ".toggleStyle(.switch)"),
+            ("struct LedgerMenuPicker<Value: Hashable>: View", tokens, ".pickerStyle(.menu)"),
+            ("struct LedgerButton: View", tokens, ".tokenPilotGlassButton()"),
+            ("struct LedgerTextField: View", tokens, ".textFieldStyle(.roundedBorder)"),
+            ("struct LedgerChoiceRow: View", inspector, ".pickerStyle(.segmented)")
+        ] {
+            let control = try block(name, in: file)
+            XCTAssertTrue(control.contains("@Environment(\\.ledgerHeadless) private var headless"), name)
+            XCTAssertTrue(control.contains("if headless {"), name)
+            XCTAssertTrue(control.contains(native), name)
+        }
+
+        // The PNGs no longer show what ships, so the Inspector can also be drawn in a real window.
+        XCTAssertTrue(try source("TokenMonitorApp.swift").contains("TOKENPILOT_DEBUG_INSPECTOR_TAB"))
+    }
+
     func testProvidersAreOneTable() throws {
         let panels = try source("Ledger/LedgerInspectorPanels.swift")
         let page = try block("struct LedgerProvidersPage", in: panels)

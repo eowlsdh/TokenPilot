@@ -376,29 +376,28 @@ struct LedgerMenuBarPage: View {
                         model.setMenuBarDisplayStyle(styles[index].0)
                     }
                     .padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     LedgerDivider()
                     LedgerFormRow(title: LedgerL10n.text("menubar.grouping", language)) {
                         LedgerChoiceRow(
                             options: [LedgerL10n.text("menubar.combined", language), LedgerL10n.text("menubar.separate", language)],
-                            selectedIndex: model.settings.menuBarProviderGrouping == .separate ? 1 : 0
+                            selectedIndex: model.settings.menuBarProviderGrouping == .separate ? 1 : 0,
+                            width: 190
                         ) { index in
                             model.setMenuBarProviderGrouping(index == 0 ? .combined : .separate)
                         }
-                        .frame(width: 190)
                     }
                     LedgerDivider()
                     LedgerFormRow(title: LedgerL10n.text("menubar.width", language)) {
-                        LedgerChoiceRow(options: widths.map(\.1), selectedIndex: widths.firstIndex { $0.0 == model.settings.menuBarWidthLimit } ?? 1) { index in
+                        LedgerChoiceRow(options: widths.map(\.1), selectedIndex: widths.firstIndex { $0.0 == model.settings.menuBarWidthLimit } ?? 1, width: 220) { index in
                             model.setMenuBarWidthLimit(widths[index].0)
                         }
-                        .frame(width: 220)
                     }
                     LedgerDivider()
                     LedgerFormRow(title: LedgerL10n.text("menubar.trend", language)) {
-                        LedgerChoiceRow(options: trends.map(\.1), selectedIndex: trends.firstIndex { $0.0 == model.settings.menuBarTrendStyle } ?? 0) { index in
+                        LedgerChoiceRow(options: trends.map(\.1), selectedIndex: trends.firstIndex { $0.0 == model.settings.menuBarTrendStyle } ?? 0, width: 220) { index in
                             model.setMenuBarTrendStyle(trends[index].0)
                         }
-                        .frame(width: 220)
                     }
                 }
             }
@@ -411,7 +410,6 @@ struct LedgerMenuBarPage: View {
                                 enabledProviders.map { (Optional($0), model.providerDisplayName($0)) },
                             selection: model.settings.menuBarDisplayTarget
                         ) { model.setMenuBarDisplayTarget($0) }
-                        .frame(width: 190)
                     }
                     LedgerDivider()
                     LedgerFormRow(title: LedgerL10n.text("menubar.showSecondary", language)) {
@@ -422,7 +420,6 @@ struct LedgerMenuBarPage: View {
                                         enabledProviders.filter { $0 != model.settings.menuBarDisplayTarget }.map { (Optional($0), model.providerDisplayName($0)) },
                                     selection: model.settings.menuBarSecondaryDisplayTarget
                                 ) { model.setMenuBarSecondaryDisplayTarget($0) }
-                                .frame(width: 190)
                             }
                             LedgerSwitch(isOn: model.settings.menuBarShowsSecondaryProvider) { model.setMenuBarShowsSecondaryProvider($0) }
                         }
@@ -462,7 +459,6 @@ struct LedgerMenuBarPage: View {
                                 next.menuBarHotkeyPreset = newValue
                                 model.settings = next
                             }
-                            .frame(width: 130)
                         }
                     }
                 }

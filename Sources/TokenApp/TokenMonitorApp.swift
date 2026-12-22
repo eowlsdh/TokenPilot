@@ -890,11 +890,19 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
         }
         // The popover is the Ledger board. History and Settings still exist as the legacy screens.
         let isBoard = model.selectedScreen == .overview
-        let size = isBoard
-            ? NSSize(width: LedgerMetrics.popoverWidth, height: LedgerMetrics.popoverHeight)
-            : NSSize(width: TokenPilotDesign.popoverWidth, height: TokenPilotDesign.popoverHeight)
+        let inspectorTab = environment["TOKENPILOT_DEBUG_INSPECTOR_TAB"].flatMap(LedgerInspectorTab.init(rawValue:))
+        if let inspectorTab { inspectorSelection.open(inspectorTab) }
+        let size = if inspectorTab != nil {
+            NSSize(width: LedgerMetrics.inspectorWidth, height: LedgerMetrics.inspectorHeight)
+        } else if isBoard {
+            NSSize(width: LedgerMetrics.popoverWidth, height: LedgerMetrics.popoverHeight)
+        } else {
+            NSSize(width: TokenPilotDesign.popoverWidth, height: TokenPilotDesign.popoverHeight)
+        }
         let root = Group {
-            if isBoard {
+            if inspectorTab != nil {
+                LedgerInspectorView(model: model, selection: inspectorSelection)
+            } else if isBoard {
                 LedgerRootView(model: model)
             } else {
                 TokenPilotRootView(model: model)

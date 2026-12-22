@@ -192,44 +192,46 @@ struct LedgerFormRow<Content: View>: View {
     }
 }
 
-/// Index-based segmented choice. Selected state is text + plate, never colour alone.
+/// The system segmented control. `width` only sizes the headless stand-in; the real one fits its labels.
 struct LedgerChoiceRow: View {
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerHeadless) private var headless
     let options: [String]
     let selectedIndex: Int
+    var width: CGFloat? = nil
     let onSelect: (Int) -> Void
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(options.enumerated()), id: \.offset) { index, label in
-                let selected = index == selectedIndex
-                Button {
-                    onSelect(index)
-                } label: {
+        if headless {
+            HStack(spacing: 0) {
+                ForEach(Array(options.enumerated()), id: \.offset) { index, label in
                     Text(label)
-                        .font(LedgerType.label(11.5, selected ? .semibold : .regular))
-                        .foregroundStyle(selected ? LedgerPalette.text(scheme) : LedgerPalette.textMuted(scheme))
-                        .padding(.horizontal, 10)
-                        .padding(.vertical, 5)
+                        .font(LedgerType.label(12, .regular))
+                        .foregroundStyle(LedgerPalette.text(scheme))
                         .frame(maxWidth: .infinity)
-                        .background(selected ? LedgerPalette.surfaceRaised(scheme) : Color.clear)
-                        .overlay(
+                        .frame(height: 20)
+                        .background(
                             RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                .stroke(selected ? LedgerPalette.borderStrong(scheme) : Color.clear, lineWidth: LedgerMetrics.hairline)
+                                .fill(index == selectedIndex ? LedgerPalette.borderStrong(scheme) : Color.clear)
                         )
                 }
-                .buttonStyle(.plain)
             }
+            .padding(2)
+            .background(
+                RoundedRectangle(cornerRadius: LedgerMetrics.radiusControl, style: .continuous)
+                    .fill(LedgerPalette.surfaceRaised(scheme))
+            )
+            .frame(width: width)
+        } else {
+            Picker("", selection: Binding(get: { selectedIndex }, set: { onSelect($0) })) {
+                ForEach(Array(options.enumerated()), id: \.offset) { index, label in
+                    Text(label).tag(index)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
         }
-        .padding(2)
-        .background(
-            RoundedRectangle(cornerRadius: LedgerMetrics.radiusControl, style: .continuous)
-                .fill(LedgerPalette.surface(scheme))
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: LedgerMetrics.radiusControl, style: .continuous)
-                .stroke(LedgerPalette.border(scheme), lineWidth: LedgerMetrics.hairline)
-        )
     }
 }
 
@@ -271,12 +273,12 @@ struct LedgerUsagePage: View {
                     LedgerL10n.text("usage.period.7d", language),
                     LedgerL10n.text("usage.period.month", language)
                 ],
-                selectedIndex: periodIndex
+                selectedIndex: periodIndex,
+                width: 320
             ) { index in
                 let period: HistoryPeriod = index == 0 ? .today : (index == 1 ? .last7Days : .thisMonth)
                 model.selectHistoryPeriod(period)
             }
-            .frame(maxWidth: 320)
 
             VStack(alignment: .leading, spacing: 10) {
                 HStack(alignment: .top, spacing: 44) {
@@ -465,7 +467,6 @@ struct LedgerGeneralPage: View {
                             settings.localization.language = newValue
                             model.settings = settings
                         }
-                        .frame(width: 170)
                     }
                     LedgerDivider()
                     LedgerFormRow(title: LedgerL10n.text("general.launchAtLogin", language)) {
@@ -485,7 +486,6 @@ struct LedgerGeneralPage: View {
                             settings.refreshIntervalSeconds = newValue
                             model.settings = settings
                         }
-                        .frame(width: 120)
                     }
                     LedgerDivider()
                     LedgerFormRow(title: LedgerL10n.text("general.percentDisplay", language)) {
@@ -494,13 +494,13 @@ struct LedgerGeneralPage: View {
                                 LedgerL10n.text("general.percentRemaining", language),
                                 LedgerL10n.text("general.percentUsed", language)
                             ],
-                            selectedIndex: model.settings.capacityPercentDisplay == .used ? 1 : 0
+                            selectedIndex: model.settings.capacityPercentDisplay == .used ? 1 : 0,
+                            width: 210
                         ) { index in
                             var next = model.settings
                             next.capacityPercentDisplay = index == 1 ? .used : .remaining
                             model.settings = next
                         }
-                        .frame(width: 210)
                     }
                     LedgerDivider()
                     LedgerFormRow(title: LedgerL10n.text("general.currency", language)) {
@@ -512,7 +512,6 @@ struct LedgerGeneralPage: View {
                             settings.displayCurrency = newValue
                             model.settings = settings
                         }
-                        .frame(width: 130)
                     }
                 }
             }
