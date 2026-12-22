@@ -2622,7 +2622,7 @@ private func experimentalProbeError(
         provider: provider,
         category: category,
         code: "\(prefix).\(reason.rawValue)",
-        redactedMessage: "\(provider.displayName) experimental OAuth probe unavailable (\(reason.rawValue))."
+        redactedMessage: CapacityRefreshError.probeMessage(provider, reason: reason.rawValue, language: .en)
     )
 }
 

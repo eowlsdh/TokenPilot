@@ -39,6 +39,19 @@ public struct CapacityRefreshError: Codable, Equatable, Identifiable, Sendable {
         self.code = code
         self.redactedMessage = redactedMessage
     }
+
+    /// Stored messages stay in English; this is the one to show.
+    public func localizedMessage(_ language: TokenPilotLanguage) -> String {
+        if let reason = code.split(separator: ".").last.map(String.init),
+           redactedMessage == Self.probeMessage(provider, reason: reason, language: .en) {
+            return Self.probeMessage(provider, reason: reason, language: language)
+        }
+        return TokenPilotLocalizer.localized(redactedMessage, language: language)
+    }
+
+    static func probeMessage(_ provider: Provider, reason: String, language: TokenPilotLanguage) -> String {
+        String(format: TokenPilotLocalizer.localized("%@ experimental OAuth probe unavailable (%@).", language: language), provider.displayName, reason)
+    }
 }
 
 public struct ProviderRefreshResult: Sendable {

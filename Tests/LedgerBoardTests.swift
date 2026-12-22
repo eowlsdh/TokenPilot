@@ -78,7 +78,8 @@ final class LedgerBoardTests: XCTestCase {
         _ assessments: [CapacityAssessment],
         snapshots: [ProviderSnapshot] = [],
         errors: [CapacityRefreshError] = [],
-        enabled: [Provider]
+        enabled: [Provider],
+        language: TokenPilotLanguage = .en
     ) -> LedgerBoard {
         LedgerBoard.build(
             snapshots: snapshots,
@@ -87,6 +88,7 @@ final class LedgerBoardTests: XCTestCase {
             errors: errors,
             enabledProviders: enabled,
             percentDisplay: .remaining,
+            language: language,
             now: now
         )
     }
@@ -288,6 +290,24 @@ final class LedgerBoardTests: XCTestCase {
         XCTAssertNil(failed.providers[0].errorBesideValue)
 
         XCTAssertEqual(LedgerL10n.format("board.unusedHint", .en, "6h", 90), "Resets in 6h · 90% unused. Some of it is still there to use.")
+    }
+
+    func testErrorsAreShownInTheUsersLanguage() {
+        let timeout = CapacityRefreshError(provider: .codex, category: .timeout, code: "refreshTimeout", redactedMessage: "Provider refresh exceeded the time limit.")
+        // The one message with values in it, kept in English until it is shown.
+        let probe = CapacityRefreshError(
+            provider: .claude, category: .authenticationRequired, code: "claudeProbe.http401",
+            redactedMessage: CapacityRefreshError.probeMessage(.claude, reason: "http401", language: .en)
+        )
+        XCTAssertEqual(probe.redactedMessage, "Claude Code experimental OAuth probe unavailable (http401).")
+
+        let korean = board([], errors: [timeout, probe], enabled: [.claude, .codex], language: .ko)
+        XCTAssertEqual(korean.providers.map(\.errorMessage), [
+            "Claude Code 실험적 OAuth 사용량 확인을 할 수 없습니다 (http401).",
+            "새로고침이 제한 시간을 넘겼습니다."
+        ])
+        let english = board([], errors: [timeout, probe], enabled: [.claude, .codex])
+        XCTAssertEqual(english.providers.map(\.errorMessage), [probe.redactedMessage, timeout.redactedMessage])
     }
 
     func testASecondSnapshotOfAProviderIsIgnored() {

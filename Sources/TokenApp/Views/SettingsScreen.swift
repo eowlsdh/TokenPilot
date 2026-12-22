@@ -1983,7 +1983,7 @@ struct SettingsScreen: View {
                 .font(TokenPilotDesign.Typography.caption.weight(.semibold))
                 .foregroundStyle(TokenPilotDesign.textSecondary)
             ForEach(Array(model.capacityRefreshErrors.prefix(3))) { error in
-                Text("\(model.providerDisplayName(error.provider)): \(model.localizedStatus(error.redactedMessage))")
+                Text("\(model.providerDisplayName(error.provider)): \(error.localizedMessage(model.settings.localization.language))")
                     .font(TokenPilotDesign.Typography.explanation)
                     .foregroundStyle(TokenPilotDesign.textSecondary)
                     .lineLimit(2)

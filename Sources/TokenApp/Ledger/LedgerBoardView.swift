@@ -50,6 +50,7 @@ struct LedgerRootView: View {
             errors: model.capacityRefreshErrors,
             enabledProviders: model.settings.enabledProviders,
             percentDisplay: model.settings.capacityPercentDisplay,
+            language: language,
             now: model.menuBarNowForLedger
         )
     }

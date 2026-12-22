@@ -135,6 +135,7 @@ public struct LedgerBoard: Sendable {
         errors: [CapacityRefreshError],
         enabledProviders: [Provider],
         percentDisplay: CapacityPercentDisplay,
+        language: TokenPilotLanguage,
         now: Date
     ) -> LedgerBoard {
         let presentationByIndex: [CapacityPresentation?] = {
@@ -152,7 +153,7 @@ public struct LedgerBoard: Sendable {
         }
 
         let snapshotByProvider = Dictionary(snapshots.map { ($0.provider, $0) }, uniquingKeysWith: { first, _ in first })
-        let errorByProvider = Dictionary(grouping: errors, by: \.provider).compactMapValues { $0.first?.redactedMessage }
+        let errorByProvider = Dictionary(grouping: errors, by: \.provider).compactMapValues { $0.first?.localizedMessage(language) }
 
         var providers: [LedgerProvider] = []
 
