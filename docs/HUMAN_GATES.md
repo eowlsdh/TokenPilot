@@ -9,7 +9,7 @@
 | HG-002 | 번들 ID 결정 | 사용자 | `com.tokenpilot.macos` 유지 또는 `com.<owner>.tokenpilot`로 변경(App Store Connect 앱 레코드 생성 전에만) |
 | HG-003 | App Store Connect 앱 레코드·스크린샷·심사 제출 | 사용자 | App Store Connect에 앱 생성, 새 UI 스크린샷 5장, App Privacy 답변, 빌드 업로드·제출 |
 | HG-004 | 상표 검색 (KIPRIS·USPTO) | 사용자 | "TokenPilot" 관련 동종 상품(9/42류) 상표 검색 결과 기록. 공개 API 조회 불가로 자동화하지 않음 |
-| HG-005 | main 병합·릴리스 | 사용자 | 2026-12-22 21:24에 네 단계를 승인받았다: PR #4 병합(완료), 1.1.0 릴리스 PR 병합, v1.1.0 태그와 GitHub Release, Homebrew tap의 cask 갱신. 로컬 `redesign/ledger-v2`는 푸시하지 않는다 |
+| HG-005 | main 병합·릴리스 | 사용자 | **완료(2026-12-23 00:04).** PR #4와 #5 병합, v1.1.0 태그와 GitHub Release, Homebrew tap의 cask 갱신까지 승인받아 진행했다. 로컬 `redesign/ledger-v2`는 푸시하지 않는다 |
 | HG-006 | 기능 범위 결정 | 사용자 | 위젯·노치·다계정·스크립트 provider 확장 중 이번 사이클에 넣을 항목 선택(갭 분석 3절 보류 항목) |
 | HG-007 | 샌드박스 빌드에서 폴더 선택 흐름 | 사용자 | App Store entitlements 빌드를 실행해 권한 부여 후 공급자 데이터가 들어오는지 확인 |
 | HG-008 | (선택) Icon Composer 아이콘 | 사용자 | macOS 26 아이콘 레이어(.icon) 생성 |

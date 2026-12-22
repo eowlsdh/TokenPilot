@@ -41,7 +41,7 @@ brew install --cask eowlsdh/tap/tokenpilot
 
 ### GitHub Releases / 소스 빌드
 
-- **Release ZIP**: [GitHub Releases](https://github.com/eowlsdh/TokenPilot/releases)에서 `TokenPilot.zip`을 받아 압축 해제 후 `TokenPilot.app`을 실행합니다. (ad-hoc 서명 빌드에서 Gatekeeper 경고가 뜨면 우클릭 → **열기(Open)** 선택)
+- **Release ZIP**: [GitHub Releases](https://github.com/eowlsdh/TokenPilot/releases)에서 `TokenPilot.zip`을 받아 압축 해제 후 `TokenPilot.app`을 실행합니다. (ad-hoc 서명 빌드는 공증을 받지 않아 처음 열 때 macOS가 막습니다. 한 번 연 뒤 **시스템 설정 → 개인정보 보호 및 보안**에서 아래로 내려가 **그래도 열기**를 누르세요.)
 - **소스 빌드**:
   ```bash
   git clone https://github.com/eowlsdh/TokenPilot.git
