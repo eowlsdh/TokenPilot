@@ -8,10 +8,11 @@ TokenPilot is a menu bar utility that shows how much of your AI coding assistant
 reads usage metadata that those tools already write on this Mac.
 
 **Why the app asks you to choose folders.** The app is sandboxed, so it can only read folders you
-select. On first run the popover says that no provider is connected yet and links to **Inspector →
-Providers**, where each assistant has a "Choose folder…" link. Selecting a folder grants read-only
-access to it, and the app reads no other folder of yours. It works with zero, one, or several folders
-granted — each assistant is optional.
+select. On first run the popover says "No providers connected yet", and its "Open provider settings"
+button opens **Inspector → Providers**. Each assistant that is switched on there has a "Choose folder…"
+link; the four that use an API key (DeepSeek, MiniMax, Z.ai, OpenRouter) have a key field instead.
+Selecting a folder grants read-only access to it, and the app reads no other folder of yours. It works
+with zero, one, or several folders granted — each assistant is optional.
 
 **Typical folders a tester would grant** (all created by the assistants themselves, not by us):
 
@@ -35,7 +36,8 @@ and other apps' Keychain items are never read. OAuth tokens and credential files
 default.
 
 **Optional usage lookups.** For Claude, Codex, Grok, OpenCode Go, and Kiro the user can turn on a
-usage lookup. Each is off until the user gives explicit consent. While it is on, the app reads the
+usage lookup in Inspector → General → "Open advanced settings". Each is off until the user gives
+explicit consent. While it is on, the app reads the
 sign-in token or key that the assistant's own tool saved on this Mac, sends it only to that
 provider to ask for usage or the plan, and keeps it in memory; it is never stored, logged, or
 exported. The Grok weekly lookup does not run in a sandboxed build. The full list of what each lookup
@@ -100,5 +102,7 @@ submit.
 - [ ] **Icon Composer.** The icon is still a legacy `.appiconset` / `.icns`. It renders correctly on
       macOS 26 but does not get the layered treatment, and producing a `.icon` needs the GUI tool.
       Cosmetic, not blocking.
+- [ ] **Publish the privacy policy.** App Store Connect asks for its URL, and the notes above refer to
+      it. The text is `docs/PRIVACY.md`; no published page is recorded in this repository.
 - [ ] App Store Connect: create the record, upload the build, answer App Privacy from the section
       above.
