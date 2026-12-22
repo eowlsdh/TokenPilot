@@ -93,6 +93,32 @@ final class LedgerBoardTests: XCTestCase {
         )
     }
 
+    // MARK: - First run
+
+    /// Every adapter answers, even with nothing to report, so an empty list never happens. What tells a
+    /// first run apart is that nobody has anything to show.
+    func testNeedsSetupOnlyWithoutAnyRealValue() throws {
+        let blank = [ProviderSnapshot(provider: .claude), ProviderSnapshot(provider: .codex)]
+        let enabled: [Provider] = [.claude, .codex]
+        XCTAssertTrue(board([], enabled: enabled).needsSetup)
+        XCTAssertTrue(board([], snapshots: blank, enabled: enabled).needsSetup)
+
+        let usedToday = [ProviderSnapshot(provider: .claude), ProviderSnapshot(provider: .codex, todayTokens: 1)]
+        XCTAssertFalse(board([], snapshots: usedToday, enabled: enabled).needsSetup)
+        let usedYesterday = ProviderSnapshot(provider: .codex, events: [
+            UsageEvent(provider: .codex, timestamp: now.addingTimeInterval(-86_400), inputTokens: 1, source: "test")
+        ])
+        XCTAssertFalse(board([], snapshots: [usedYesterday], enabled: enabled).needsSetup, "a quiet day is not a first run")
+        let untouched = try assessment(.claude, window: "five-hour", durationMinutes: 300, used: 0, resetInHours: 5)
+        XCTAssertFalse(board([untouched], snapshots: blank, enabled: enabled).needsSetup, "0% used is a value")
+
+        func error(_ category: CapacityRefreshErrorCategory) -> CapacityRefreshError {
+            CapacityRefreshError(provider: .codex, category: category, code: "x", redactedMessage: "x")
+        }
+        XCTAssertFalse(board([], snapshots: blank, errors: [error(.timeout)], enabled: enabled).needsSetup, "a failure must not pass for a first run")
+        XCTAssertTrue(board([], snapshots: blank, errors: [error(.disabled)], enabled: []).needsSetup, "switched off is not a failure")
+    }
+
     // MARK: - What stops me first
 
     func testExhaustedThenRunningOutThenTheRestThenStale() {

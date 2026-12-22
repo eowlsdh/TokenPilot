@@ -126,8 +126,8 @@ struct LedgerRootView: View {
     @ViewBuilder
     private var content: some View {
         let board = self.board
-        if board.isEmpty && !model.isRefreshing {
-            emptyState
+        if board.needsSetup {
+            setup
         } else if headless {
             boardBody(board)
         } else {
@@ -147,26 +147,34 @@ struct LedgerRootView: View {
                 LedgerHero(window: binding, model: model, now: board.now)
                 LedgerDivider()
             }
-            if !board.providers.isEmpty {
-                providerSection(board)
-            }
+            providerSection(board)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var emptyState: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(LedgerL10n.text("board.noProviders", language))
-                .font(LedgerType.title(14, .semibold))
-                .foregroundStyle(LedgerPalette.text(scheme))
-            Text(LedgerL10n.text("board.noProvidersHint", language))
-                .font(LedgerType.label(12))
-                .foregroundStyle(LedgerPalette.textMuted(scheme))
-                .fixedSize(horizontal: false, vertical: true)
-            LedgerButton(title: LedgerL10n.text("board.openProviders", language), isPrimary: true) {
-                model.onOpenLedgerInspector?(.providers)
+    /// First run. Until the first refresh is done it is too early to say that nothing is connected.
+    @ViewBuilder
+    private var setup: some View {
+        Group {
+            if model.lastUpdatedText == nil, model.isRefreshing {
+                Text(LedgerL10n.text("board.checking", language))
+                    .font(LedgerType.label(12, .regular))
+                    .foregroundStyle(LedgerPalette.textMuted(scheme))
+            } else {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(LedgerL10n.text("board.noProviders", language))
+                        .font(LedgerType.title(14, .semibold))
+                        .foregroundStyle(LedgerPalette.text(scheme))
+                    Text(LedgerL10n.text("board.noProvidersHint", language))
+                        .font(LedgerType.label(12, .regular))
+                        .foregroundStyle(LedgerPalette.textMuted(scheme))
+                        .fixedSize(horizontal: false, vertical: true)
+                    LedgerButton(title: LedgerL10n.text("board.openProviders", language), isPrimary: true) {
+                        model.onOpenLedgerInspector?(.providers)
+                    }
+                    .padding(.top, 4)
+                }
             }
-            .padding(.top, 4)
         }
         .padding(.horizontal, LedgerMetrics.gutter)
         .padding(.vertical, 20)

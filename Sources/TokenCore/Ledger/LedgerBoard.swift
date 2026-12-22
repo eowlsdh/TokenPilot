@@ -99,6 +99,12 @@ public struct LedgerProvider: Identifiable, Sendable {
     public var isStale: Bool { snapshot?.isStale ?? (!windows.isEmpty && windows.allSatisfy { $0.freshness == .stale }) }
     public var windows: [LedgerWindow] { percentWindows + valueWindows }
 
+    /// There is something of this provider's to show: a limit, an amount, or recorded usage.
+    var hasData: Bool {
+        windows.contains { $0.remainingPercent != nil || $0.valueText != nil }
+            || (snapshot.map { $0.todayTokens > 0 || !$0.events.isEmpty } ?? false)
+    }
+
     /// The two tightest windows, which the closed row shows side by side. Shortest first rather than
     /// tightest first, so that the columns mean the same thing from one provider to the next.
     public var rowWindows: [LedgerWindow] {
@@ -165,7 +171,10 @@ public struct LedgerBoard: Sendable {
     public let binding: LedgerWindow?
     public let now: Date
 
-    public var isEmpty: Bool { providers.isEmpty }
+    /// Nothing is connected yet. A failed provider is not a first run: its error has to stay visible.
+    public var needsSetup: Bool {
+        providers.allSatisfy { !$0.hasData && $0.errorMessage == nil }
+    }
 
     // MARK: Build
 
@@ -194,7 +203,7 @@ public struct LedgerBoard: Sendable {
         }
 
         let snapshotByProvider = Dictionary(snapshots.map { ($0.provider, $0) }, uniquingKeysWith: { first, _ in first })
-        let errorByProvider = Dictionary(grouping: errors, by: \.provider).compactMapValues { $0.first?.localizedMessage(language) }
+        let errorByProvider = Dictionary(grouping: errors.filter { $0.category != .disabled }, by: \.provider).compactMapValues { $0.first?.localizedMessage(language) }
 
         var providers: [LedgerProvider] = []
 

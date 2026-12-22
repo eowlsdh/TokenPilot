@@ -242,7 +242,7 @@ final class LedgerSurfaceTests: XCTestCase {
         XCTAssertFalse(root.contains("height: LedgerMetrics.popoverHeight"), "600 is the most it grows to, not what it always is")
         let content = try block("private var content: some View", in: board)
         XCTAssertTrue(content.contains("ViewThatFits(in: .vertical)"), "short content is laid out as is, long content scrolls")
-        XCTAssertFalse(try block("private var emptyState: some View", in: board).contains("Spacer()"))
+        XCTAssertFalse(try block("private var setup: some View", in: board).contains("Spacer()"))
 
         let popover = try block("private func configurePopover()", in: try source("TokenMonitorApp.swift"))
         XCTAssertTrue(popover.contains("sizingOptions = [.preferredContentSize]"))
