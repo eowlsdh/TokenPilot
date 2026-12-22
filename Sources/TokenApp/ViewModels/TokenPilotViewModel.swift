@@ -1916,7 +1916,10 @@ final class TokenPilotViewModel: ObservableObject {
 #if DEBUG
         guard !blockDebugFixtureExternalAction() else { return }
 #endif
-        settings.notificationPermissionStatus = await localNotificationService.permissionStatus()
+        let status = await localNotificationService.permissionStatus()
+        // Asked again each time the panel or the app comes forward; an unchanged answer writes nothing.
+        guard settings.notificationPermissionStatus != status else { return }
+        settings.notificationPermissionStatus = status
     }
 
     func requestNotificationPermission() async {

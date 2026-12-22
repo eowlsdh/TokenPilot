@@ -1,4 +1,5 @@
 import XCTest
+@testable import TokenCore
 
 /// The app target cannot be linked from here, so these read its source. They cover wiring that has
 /// already gone missing once: a view that compiles and is never shown.
@@ -148,5 +149,28 @@ final class LedgerSurfaceTests: XCTestCase {
         // The settings window outlives being closed, so it has to notice a request while it exists.
         XCTAssertTrue(try source("Views/Settings/SettingsSidebarWindow.swift").contains(".onChange(of: model.pendingSettingsCard, initial: true)"))
         XCTAssertTrue(try source("Views/SettingsScreen.swift").contains(".onChange(of: model.pendingSettingsCard) { showPendingCard() }"))
+    }
+
+    /// Only the old settings asked macOS for permission, so someone who never opened them had alerts
+    /// switched on and never got one.
+    func testAlertsPanelCanRequestNotificationPermission() throws {
+        let page = try block("struct LedgerAlertsPage", in: source("Ledger/LedgerInspectorPanels.swift"))
+        let row = try block("private var permissionRow", in: page)
+        XCTAssertTrue(page.contains("if model.settings.globalNotificationsEnabled && model.settings.macOSNotificationsEnabled {"))
+        XCTAssertTrue(row.contains("case .notRequested, .unknown:"))
+        XCTAssertTrue(row.contains("await model.requestNotificationPermission()"))
+        XCTAssertTrue(row.contains("case .denied:"))
+        XCTAssertTrue(row.contains("alerts.permission.deniedHint"))
+        XCTAssertTrue(row.contains("case .granted:"))
+
+        // Changed in System Settings while the app runs, so asking once at launch is not enough.
+        XCTAssertTrue(page.contains(".task { await model.updatePermissionStatus() }"))
+        XCTAssertTrue(page.contains("NSApplication.didBecomeActiveNotification"))
+
+        for language in [TokenPilotLanguage.ko, .en] {
+            for key in ["alerts.permission", "alerts.permission.request", "alerts.permission.requestHint", "alerts.permission.granted", "alerts.permission.denied", "alerts.permission.deniedHint"] {
+                XCTAssertNotEqual(LedgerL10n.text(key, language), key)
+            }
+        }
     }
 }

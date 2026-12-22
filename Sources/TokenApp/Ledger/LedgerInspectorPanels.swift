@@ -143,6 +143,10 @@ struct LedgerAlertsPage: View {
                     LedgerFormRow(title: LedgerL10n.text("alerts.macOS", language)) {
                         settingToggle(\.macOSNotificationsEnabled)
                     }
+                    if model.settings.globalNotificationsEnabled && model.settings.macOSNotificationsEnabled {
+                        LedgerDivider()
+                        permissionRow
+                    }
                     LedgerDivider()
                     LedgerFormRow(title: LedgerL10n.text("alerts.telegram", language)) {
                         settingToggle(\.telegramNotificationsEnabled)
@@ -208,6 +212,32 @@ struct LedgerAlertsPage: View {
                             alertRuleRow(row)
                         }
                     }
+                }
+            }
+        }
+        // The answer changes in System Settings, outside this app.
+        .task { await model.updatePermissionStatus() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            Task { await model.updatePermissionStatus() }
+        }
+    }
+
+    @ViewBuilder
+    private var permissionRow: some View {
+        let title = LedgerL10n.text("alerts.permission", language)
+        switch model.settings.notificationPermissionStatus {
+        case .granted:
+            LedgerFormRow(title: title) {
+                LedgerChip(text: LedgerL10n.text("alerts.permission.granted", language))
+            }
+        case .denied:
+            LedgerFormRow(title: title, detail: LedgerL10n.text("alerts.permission.deniedHint", language)) {
+                LedgerChip(text: LedgerL10n.text("alerts.permission.denied", language), tone: LedgerPalette.warning(scheme))
+            }
+        case .notRequested, .unknown:
+            LedgerFormRow(title: title, detail: LedgerL10n.text("alerts.permission.requestHint", language)) {
+                LedgerButton(title: LedgerL10n.text("alerts.permission.request", language)) {
+                    Task { await model.requestNotificationPermission() }
                 }
             }
         }
