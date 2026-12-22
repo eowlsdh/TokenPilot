@@ -1,10 +1,9 @@
 import Foundation
-import TokenCore
 
 // The board's view model: pure values derived from the data the app already collects.
 // No SwiftUI here, so the binding-window logic can be reasoned about (and tested) on its own.
 
-enum LedgerSource: Equatable {
+public enum LedgerSource: Equatable, Sendable {
     case providerReported
     case localActivity
     case experimental
@@ -13,7 +12,7 @@ enum LedgerSource: Equatable {
     case estimate
     case unavailable
 
-    func label(_ language: TokenPilotLanguage) -> String {
+    public func label(_ language: TokenPilotLanguage) -> String {
         switch self {
         case .providerReported: return LedgerL10n.text("source.provider", language)
         case .localActivity: return LedgerL10n.text("source.local", language)
@@ -26,40 +25,40 @@ enum LedgerSource: Equatable {
     }
 }
 
-struct LedgerPaceInfo: Equatable {
-    let zone: CapacityPacingZone
-    let estimatedExhaustionAt: Date
-    let hoursUntilExhaustion: Double
-    let hoursUntilReset: Double
-    let percentPerHour: Double
+public struct LedgerPaceInfo: Equatable, Sendable {
+    public let zone: CapacityPacingZone
+    public let estimatedExhaustionAt: Date
+    public let hoursUntilExhaustion: Double
+    public let hoursUntilReset: Double
+    public let percentPerHour: Double
 
-    func exhaustsBeforeReset(resetAt: Date) -> Bool {
+    public func exhaustsBeforeReset(resetAt: Date) -> Bool {
         estimatedExhaustionAt < resetAt
     }
 }
 
-struct LedgerWindow: Identifiable, Equatable {
-    let id: String
-    let provider: Provider
-    let providerWindowID: String
-    let label: String
-    let seriesUnit: CapacityUnit
-    let usedPercent: Int?
-    let remainingPercent: Int?
-    let resetAt: Date?
-    let durationMinutes: Int?
-    let observedAt: Date
-    let risk: CapacityRisk
-    let freshness: CapacityFreshness
-    let eligibility: CapacityAlertEligibility
-    let source: LedgerSource
-    let pace: LedgerPaceInfo?
-    let valueText: String?
+public struct LedgerWindow: Identifiable, Equatable, Sendable {
+    public let id: String
+    public let provider: Provider
+    public let providerWindowID: String
+    public let label: String
+    public let seriesUnit: CapacityUnit
+    public let usedPercent: Int?
+    public let remainingPercent: Int?
+    public let resetAt: Date?
+    public let durationMinutes: Int?
+    public let observedAt: Date
+    public let risk: CapacityRisk
+    public let freshness: CapacityFreshness
+    public let eligibility: CapacityAlertEligibility
+    public let source: LedgerSource
+    public let pace: LedgerPaceInfo?
+    public let valueText: String?
 
-    var isPercentWindow: Bool { usedPercent != nil && seriesUnit == .percent }
+    public var isPercentWindow: Bool { usedPercent != nil && seriesUnit == .percent }
 
     /// How far through the window's clock we are, 0...1. Nil when the window has no fixed length.
-    func elapsedFraction(now: Date) -> Double? {
+    public func elapsedFraction(now: Date) -> Double? {
         guard let resetAt, let durationMinutes, durationMinutes > 0 else { return nil }
         let total = Double(durationMinutes) * 60
         let remaining = resetAt.timeIntervalSince(now)
@@ -68,7 +67,7 @@ struct LedgerWindow: Identifiable, Equatable {
     }
 
     /// A window about to reset with most of its allowance unused. Shown only in the expanded detail.
-    func unusedHint(now: Date) -> Bool {
+    public func unusedHint(now: Date) -> Bool {
         guard isPercentWindow, let remainingPercent, let resetAt, let durationMinutes else { return false }
         guard durationMinutes >= 24 * 60 else { return false }
         let hoursLeft = resetAt.timeIntervalSince(now) / 3600
@@ -76,29 +75,29 @@ struct LedgerWindow: Identifiable, Equatable {
     }
 }
 
-struct LedgerProvider: Identifiable {
-    let provider: Provider
-    let percentWindows: [LedgerWindow]
-    let valueWindows: [LedgerWindow]
-    let snapshot: ProviderSnapshot?
-    let errorMessage: String?
+public struct LedgerProvider: Identifiable, Sendable {
+    public let provider: Provider
+    public let percentWindows: [LedgerWindow]
+    public let valueWindows: [LedgerWindow]
+    public let snapshot: ProviderSnapshot?
+    public let errorMessage: String?
 
-    var id: Provider { provider }
-    var worst: LedgerWindow? { percentWindows.first }
-    var isStale: Bool { snapshot?.isStale ?? percentWindows.allSatisfy { $0.freshness == .stale } }
-    var windows: [LedgerWindow] { percentWindows + valueWindows }
+    public var id: Provider { provider }
+    public var worst: LedgerWindow? { percentWindows.first }
+    public var isStale: Bool { snapshot?.isStale ?? percentWindows.allSatisfy { $0.freshness == .stale } }
+    public var windows: [LedgerWindow] { percentWindows + valueWindows }
 }
 
-struct LedgerBoard {
-    let providers: [LedgerProvider]
-    let binding: LedgerWindow?
-    let now: Date
+public struct LedgerBoard: Sendable {
+    public let providers: [LedgerProvider]
+    public let binding: LedgerWindow?
+    public let now: Date
 
-    var isEmpty: Bool { providers.isEmpty }
+    public var isEmpty: Bool { providers.isEmpty }
 
     // MARK: Build
 
-    static func build(
+    public static func build(
         snapshots: [ProviderSnapshot],
         assessments: [CapacityAssessment],
         presentations: [CapacityPresentation],
@@ -121,7 +120,7 @@ struct LedgerBoard {
             windowsByProvider[assessment.observation.seriesID.provider, default: []].append(window)
         }
 
-        let snapshotByProvider = Dictionary(uniqueKeysWithValues: snapshots.map { ($0.provider, $0) })
+        let snapshotByProvider = Dictionary(snapshots.map { ($0.provider, $0) }, uniquingKeysWith: { first, _ in first })
         let errorByProvider = Dictionary(grouping: errors, by: \.provider).compactMapValues { $0.first?.redactedMessage }
 
         var providers: [LedgerProvider] = []
@@ -333,18 +332,18 @@ struct LedgerBoard {
 
 extension LedgerWindow {
     /// The number the user chose to read (remaining or used).
-    func shownPercent(_ display: CapacityPercentDisplay) -> Int? {
+    public func shownPercent(_ display: CapacityPercentDisplay) -> Int? {
         guard let remainingPercent else { return nil }
         return display.shown(remaining: remainingPercent, used: usedPercent)
     }
 
-    func fillFraction(_ display: CapacityPercentDisplay) -> Double {
+    public func fillFraction(_ display: CapacityPercentDisplay) -> Double {
         Double(shownPercent(display) ?? 0) / 100.0
     }
 
     /// One sentence under the bar. Every projection carries the word "estimated" through the
     /// "(est.)" suffix, so a burn-rate guess is never read as provider-reported quota.
-    func paceSentence(language: TokenPilotLanguage, now: Date) -> String? {
+    public func paceSentence(language: TokenPilotLanguage, now: Date) -> String? {
         if let remainingPercent, remainingPercent == 0 {
             if let resetAt {
                 let left = TokenPilotFormatters.compactRemainingTime(until: resetAt, now: now, language: language)
@@ -364,13 +363,13 @@ extension LedgerWindow {
     }
 
     /// Two-or-three syllable verdict for the collapsed row; the full sentence lives in the detail.
-    enum ShortPace: Equatable {
+    public enum ShortPace: Equatable, Sendable {
         case holds
         case tight
         case risk
     }
 
-    func shortPace() -> ShortPace? {
+    public func shortPace() -> ShortPace? {
         if remainingPercent == 0 { return .risk }
         guard let pace else { return nil }
         if let resetAt, pace.exhaustsBeforeReset(resetAt: resetAt) { return .risk }
@@ -378,7 +377,7 @@ extension LedgerWindow {
         return .holds
     }
 
-    func resetText(language: TokenPilotLanguage, now: Date) -> String? {
+    public func resetText(language: TokenPilotLanguage, now: Date) -> String? {
         guard let resetAt else { return nil }
         guard resetAt > now else { return LedgerL10n.text("reset.anyMoment", language) }
         return LedgerL10n.format("reset.in", language, TokenPilotFormatters.compactRemainingTime(until: resetAt, now: now, language: language))
@@ -387,7 +386,7 @@ extension LedgerWindow {
 
 extension LedgerBoard {
     /// Today's totals across all enabled providers, from the already-aggregated usage snapshot.
-    static func todayMetrics(from usage: AggregatedUsage) -> (tokens: Int, cost: Decimal, cachePercent: Int?) {
+    public static func todayMetrics(from usage: AggregatedUsage) -> (tokens: Int, cost: Decimal, cachePercent: Int?) {
         let metrics = usage.metrics
         let cachePercent: Int? = metrics.totalTokens > 0
             ? Int((Double(metrics.cacheTokens) / Double(metrics.totalTokens) * 100).rounded())

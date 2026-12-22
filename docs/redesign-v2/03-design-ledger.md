@@ -99,8 +99,8 @@ LLM Wiki `design/Design Master`, `design/tokens`, `design/decisions`, `design/co
 ## 8. 구현 위치
 
 - `Sources/TokenApp/Ledger/LedgerTokens.swift` — 색·타이포·간격·공통 뷰
-- `Sources/TokenApp/Ledger/LedgerText.swift` — 새 UI 문구(ko/en)
-- `Sources/TokenApp/Ledger/LedgerBoard.swift` — 화면 모델(바인딩 창 선택, 페이스 계산)
+- `Sources/TokenCore/Ledger/LedgerText.swift` — 새 UI 문구(ko/en)
+- `Sources/TokenCore/Ledger/LedgerBoard.swift` — 화면 모델(바인딩 창 선택, 페이스 계산)
 - `Sources/TokenApp/Ledger/LedgerBoardView.swift` — 팝오버 루트
 - `Sources/TokenApp/Ledger/LedgerInspector.swift` — Inspector 창(사용량/공급자/알림/메뉴바/일반/개인정보)
 - `Sources/TokenApp/Ledger/LedgerDebugRender.swift` — DEBUG 픽스처로 PNG 렌더

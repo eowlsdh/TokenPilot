@@ -1,11 +1,10 @@
 import Foundation
-import TokenCore
 
 /// Strings for the Ledger shell. The old screens keep using the string catalog; these live here
 /// so the new popover does not depend on a 6,000-line catalog entry per label.
 /// Korean and English are authored; ja / zh-Hans / zh-Hant fall back to English for now
 /// (docs/redesign-v2/03-design-ledger.md, "남은 일").
-enum LedgerL10n {
+public enum LedgerL10n {
     static func effective(_ language: TokenPilotLanguage) -> TokenPilotLanguage {
         switch language {
         case .system:
@@ -20,7 +19,7 @@ enum LedgerL10n {
         }
     }
 
-    static func text(_ key: String, _ language: TokenPilotLanguage) -> String {
+    public static func text(_ key: String, _ language: TokenPilotLanguage) -> String {
         let effective = effective(language)
         switch effective {
         case .ko:
@@ -34,7 +33,7 @@ enum LedgerL10n {
         }
     }
 
-    static func format(_ key: String, _ language: TokenPilotLanguage, _ args: CVarArg...) -> String {
+    public static func format(_ key: String, _ language: TokenPilotLanguage, _ args: CVarArg...) -> String {
         String(format: text(key, language), arguments: args)
     }
 

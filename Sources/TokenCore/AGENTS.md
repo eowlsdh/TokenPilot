@@ -10,6 +10,7 @@
 TokenCore/
 ├── Models/                       # Codable/Sendable domain contracts
 ├── Services/                     # adapters, stores, path/security/export/status services
+├── Ledger/                       # popover board model and Ledger copy (ko/en)
 └── TokenPilotLocalization.swift  # runtime localization fallback
 ```
 
@@ -27,6 +28,7 @@ TokenCore/
 | bookmark access | `Services/SecurityScopedBookmarks.swift` | read-only scoped resources |
 | export | `Services/UsageExportService.swift` | privacy-sensitive payload generation |
 | status string | `Services/MenuBarStatusService.swift` | menu bar title/accessibility |
+| popover board model, copy | `Ledger/LedgerBoard.swift`, `Ledger/LedgerText.swift` | what stops the user first, provider order, ko/en strings |
 | core services | `Services/TokenPilotServices.swift` | settings store, usage store, alerts, keychain |
 
 ## CONVENTIONS

@@ -94,7 +94,7 @@
   `ledgerHeadless` 환경값으로 스택·커스텀 컨트롤을 쓴다. 이 경로를 깨뜨리지 않는다.
 - GUI 앱 실행(`open build/TokenPilot.app`)은 셸에서 가능하면 한다. LaunchServices가 거부하면
   실패로 기록하지 말고 `docs/HUMAN_GATES.md`에 남긴다. **실행하지 않은 확인을 통과로 쓰지 않는다.**
-- 새 UI 문구는 `Sources/TokenApp/Ledger/LedgerText.swift`의 ko/en에 추가한다. 기존 카탈로그
+- 새 UI 문구는 `Sources/TokenCore/Ledger/LedgerText.swift`의 ko/en에 추가한다. 기존 카탈로그
   (`Localizable.xcstrings`)와 섞지 않는다. ja/zh 번역 작업은 별도 항목이다.
 - 새 순수 로직은 `TokenCore`로 두고 단위 테스트를 붙인다(테스트 타깃은 TokenCore만 링크한다).
   `Sources/TokenApp`의 타입은 테스트에서 직접 import할 수 없다.
