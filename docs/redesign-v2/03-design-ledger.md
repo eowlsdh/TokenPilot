@@ -43,7 +43,8 @@ LLM Wiki `design/Design Master`, `design/tokens`, `design/decisions`, `design/co
 - **Status Strip + Evidence Ledger** (위키 `design/components`의 권장 archetype). 카드 그리드가 아니다.
 - 팝오버는 420×600 고정, 세로 단일 흐름. 카드 안에 카드를 넣지 않는다. 구획은 헤어라인으로 나눈다.
 - Hero는 오직 하나. "지금 가장 빡빡한 한도"만 크게 보여준다. 나머지는 조용한 목록.
-- Inspector는 사이드바 180px + 본문 스크롤. 본문은 폼/표/막대 차트이며 카드 그리드를 쓰지 않는다.
+- Inspector는 사이드바 184px + 본문 스크롤. 본문은 폼/표/막대 차트이며 카드를 쓰지 않는다. 구획은 제목과 헤어라인으로
+  나누고, 라벨과 컨트롤이 멀어지지 않게 본문 폭을 600으로 제한한다. 제목이 그 아래 한 줄을 되풀이하면 제목을 뺀다.
 
 ```
 ┌────────────────────────────────────────────┐
@@ -66,7 +67,7 @@ LLM Wiki `design/Design Master`, `design/tokens`, `design/decisions`, `design/co
 
 ## 5. Component Rules
 
-- **라운드**: 행·칩·버튼 6px, 패널 8px. 8px을 넘기지 않는다 (위키 `design/tokens`).
+- **라운드**: 버튼·입력칸·사이드바 선택 6px, 칩 4px. 구획을 둥근 상자로 감싸지 않는다.
 - **숫자**: `tabular-nums`/`monospacedDigit()`. 우측 정렬. 단위는 숫자보다 2단계 작게.
 - **바**: 표에서는 3px. 히어로는 10px 눈금을 창의 시간 단위로 나눈다(`LedgerWindow.rulerDivisions`). 채움은 정상일 때 본문색 계열, 위험할 때만 상태색. **시간 경과 눈금**을 1px 수직선으로
   바 위에 얹는다(창의 몇 %가 지났는지). 눈금은 색이 아니라 위치로 말한다.

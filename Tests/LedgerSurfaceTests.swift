@@ -188,6 +188,46 @@ final class LedgerSurfaceTests: XCTestCase {
         XCTAssertTrue(try block("struct LedgerWindowCell", in: board).contains(".frame(width: LedgerMetrics.cellWidth"), "columns line up only if every cell is as wide")
     }
 
+    /// Every section and every provider sat in the same rounded box, whatever was in it.
+    func testTheInspectorIsAFormNotCards() throws {
+        let inspector = try source("Ledger/LedgerInspector.swift")
+        let panels = try source("Ledger/LedgerInspectorPanels.swift")
+        for file in [try source("Ledger/LedgerTokens.swift"), try source("Ledger/LedgerBoardView.swift"), inspector, panels] {
+            XCTAssertFalse(file.contains("LedgerPanel"))
+        }
+        // Across a wide window a label and its switch end up too far apart to read as one line.
+        XCTAssertTrue(try block("private var page: some View", in: inspector).contains(".frame(maxWidth: LedgerMetrics.formWidth"))
+
+        let sidebar = try block("private var sidebar: some View", in: inspector)
+        XCTAssertFalse(sidebar.contains("appMark"))
+        let item = try block("private func sidebarItem(", in: inspector)
+        XCTAssertFalse(item.contains(".frame(width: 2,"), "a selected row is a filled row, not one with a coloured edge")
+        XCTAssertTrue(item.contains(".accessibilityAddTraits(selected ? .isSelected : [])"))
+
+        // A heading that repeats its only row says nothing.
+        for key in ["menubar.primary", "menubar.hotkey", "tab.general"] {
+            for file in [inspector, panels] {
+                XCTAssertFalse(file.contains("LedgerFormSection(title: LedgerL10n.text(\"\(key)\", language))"), key)
+            }
+        }
+    }
+
+    func testProvidersAreOneTable() throws {
+        let panels = try source("Ledger/LedgerInspectorPanels.swift")
+        let page = try block("struct LedgerProvidersPage", in: panels)
+        XCTAssertTrue(page.contains("Provider.allCases.filter { model.isProviderEnabled($0) }"))
+        XCTAssertTrue(page.contains("Provider.allCases.filter { !model.isProviderEnabled($0) }"), "the ones that are off are still there to turn on")
+        XCTAssertTrue(page.contains("model.checkAllConnections()"))
+
+        let row = try block("private struct LedgerProviderSetupRow", in: panels)
+        for action in [
+            "model.setProvider(provider, isEnabled:", "model.saveAPIKey(for: provider)", "model.deleteAPIKey(for: provider)",
+            "model.chooseProviderSourceFolder(provider)", "model.clearProviderSourceFolder(provider)", "model.checkConnection(provider)"
+        ] {
+            XCTAssertTrue(row.contains(action), action)
+        }
+    }
+
     /// Small label, giant number, bar, all in a rounded box: the card every generated dashboard opens with.
     func testTheHeroIsNotACard() throws {
         let board = try source("Ledger/LedgerBoardView.swift")

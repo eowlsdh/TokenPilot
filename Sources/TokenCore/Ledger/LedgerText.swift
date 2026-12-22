@@ -128,7 +128,7 @@ public enum LedgerL10n {
         "providers.clearFolder": "지우기",
         "providers.check": "연결 확인",
         "providers.checkAll": "모두 확인",
-        "providers.hint": "각 도구가 이미 남기는 사용량 메타데이터만 읽습니다. 프롬프트·응답·쿠키는 읽지 않습니다.",
+        "providers.hint": "각 도구가 이미 남기는 사용량 메타데이터만 꺼냅니다. 프롬프트와 응답은 저장하지 않습니다.",
         "providers.keyPlaceholder": "API 키를 붙여넣기",
         "providers.folder": "폴더",
 
@@ -180,10 +180,10 @@ public enum LedgerL10n {
         "general.percentUsed": "사용한 비율",
         "general.currency": "통화",
         "general.backgroundNote": "메뉴바와 팝오버는 로컬 데이터만 읽습니다. 별도 DB·서버가 없습니다.",
-        "general.advanced": "고급 — 아직 옮기지 않은 화면",
-        "general.legacySettings": "고급 설정 열기 (기존 화면)",
-        "general.legacyHistory": "기록·내보내기 열기 (기존 화면)",
-        "general.legacyHint": "예산·상태줄 설치·실험 기능·내보내기·히트맵은 기존 화면에 남아 있어 그대로 열 수 있습니다.",
+        "general.advanced": "고급",
+        "general.legacySettings": "고급 설정 열기",
+        "general.legacyHistory": "기록·내보내기 열기",
+        "general.legacyHint": "예산, 상태줄 설치, 실험 기능, 내보내기, 히트맵은 따로 열리는 창에 있습니다.",
 
         // Inspector — privacy
         "privacy.title": "무엇을 읽고 무엇을 보내지 않는가",
@@ -298,7 +298,7 @@ public enum LedgerL10n {
         "providers.clearFolder": "Clear",
         "providers.check": "Check connection",
         "providers.checkAll": "Check all",
-        "providers.hint": "Reads only the usage metadata each tool already writes. Prompts, responses and cookies are never read.",
+        "providers.hint": "Takes only the usage metadata each tool already writes. Prompts and responses are never stored.",
         "providers.keyPlaceholder": "Paste an API key",
         "providers.folder": "Folder",
 
@@ -347,10 +347,10 @@ public enum LedgerL10n {
         "general.percentUsed": "Used",
         "general.currency": "Currency",
         "general.backgroundNote": "The menu bar and popover read local data only. No database, no server.",
-        "general.advanced": "Advanced — screens not ported yet",
-        "general.legacySettings": "Open advanced settings (classic screen)",
-        "general.legacyHistory": "Open history & export (classic screen)",
-        "general.legacyHint": "Budget, statusline install, experimental options, export and the heatmap still live in the classic screens.",
+        "general.advanced": "Advanced",
+        "general.legacySettings": "Open advanced settings",
+        "general.legacyHistory": "Open history & export",
+        "general.legacyHint": "Budget, statusline install, experimental options, export and the heatmap open in their own windows.",
 
         "privacy.title": "What is read, and what never leaves",
         "privacy.reads": "Reads: usage metadata each tool already writes (token and request counts, timestamps, models, limit percentages) and, if kept, local limit history.",

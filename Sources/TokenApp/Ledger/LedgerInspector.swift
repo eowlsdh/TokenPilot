@@ -43,7 +43,9 @@ struct LedgerInspectorView: View {
             case .privacy: LedgerPrivacyPage(model: model)
             }
         }
-        .padding(24)
+        .frame(maxWidth: LedgerMetrics.formWidth, alignment: .leading)
+        .padding(.horizontal, 32)
+        .padding(.vertical, 28)
         .frame(maxWidth: .infinity, alignment: .topLeading)
     }
 
@@ -66,44 +68,28 @@ struct LedgerInspectorView: View {
                 }
             }
         }
-        .frame(minWidth: 860, minHeight: 560)
+        .frame(minWidth: LedgerMetrics.inspectorMinWidth, minHeight: LedgerMetrics.inspectorMinHeight)
         .background(LedgerPalette.background(scheme))
         .environment(\.tokenPilotLanguage, language)
     }
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 8) {
-                if let mark = ProviderMarkAsset.appMark {
-                    Image(nsImage: mark).resizable().frame(width: 22, height: 22)
-                }
-                VStack(alignment: .leading, spacing: 0) {
-                    Text("TokenPilot")
-                        .font(LedgerType.title(13, .semibold))
-                        .foregroundStyle(LedgerPalette.text(scheme))
-                    Text("v\(model.appVersionText)")
-                        .font(LedgerType.number(10, .medium))
-                        .foregroundStyle(LedgerPalette.textFaint(scheme))
-                }
-            }
-            .padding(.horizontal, 14)
-            .padding(.top, 18)
-            .padding(.bottom, 14)
-
+        VStack(alignment: .leading, spacing: 1) {
             ForEach(LedgerInspectorTab.allCases) { item in
                 sidebarItem(item)
             }
             Spacer(minLength: 0)
             if let updated = model.lastUpdatedText {
                 Text(updated)
-                    .font(LedgerType.label(10))
+                    .font(LedgerType.label(11, .regular))
                     .foregroundStyle(LedgerPalette.textFaint(scheme))
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 14)
+                    .padding(.horizontal, 8)
             }
         }
-        .frame(width: 196, alignment: .leading)
-        .background(LedgerPalette.surface(scheme).opacity(0.5))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 14)
+        .frame(width: 184, alignment: .leading)
+        .background(LedgerPalette.surface(scheme))
     }
 
     private func sidebarItem(_ item: LedgerInspectorTab) -> some View {
@@ -111,24 +97,26 @@ struct LedgerInspectorView: View {
         return Button {
             selection.tab = item
         } label: {
-            HStack(spacing: 8) {
-                Rectangle()
-                    .fill(selected ? Color.accentColor : Color.clear)
-                    .frame(width: 2, height: 16)
+            HStack(spacing: 7) {
                 Image(systemName: item.systemImage)
-                    .font(.system(size: 12, weight: .medium))
-                    .frame(width: 16)
+                    .font(.system(size: 13))
+                    .frame(width: 20)
+                    .foregroundStyle(selected ? LedgerPalette.text(scheme) : LedgerPalette.textMuted(scheme))
                 Text(item.title(language))
-                    .font(LedgerType.label(12, selected ? .semibold : .regular))
+                    .font(LedgerType.label(13, .regular))
+                    .foregroundStyle(LedgerPalette.text(scheme))
                 Spacer(minLength: 0)
             }
-            .foregroundStyle(selected ? LedgerPalette.text(scheme) : LedgerPalette.textMuted(scheme))
-            .padding(.vertical, 7)
-            .padding(.trailing, 10)
-            .background(selected ? LedgerPalette.surfaceRaised(scheme) : Color.clear)
+            .padding(.horizontal, 6)
+            .frame(height: 28)
+            .background(
+                RoundedRectangle(cornerRadius: LedgerMetrics.radiusControl, style: .continuous)
+                    .fill(selected ? LedgerPalette.border(scheme) : Color.clear)
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -144,31 +132,36 @@ struct LedgerPageHeader: View {
             Text(title)
                 .font(LedgerType.title(20, .semibold))
                 .foregroundStyle(LedgerPalette.text(scheme))
+                .accessibilityAddTraits(.isHeader)
             if let subtitle {
                 Text(subtitle)
-                    .font(LedgerType.label(12))
+                    .font(LedgerType.label(12, .regular))
                     .foregroundStyle(LedgerPalette.textMuted(scheme))
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        .padding(.bottom, 12)
     }
 }
 
+/// A heading over a rule, with the rows straight on the window. Left untitled when the heading would
+/// only repeat the row under it.
 struct LedgerFormSection<Content: View>: View {
     @Environment(\.colorScheme) private var scheme
-    let title: String
+    var title: String? = nil
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(title)
-                .font(LedgerType.label(11, .semibold))
-                .foregroundStyle(LedgerPalette.textMuted(scheme))
-            LedgerPanel(padding: 14) {
-                content()
+            if let title {
+                Text(title)
+                    .font(LedgerType.title(13, .semibold))
+                    .foregroundStyle(LedgerPalette.text(scheme))
+                    .accessibilityAddTraits(.isHeader)
             }
+            LedgerDivider()
+            content()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -182,7 +175,7 @@ struct LedgerFormRow<Content: View>: View {
         HStack(alignment: .center, spacing: 12) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(LedgerType.label(12.5))
+                    .font(LedgerType.label(13, .regular))
                     .foregroundStyle(LedgerPalette.text(scheme))
                 if let detail {
                     Text(detail)
@@ -194,7 +187,8 @@ struct LedgerFormRow<Content: View>: View {
             Spacer(minLength: 8)
             trailing()
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 3)
+        .frame(minHeight: 30)
     }
 }
 
@@ -265,7 +259,7 @@ struct LedgerUsagePage: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 28) {
             LedgerPageHeader(
                 title: LedgerL10n.text("tab.usage", language),
                 subtitle: LedgerL10n.text("usage.exportHint", language)
@@ -284,21 +278,16 @@ struct LedgerUsagePage: View {
             }
             .frame(maxWidth: 320)
 
-            LedgerPanel(padding: 16) {
-                VStack(alignment: .leading, spacing: 14) {
-                    HStack(alignment: .top, spacing: 0) {
-                        usageMetric(label: LedgerL10n.text("usage.tokens", language), value: TokenPilotFormatters.compactNumber(usage.metrics.totalTokens))
-                        metricDivider
-                        usageMetric(label: LedgerL10n.text("usage.cost", language), value: model.formattedCost(usage.metrics.estimatedCostUSD))
-                        metricDivider
-                        usageMetric(label: LedgerL10n.text("usage.requests", language), value: TokenPilotFormatters.compactNumber(usage.metrics.requestCount))
-                    }
-                    LedgerDivider()
-                    HStack(spacing: 18) {
-                        breakdownChip(LedgerL10n.text("usage.input", language), usage.metrics.inputTokens)
-                        breakdownChip(LedgerL10n.text("usage.output", language), usage.metrics.outputTokens)
-                        breakdownChip(LedgerL10n.text("usage.cache", language), usage.metrics.cacheTokens)
-                    }
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .top, spacing: 44) {
+                    usageMetric(label: LedgerL10n.text("usage.tokens", language), value: TokenPilotFormatters.compactNumber(usage.metrics.totalTokens))
+                    usageMetric(label: LedgerL10n.text("usage.cost", language), value: model.formattedCost(usage.metrics.estimatedCostUSD))
+                    usageMetric(label: LedgerL10n.text("usage.requests", language), value: TokenPilotFormatters.compactNumber(usage.metrics.requestCount))
+                }
+                HStack(spacing: 18) {
+                    breakdown(LedgerL10n.text("usage.input", language), usage.metrics.inputTokens)
+                    breakdown(LedgerL10n.text("usage.output", language), usage.metrics.outputTokens)
+                    breakdown(LedgerL10n.text("usage.cache", language), usage.metrics.cacheTokens)
                 }
             }
 
@@ -343,26 +332,18 @@ struct LedgerUsagePage: View {
         }
     }
 
-    private var metricDivider: some View {
-        Rectangle()
-            .fill(LedgerPalette.border(scheme))
-            .frame(width: LedgerMetrics.hairline, height: 40)
-            .padding(.horizontal, 20)
-    }
-
     private func usageMetric(label: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(label)
                 .font(LedgerType.label(11))
                 .foregroundStyle(LedgerPalette.textMuted(scheme))
             Text(value)
-                .font(LedgerType.number(22, .semibold))
+                .font(LedgerType.number(24, .semibold))
                 .foregroundStyle(LedgerPalette.text(scheme))
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func breakdownChip(_ label: String, _ value: Int) -> some View {
+    private func breakdown(_ label: String, _ value: Int) -> some View {
         HStack(spacing: 6) {
             Text(label)
                 .font(LedgerType.label(11))
@@ -382,25 +363,28 @@ struct LedgerDailyBars: View {
     var body: some View {
         let maxTokens = max(bars.map(\.tokens).max() ?? 0, 1)
         LedgerFormSection(title: LedgerL10n.text("usage.period.7d", language)) {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(alignment: .bottom, spacing: 6) {
-                    ForEach(Array(bars.enumerated()), id: \.element.id) { _, bar in
-                        VStack(spacing: 4) {
-                            Spacer(minLength: 0)
-                            RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                .fill(bar.tokens > 0 ? LedgerPalette.meter(scheme) : LedgerPalette.border(scheme).opacity(0.6))
-                                .frame(height: max(2, CGFloat(Double(bar.tokens) / Double(maxTokens)) * 76))
-                            Text(bar.dayLabel)
-                                .font(LedgerType.label(9.5))
-                                .foregroundStyle(LedgerPalette.textFaint(scheme))
-                                .lineLimit(1)
+            HStack(alignment: .bottom, spacing: 0) {
+                ForEach(bars) { bar in
+                    VStack(spacing: 5) {
+                        Spacer(minLength: 0)
+                        if bar.tokens > 0 {
+                            Text(TokenPilotFormatters.compactNumber(bar.tokens))
+                                .font(LedgerType.number(10, .regular))
+                                .foregroundStyle(LedgerPalette.textMuted(scheme))
                         }
-                        .frame(maxWidth: .infinity)
+                        Rectangle()
+                            .fill(bar.tokens > 0 ? LedgerPalette.meter(scheme) : LedgerPalette.border(scheme))
+                            .frame(width: 28, height: max(1, CGFloat(Double(bar.tokens) / Double(maxTokens)) * 84))
+                        Text(bar.dayLabel)
+                            .font(LedgerType.label(11, .regular))
+                            .foregroundStyle(LedgerPalette.textMuted(scheme))
+                            .lineLimit(1)
                     }
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(height: 100, alignment: .bottom)
-                .accessibilityHidden(true)
             }
+            .frame(height: 128, alignment: .bottom)
+            .accessibilityHidden(true)
         }
     }
 }
@@ -465,10 +449,10 @@ struct LedgerGeneralPage: View {
     private var language: TokenPilotLanguage { model.settings.localization.language }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            LedgerPageHeader(title: LedgerL10n.text("tab.general", language), subtitle: LedgerL10n.text("general.backgroundNote", language))
+        VStack(alignment: .leading, spacing: 28) {
+            LedgerPageHeader(title: LedgerL10n.text("tab.general", language))
 
-            LedgerFormSection(title: LedgerL10n.text("tab.general", language)) {
+            LedgerFormSection {
                 VStack(spacing: 2) {
                     LedgerFormRow(title: LedgerL10n.text("general.language", language)) {
                         LedgerMenuPicker(
@@ -562,16 +546,19 @@ struct LedgerPrivacyPage: View {
     private var language: TokenPilotLanguage { model.settings.localization.language }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 28) {
             LedgerPageHeader(title: LedgerL10n.text("tab.privacy", language), subtitle: LedgerL10n.text("privacy.title", language))
 
-            LedgerPanel(padding: 16) {
+            LedgerFormSection {
                 VStack(alignment: .leading, spacing: 10) {
-                    bullet(LedgerL10n.text("privacy.reads", language))
-                    bullet(LedgerL10n.text("privacy.never", language))
-                    bullet(LedgerL10n.text("privacy.optIn", language))
-                    bullet(LedgerL10n.text("privacy.network", language))
-                    bullet(LedgerL10n.text("privacy.telemetry", language))
+                    ForEach(["reads", "never", "optIn", "network", "telemetry"], id: \.self) { item in
+                        Text(LedgerL10n.text("privacy.\(item)", language))
+                            .font(LedgerType.label(13, .regular))
+                            .lineSpacing(3)
+                            .foregroundStyle(LedgerPalette.text(scheme))
+                            .fixedSize(horizontal: false, vertical: true)
+                        LedgerDivider()
+                    }
                 }
             }
 
@@ -585,19 +572,6 @@ struct LedgerPrivacyPage: View {
                     .appendingPathComponent("Library/Application Support/TokenPilot", isDirectory: true)
                 NSWorkspace.shared.activateFileViewerSelecting([url])
             }
-        }
-    }
-
-    private func bullet(_ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Rectangle()
-                .fill(LedgerPalette.textFaint(scheme))
-                .frame(width: 4, height: 4)
-                .offset(y: -2)
-            Text(text)
-                .font(LedgerType.label(12))
-                .foregroundStyle(LedgerPalette.text(scheme))
-                .fixedSize(horizontal: false, vertical: true)
         }
     }
 }

@@ -1279,7 +1279,7 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
         window.title = "TokenPilot"
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         window.setContentSize(NSSize(width: LedgerMetrics.inspectorWidth, height: LedgerMetrics.inspectorHeight))
-        window.minSize = NSSize(width: 860, height: 560)
+        window.minSize = NSSize(width: LedgerMetrics.inspectorMinWidth, height: LedgerMetrics.inspectorMinHeight)
         window.isReleasedWhenClosed = false
         window.center()
         ledgerInspectorWindow = window

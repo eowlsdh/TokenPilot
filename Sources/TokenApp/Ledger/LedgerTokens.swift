@@ -11,10 +11,12 @@ import TokenCore
 enum LedgerMetrics {
     static let popoverWidth: CGFloat = 420
     static let popoverHeight: CGFloat = 600
-    static let inspectorWidth: CGFloat = 1020
-    static let inspectorHeight: CGFloat = 700
+    static let inspectorWidth: CGFloat = 860
+    static let inspectorHeight: CGFloat = 680
+    static let inspectorMinWidth: CGFloat = 760
+    static let inspectorMinHeight: CGFloat = 520
+    static let formWidth: CGFloat = 600
     static let radiusControl: CGFloat = 6
-    static let radiusPanel: CGFloat = 8
     static let hairline: CGFloat = 1
     /// One provider in the board's table, and one window's column inside it.
     static let rowHeight: CGFloat = 46
@@ -105,27 +107,6 @@ enum LedgerType {
     /// Fixed-width digits keep columns aligned and stop a percentage from breathing.
     static func number(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
         .system(size: size, weight: weight).monospacedDigit()
-    }
-}
-
-/// Hairline-bordered opaque panel. No shadow, no gradient, no nested cards.
-struct LedgerPanel<Content: View>: View {
-    @Environment(\.colorScheme) private var scheme
-    var padding: CGFloat = 14
-    @ViewBuilder var content: () -> Content
-
-    var body: some View {
-        content()
-            .padding(padding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                RoundedRectangle(cornerRadius: LedgerMetrics.radiusPanel, style: .continuous)
-                    .fill(LedgerPalette.surface(scheme))
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: LedgerMetrics.radiusPanel, style: .continuous)
-                    .stroke(LedgerPalette.border(scheme), lineWidth: LedgerMetrics.hairline)
-            )
     }
 }
 

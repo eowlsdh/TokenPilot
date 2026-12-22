@@ -11,24 +11,40 @@ struct LedgerProvidersPage: View {
     private var language: TokenPilotLanguage { model.settings.localization.language }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 28) {
             LedgerPageHeader(
                 title: LedgerL10n.text("tab.providers", language),
                 subtitle: LedgerL10n.text("providers.hint", language)
             )
-            LedgerButton(title: LedgerL10n.text("providers.checkAll", language)) {
-                Task { await model.checkAllConnections() }
-            }
-            VStack(spacing: 10) {
-                ForEach(Provider.allCases) { provider in
-                    LedgerProviderCard(model: model, provider: provider)
+            VStack(alignment: .leading, spacing: 10) {
+                table(Provider.allCases.filter { model.isProviderEnabled($0) }, title: LedgerL10n.text("providers.enabled", language))
+                LedgerButton(title: LedgerL10n.text("providers.checkAll", language)) {
+                    Task { await model.checkAllConnections() }
                 }
+            }
+            table(Provider.allCases.filter { !model.isProviderEnabled($0) }, title: LedgerL10n.text("providers.disabled", language))
+        }
+    }
+
+    @ViewBuilder
+    private func table(_ providers: [Provider], title: String) -> some View {
+        if !providers.isEmpty {
+            LedgerFormSection(title: title) {
+                VStack(spacing: 0) {
+                    ForEach(providers) { provider in
+                        LedgerProviderSetupRow(model: model, provider: provider)
+                        LedgerDivider().padding(.leading, provider == providers.last ? 0 : LedgerProviderSetupRow.textInset)
+                    }
+                }
+                .padding(.top, -8)
             }
         }
     }
 }
 
-private struct LedgerProviderCard: View {
+private struct LedgerProviderSetupRow: View {
+    static let textInset: CGFloat = 32
+
     @ObservedObject var model: TokenPilotViewModel
     @Environment(\.colorScheme) private var scheme
     let provider: Provider
@@ -40,75 +56,79 @@ private struct LedgerProviderCard: View {
     }
 
     var body: some View {
-        LedgerPanel(padding: 14) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    LedgerMark(provider: provider, size: 20)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(model.providerDisplayName(provider))
-                            .font(LedgerType.title(13, .semibold))
-                            .foregroundStyle(LedgerPalette.text(scheme))
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 0) {
+                LedgerMark(provider: provider, size: 20)
+                    .frame(width: Self.textInset, alignment: .leading)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.providerDisplayName(provider))
+                        .font(LedgerType.label(13, .medium))
+                        .foregroundStyle(LedgerPalette.text(scheme))
+                    if enabled {
                         Text(model.sourceStatusText(provider))
-                            .font(LedgerType.label(11))
+                            .font(LedgerType.label(11, .regular))
                             .foregroundStyle(LedgerPalette.textMuted(scheme))
                             .lineLimit(2)
                     }
-                    Spacer(minLength: 8)
+                }
+                Spacer(minLength: 12)
+                HStack(spacing: 14) {
+                    if enabled {
+                        if !needsKey { folder }
+                        LedgerTextLink(title: LedgerL10n.text("providers.check", language)) {
+                            Task { await model.checkConnection(provider) }
+                        }
+                    }
                     LedgerSwitch(isOn: enabled, help: "\(model.providerDisplayName(provider)) \(LedgerL10n.text(enabled ? "providers.enabled" : "providers.disabled", language))") { newValue in
                         model.setProvider(provider, isEnabled: newValue)
                     }
                 }
+            }
+            if enabled, needsKey {
+                key.padding(.leading, Self.textInset)
+            }
+        }
+        .padding(.vertical, enabled ? 9 : 7)
+    }
 
-                if enabled {
-                    if needsKey {
-                        HStack(spacing: 6) {
-                            LedgerTextField(
-                                placeholder: LedgerL10n.text("providers.keyPlaceholder", language),
-                                text: Binding(
-                                    get: { model.apiKeyInput(for: provider) },
-                                    set: { model.setAPIKeyInput($0, for: provider) }
-                                ),
-                                secure: true
-                            )
-                            LedgerButton(title: LedgerL10n.text("providers.save", language)) {
-                                model.saveAPIKey(for: provider)
-                            }
-                            if model.hasSavedAPIKey(for: provider) {
-                                LedgerTextLink(title: LedgerL10n.text("providers.delete", language)) {
-                                    model.deleteAPIKey(for: provider)
-                                }
-                            }
-                        }
-                        HStack(spacing: 6) {
-                            LedgerChip(
-                                text: model.hasSavedAPIKey(for: provider)
-                                    ? LedgerL10n.text("providers.apiKeySaved", language)
-                                    : LedgerL10n.text("providers.apiKeyMissing", language),
-                                tone: model.hasSavedAPIKey(for: provider) ? LedgerPalette.ok(scheme) : nil
-                            )
-                            Spacer(minLength: 0)
-                            LedgerTextLink(title: LedgerL10n.text("providers.check", language)) {
-                                Task { await model.checkConnection(provider) }
-                            }
-                        }
-                    } else {
-                        HStack(spacing: 8) {
-                            if let folder = model.grantedSourceFolderName(provider) {
-                                LedgerChip(text: "\(LedgerL10n.text("providers.folder", language)): \(folder)")
-                                LedgerTextLink(title: LedgerL10n.text("providers.clearFolder", language)) {
-                                    model.clearProviderSourceFolder(provider)
-                                }
-                            } else {
-                                LedgerTextLink(title: LedgerL10n.text("providers.chooseFolder", language)) {
-                                    model.chooseProviderSourceFolder(provider)
-                                }
-                            }
-                            Spacer(minLength: 0)
-                            LedgerTextLink(title: LedgerL10n.text("providers.check", language)) {
-                                Task { await model.checkConnection(provider) }
-                            }
-                        }
-                    }
+    @ViewBuilder
+    private var folder: some View {
+        if let name = model.grantedSourceFolderName(provider) {
+            HStack(spacing: 6) {
+                Text("\(LedgerL10n.text("providers.folder", language)): \(name)")
+                    .font(LedgerType.label(11, .regular))
+                    .foregroundStyle(LedgerPalette.textMuted(scheme))
+                    .lineLimit(1)
+                LedgerTextLink(title: LedgerL10n.text("providers.clearFolder", language)) {
+                    model.clearProviderSourceFolder(provider)
+                }
+            }
+        } else {
+            LedgerTextLink(title: LedgerL10n.text("providers.chooseFolder", language)) {
+                model.chooseProviderSourceFolder(provider)
+            }
+        }
+    }
+
+    private var key: some View {
+        HStack(spacing: 8) {
+            LedgerTextField(
+                placeholder: LedgerL10n.text("providers.keyPlaceholder", language),
+                text: Binding(
+                    get: { model.apiKeyInput(for: provider) },
+                    set: { model.setAPIKeyInput($0, for: provider) }
+                ),
+                secure: true
+            )
+            LedgerButton(title: LedgerL10n.text("providers.save", language)) {
+                model.saveAPIKey(for: provider)
+            }
+            if model.hasSavedAPIKey(for: provider) {
+                Text(LedgerL10n.text("providers.apiKeySaved", language))
+                    .font(LedgerType.label(11, .regular))
+                    .foregroundStyle(LedgerPalette.textMuted(scheme))
+                LedgerTextLink(title: LedgerL10n.text("providers.delete", language)) {
+                    model.deleteAPIKey(for: provider)
                 }
             }
         }
@@ -128,7 +148,7 @@ struct LedgerAlertsPage: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 28) {
             LedgerPageHeader(
                 title: LedgerL10n.text("tab.alerts", language),
                 subtitle: LedgerL10n.text("alerts.hint", language)
@@ -338,23 +358,25 @@ struct LedgerMenuBarPage: View {
     private var enabledProviders: [Provider] { model.settings.enabledProviders }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 28) {
             LedgerPageHeader(title: LedgerL10n.text("tab.menuBar", language))
 
             LedgerFormSection(title: LedgerL10n.text("menubar.preview", language)) {
                 Text(model.menuBarPreviewText.isEmpty ? "—" : model.menuBarPreviewText)
-                    .font(LedgerType.number(12, .medium))
+                    .font(LedgerType.number(13, .medium))
                     .foregroundStyle(LedgerPalette.text(scheme))
                     .lineLimit(2)
                     .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, minHeight: 30, alignment: .leading)
             }
 
             LedgerFormSection(title: LedgerL10n.text("menubar.style", language)) {
-                VStack(spacing: 4) {
+                VStack(spacing: 2) {
                     LedgerChoiceRow(options: styles.map(\.1), selectedIndex: indexOfStyle()) { index in
                         model.setMenuBarDisplayStyle(styles[index].0)
                     }
-                    LedgerDivider().padding(.vertical, 6)
+                    .padding(.vertical, 4)
+                    LedgerDivider()
                     LedgerFormRow(title: LedgerL10n.text("menubar.grouping", language)) {
                         LedgerChoiceRow(
                             options: [LedgerL10n.text("menubar.combined", language), LedgerL10n.text("menubar.separate", language)],
@@ -381,8 +403,8 @@ struct LedgerMenuBarPage: View {
                 }
             }
 
-            LedgerFormSection(title: LedgerL10n.text("menubar.primary", language)) {
-                VStack(spacing: 4) {
+            LedgerFormSection {
+                VStack(spacing: 2) {
                     LedgerFormRow(title: LedgerL10n.text("menubar.primary", language)) {
                         LedgerMenuPicker(
                             options: [(Optional<Provider>.none, LedgerL10n.text("menubar.highestRisk", language))] +
@@ -393,17 +415,16 @@ struct LedgerMenuBarPage: View {
                     }
                     LedgerDivider()
                     LedgerFormRow(title: LedgerL10n.text("menubar.showSecondary", language)) {
-                        LedgerSwitch(isOn: model.settings.menuBarShowsSecondaryProvider) { model.setMenuBarShowsSecondaryProvider($0) }
-                    }
-                    if model.settings.menuBarShowsSecondaryProvider {
-                        LedgerDivider()
-                        LedgerFormRow(title: LedgerL10n.text("menubar.showSecondary", language)) {
-                            LedgerMenuPicker(
-                                options: [(Optional<Provider>.none, "—")] +
-                                    enabledProviders.filter { $0 != model.settings.menuBarDisplayTarget }.map { (Optional($0), model.providerDisplayName($0)) },
-                                selection: model.settings.menuBarSecondaryDisplayTarget
-                            ) { model.setMenuBarSecondaryDisplayTarget($0) }
-                            .frame(width: 190)
+                        HStack(spacing: 12) {
+                            if model.settings.menuBarShowsSecondaryProvider {
+                                LedgerMenuPicker(
+                                    options: [(Optional<Provider>.none, "—")] +
+                                        enabledProviders.filter { $0 != model.settings.menuBarDisplayTarget }.map { (Optional($0), model.providerDisplayName($0)) },
+                                    selection: model.settings.menuBarSecondaryDisplayTarget
+                                ) { model.setMenuBarSecondaryDisplayTarget($0) }
+                                .frame(width: 190)
+                            }
+                            LedgerSwitch(isOn: model.settings.menuBarShowsSecondaryProvider) { model.setMenuBarShowsSecondaryProvider($0) }
                         }
                     }
                 }
@@ -421,7 +442,7 @@ struct LedgerMenuBarPage: View {
                 }
             }
 
-            LedgerFormSection(title: LedgerL10n.text("menubar.hotkey", language)) {
+            LedgerFormSection {
                 VStack(spacing: 2) {
                     LedgerFormRow(title: LedgerL10n.text("menubar.hotkey", language)) {
                         LedgerSwitch(isOn: model.settings.menuBarHotkeyEnabled) { newValue in
