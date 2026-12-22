@@ -19,6 +19,8 @@
 
 <sub>실제 계정이 아닌 샘플 데이터입니다. 앱은 한국어를 지원합니다.</sub>
 
+> **이 문서는 현재 소스 코드를 설명합니다.** Homebrew와 Release ZIP으로 설치되는 v1.0.0은 아직 탭이 있는 이전 팝오버입니다. Ledger 보드와 Inspector 창은 다음 릴리스에 들어갑니다. 지금 써 보려면 [소스에서 빌드](#github-releases--소스-빌드)하세요.
+
 ---
 
 ## 10초 만에 설치하기
@@ -50,6 +52,12 @@ brew install --cask eowlsdh/tap/tokenpilot
   open build/TokenPilot.app
   ```
 
+### 처음 실행하면
+
+1. 메뉴바 항목을 클릭합니다. Claude Code, Codex, Antigravity, opencode, Kiro, DeepSeek이 기본으로 켜져 있습니다. 각 도구가 이 Mac에 이미 남긴 파일에서 읽습니다. 다만 DeepSeek은 API 키가, Antigravity는 한 번의 연결 설정(**설정 → 일반 → 고급 설정 열기 → 설정 가이드**)이 필요합니다.
+2. 빠진 것이 있으면 팝오버의 **설정 → 공급자**에서 공급자를 켜거나, 기록 폴더를 고르거나, API 키(DeepSeek, MiniMax, Z.ai, OpenRouter)를 저장합니다.
+3. 데이터 없이 둘러보려면 **개인정보 → 연결된 데이터가 없을 때 샘플 보기**를 켭니다. 샘플 값에는 `MOCK`이 표시됩니다.
+
 ---
 
 ## 비교표가 아니라 적용 범위
@@ -68,10 +76,10 @@ TokenPilot의 틈새는 그들이 함께 제공하지 않는 조합입니다. �
 
 - **팝오버 = Ledger 보드 하나**: 탭이 없습니다. 맨 위에 가장 빡빡한 한도(남은 %, 리셋까지 남은 시간, 창이 지난 정도, 이대로 버티는지(추정))가 있고, 아래에 공급자가 한 줄씩 나옵니다. 가장 빡빡한 창 두 개를 나란히 보여 주고, 행을 누르면 나머지 창·출처·오늘 사용량·한도 이력이 펼쳐집니다. 맨 아래는 오늘 토큰과 비용입니다. ⌘R 새로고침, ⌘, 설정.
 - **Inspector 창(분리)**: 사용량(기간·모델·공급자별), 공급자(켜기, 소스 폴더, API 키, 연결 확인), 알림(채널·임계값), 메뉴바(표시 방식·배치·너비·추세·단축키), 일반, 개인정보.
-- **메뉴바 2단 지표**: 선택된 AI의 이름과 남은 퍼센트를 개별 `NSStatusItem` 또는 통합 항목으로 배치하고, 너비(`전체/표준/좁게`)·미니 잔여 바를 고를 수 있습니다.
+- **메뉴바 2단 지표**: 공급자 이름과 퍼센트를 두 줄로 보여 줍니다. 표시 방식(`자세히/간단히/공급자별/아이콘만`), 배치(`합치기/나누기`), 너비(`전체/표준/좁게`), 추세(`추세선/막대/끔`)를 고를 수 있습니다.
 - **플로팅 HUD**: 항상 위에 떠 있는 작은 패널입니다. 메뉴바 항목을 우클릭해 켭니다.
 - **고급 창**: 예산, 상태줄 설치, 실험 기능, 내보내기, 히트맵, 공유 카드는 Inspector → 일반 → "고급"에서 별도 창으로 열립니다.
-- **단일 바이너리 CLI**: `TokenPilot summary`, `TokenPilot statusline`, `TokenPilot blocks --watch`, `TokenPilot stats|report|audit|export`.
+- **단일 바이너리 CLI**: `tokenpilot summary`(오늘 합계), `tokenpilot statusline`(상태 표시줄 한 줄), `tokenpilot blocks --watch`(현재 한도 창), `tokenpilot stats|report|audit|export`.
 
 ---
 
@@ -79,10 +87,10 @@ TokenPilot의 틈새는 그들이 함께 제공하지 않는 조합입니다. �
 
 TokenPilot은 사용량 **메타데이터** 중심으로 동작합니다. 프롬프트/응답 본문은 추출·저장·표시·내보내기하지 않고, 브라우저 쿠키와 임의 Keychain 항목은 읽지 않습니다. Provider auth 자료는 기본적으로 읽지 않습니다. 예외는 직접 동의하고 켜는 Claude·Codex·Grok·OpenCode Go·Kiro 사용량 조회입니다. 해당 도구가 저장한 토큰이나 키를 그 provider에게만 보내고 메모리에만 둡니다. 항목별로 무엇을 읽는지는 [docs/PRIVACY.md](docs/PRIVACY.md#opt-in-usage-lookups)에 있습니다.
 
-- **Claude Code**: statusline JSON + 로컬 프로젝트 JSONL fallback (5시간/주간 rate limit, 컨텍스트, 토큰/비용).
-- **Codex**: opt-in `codex app-server` 한도 힌트 → 수동 `/status` 스냅샷 → 로컬 활동 JSONL(`EXPERIMENTAL`, official web quota 아님).
+- **Claude Code**: statusline JSON + 로컬 프로젝트 JSONL fallback (5시간/주간 rate limit, 컨텍스트, 토큰/비용). 동의형 사용량 조회(EXPERIMENTAL) 선택 가능.
+- **Codex**: opt-in `codex app-server` 한도 힌트, 동의형 사용량 조회(EXPERIMENTAL), 수동 `/status` 스냅샷, 로컬 활동 JSONL(`EXPERIMENTAL`, official web quota 아님).
 - **Antigravity CLI / 레거시 Gemini telemetry**: `~/Library/Application Support/TokenPilot/antigravity-statusline.json` 브리지 및 `~/.gemini/telemetry.log` 지원. 프롬프트·이메일·워크스페이스 경로·인증 정보는 저장하지 않습니다.
-- **opencode / Kiro / Command Code / JetBrains**: 읽기 전용 로컬 세션 DB(`opencode.db`), Kiro 크레딧(`usage_summary`), 로컬 JSONL, IDE 캐시(`AIAssistantQuotaManager2.xml`) 지원.
+- **opencode / Kiro / Command Code / JetBrains**: 읽기 전용 로컬 세션 DB(`opencode.db`), Kiro 크레딧(`usage_summary`), 로컬 JSONL, IDE 캐시(`AIAssistantQuotaManager2.xml`) 지원. OpenCode Go와 Kiro는 동의형 한도 조회를 켤 수 있습니다.
 - **DeepSeek / MiniMax / Z.ai / OpenRouter**: 사용자가 Keychain에 저장한 API key로만 공식 잔액/사용량 API 호출(DeepSeek는 `/user/balance`의 `topped_up_balance`를 native currency로 표시하며 실패 시 stale/manual fallback 구분 표시).
 - **Grok / xAI**: 로컬 context 경로는 `~/.grok/sessions/**/signals.json`의 숫자 메타데이터(`100 - contextWindowUsage`)만 읽으며 `auth.json`/OAuth 토큰을 읽지 않습니다. 별도의 기본 OFF EXPERIMENTAL OAuth 주간 기능만 명시적 동의 후 고정 `~/.grok/auth.json`을 메모리 전용 1회 billing 요청에 사용합니다.
 
@@ -90,7 +98,8 @@ TokenPilot은 사용량 **메타데이터** 중심으로 동작합니다. 프롬
 
 ## Privacy / Security 경계
 
-- **읽거나 보관하지 않음**: 브라우저 쿠키, 프롬프트/응답 본문(추출·저장·표시·내보내기 없음), 타 앱 Keychain 항목, 로컬 context 경로에서의 `auth.json`, Codex auth 파일.
+- **읽거나 보관하지 않음**: 브라우저 쿠키, 프롬프트/응답 본문(추출·저장·표시·내보내기 없음), 타 앱 Keychain 항목, 로컬 context 경로에서의 `auth.json`.
+- **기본값에서는 읽지 않음**: 각 도구가 저장한 토큰과 자격 증명 파일(Claude, Codex, Grok, opencode, Kiro). 동의형 사용량 조회를 켰을 때만 읽고, 메모리에만 두며 저장하지 않습니다.
 - **외부 전송**: 기본값 없음. 사용자가 켠 DeepSeek/MiniMax/Z.ai/OpenRouter 공식 API, 동의형 사용량 조회, Codex 한도 힌트, 연결을 모두 확인할 때의 상태 페이지, Telegram/Discord 알림만 전송하며, `export`/`statusline`에는 경로·시크릿·웹훅이 절대 포함되지 않습니다. 상세 내용은 [docs/PRIVACY.md](docs/PRIVACY.md)와 [SECURITY.md](SECURITY.md) 참고.
 
 ---

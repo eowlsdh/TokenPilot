@@ -18,6 +18,8 @@
 
 <sub>Sample data, not a real account.</sub>
 
+> **This page describes the current source code.** The released v1.0.0, which is what Homebrew and the Release ZIP install, still has the earlier tabbed popover. The Ledger board and the Inspector window arrive with the next release. To use them now, [build from source](#github-releases--source).
+
 ---
 
 ## Install in 10 Seconds
@@ -53,6 +55,12 @@ This installs both **`TokenPilot.app`** and the bundled **`tokenpilot`** CLI (`t
   xcodegen generate && open TokenPilot.xcodeproj
   ```
 
+### First run
+
+1. Click the menu bar item. Claude Code, Codex, Antigravity, opencode, Kiro and DeepSeek are switched on by default. They are read from the files those tools already keep on your Mac, with two exceptions: DeepSeek needs an API key, and Antigravity needs a [one-time setup](#antigravity-cli-setup).
+2. If something is missing, open **Settings → Providers** in the popover: switch the provider on, choose its folder, or save an API key (DeepSeek, MiniMax, Z.ai, OpenRouter).
+3. To look around without any data, turn on **Privacy → Preview sample data when no source is connected**. Sample values are marked `MOCK`.
+
 ---
 
 ## Why TokenPilot?
@@ -75,7 +83,7 @@ TokenPilot's niche is the combination they do not offer: a native, zero-cookie m
 
 | Surface | What it gives you |
 |---|---|
-| **Menu bar** | Two-row `NSStatusItem` provider/percentage blocks — keep providers as **Separate items** or combine into one **Combined item**, with configurable width (`Full` / `Standard` / `Narrow`) and mini trend bar. |
+| **Menu bar** | Provider and percentage in two rows. Choose the display (`Detailed` / `Compact` / `Provider metrics` / `Icon only`), one combined item or separate items, the width (`Full` / `Standard` / `Narrow`), and a trend (`Sparkline` / `Bar` / `Off`). |
 | **Popover — Ledger board** | One column, no tabs. The tightest limit on top (percentage left, reset, how much of the window has passed, and an estimate of whether it lasts), then one row per provider with its two tightest windows side by side, and today's tokens and cost. Click a row for its other windows, the source label, today's tokens and the limit history. |
 | **Inspector window** | Usage (period, models, providers), Providers (on/off, source folders, API keys, connection check), Alerts (channels, thresholds), Menu Bar (style, grouping, width, trend, shortcut), General, Privacy. |
 | **Floating HUD** | A small always-on-top panel. Right-click the menu bar item → **Show Floating HUD**. |
@@ -95,10 +103,10 @@ tokenpilot summary
 tokenpilot statusline
 tokenpilot statusline --components capacity,block,burn --provider claude --no-color
 
-# Rolling 5-hour blocks with live watch mode
+# Current limit windows (used, remaining, reset), refreshed live
 tokenpilot blocks --recent --watch
 
-# Period totals, reports (md/csv/json/svg), and history audit
+# Activity statistics, a shareable report (md/csv/json/svg), and gaps in the local history
 tokenpilot stats --period last7Days
 tokenpilot report --md
 tokenpilot audit
@@ -118,12 +126,12 @@ TokenPilot reads **usage metadata** from local files and explicitly configured s
 
 | Provider | Data Source | Trust Level |
 |---|---|---|
-| **Claude Code** | Statusline JSON + local project JSONL fallback | High when statusline/rate-limit fields are present. |
-| **Codex** | Opt-in Codex CLI limit hints, manual `/status` / manual estimates, local activity JSONL | Medium/estimated/unofficial unless Codex exposes stable official quota metadata. |
+| **Claude Code** | Statusline JSON + local project JSONL fallback; opt-in usage lookup (EXPERIMENTAL/UNOFFICIAL) | High when statusline/rate-limit fields are present. |
+| **Codex** | Opt-in Codex CLI limit hints, opt-in usage lookup (EXPERIMENTAL/UNOFFICIAL), manual `/status` / manual estimates, local activity JSONL | Medium/estimated/unofficial unless Codex exposes stable official quota metadata. |
 | **Antigravity CLI** | TokenPilot statusLine JSON bridge at `~/Library/Application Support/TokenPilot/antigravity-statusline.json`; legacy Gemini `~/.gemini/telemetry.log` supported | High for Antigravity statusLine and Gemini telemetry metadata. |
-| **opencode** | Read-only SQLite `~/.local/share/opencode/opencode.db` (or `opencode-next.db`) + rate limits | High for token counts & cost; local activity is never conflated with quota. |
+| **opencode** | Read-only SQLite `~/.local/share/opencode/opencode.db` (or `opencode-next.db`); opt-in OpenCode Go usage lookup | High for token counts & cost; local activity is never conflated with quota. |
 | **DeepSeek** | Optional API-key request to official `/user/balance` (`topped_up_balance`), plus manual fallback | High for official balance responses; manual values are clearly labeled. |
-| **Kiro** | Read-only IDE `usage_summary` credits (`~/.kiro/sessions/`) + CLI context % | High for Kiro-reported credits (shown as credits, never guessed as tokens). |
+| **Kiro** | Read-only IDE `usage_summary` credits (`~/.kiro/sessions/`) + CLI context %; opt-in usage-limits lookup | High for Kiro-reported credits (shown as credits, never guessed as tokens). |
 | **Command Code** | Read-only local transcripts (`~/.commandcode/projects/`), never reads `auth.json` | High for recorded local spend/tokens. |
 | **JetBrains AI Assistant** | IDE cache `options/AIAssistantQuotaManager2.xml` (folder permission required in sandbox) | High for IDE-cached quota. |
 | **Grok / xAI** | Numeric local context metadata from `~/.grok/sessions/**/signals.json`; optional default-off EXPERIMENTAL/UNOFFICIAL OAuth weekly usage after explicit consent | Local context shows remaining context (`100 - contextWindowUsage`), not subscription quota. Manual weekly truth has precedence. Experimental OAuth weekly is presentation-only and may break. |
@@ -177,7 +185,8 @@ Release copy must stay evidence-bound: do not claim notarization, App Store avai
 | User-entered Codex / DeepSeek values | Exported secrets or webhooks |
 | User-saved Keychain API keys (`TokenPilot` item) | Other apps' Keychain items |
 | Grok numeric local context (`~/.grok/sessions/**/signals.json`) | Grok prompts/responses or `auth.json` on local-context path |
-| Read-only local DBs (`opencode.db`, Kiro sessions) | Persisted OAuth tokens (opt-in usage lookups are memory-only after consent) |
+| Read-only local DBs (`opencode.db`, Kiro sessions) | Persisted OAuth tokens |
+| After explicit consent only: the token or key a tool saved, for the [opt-in usage lookups](docs/PRIVACY.md#opt-in-usage-lookups) | That token or key: it stays in memory and goes only to its own provider |
 
 See [docs/PRIVACY.md](docs/PRIVACY.md) and [SECURITY.md](SECURITY.md) for full details.
 
@@ -190,7 +199,8 @@ Sources/
 ├── TokenApp/      # SwiftUI app (Ledger board and Inspector, advanced settings and history windows, Floating HUD)
 └── TokenCore/     # Adapters, aggregation, forecasts, Keychain, CLI, redaction, 5-locale localization
 Tests/             # Unit, integration, UI-contract, contrast, Liquid Glass, and security-posture suites
-Packaging/         # Homebrew Cask template & release automation scripts
+Packaging/         # Homebrew Cask template
+Scripts/           # Icon and README image generators, cask renderer
 ```
 
 ```bash

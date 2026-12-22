@@ -17,6 +17,8 @@
 
 <sub>実際のアカウントではなくサンプルデータです。アプリの日本語は機械翻訳で、ネイティブによる確認は受けていません。</sub>
 
+> **このページは現在のソースコードを説明しています。** Homebrew と Release ZIP でインストールされる v1.0.0 は、まだタブ付きの以前のポップオーバーです。Ledger ボードと Inspector ウインドウは次のリリースに入ります。今すぐ使うにはソースからビルドしてください（`make bundle && open build/TokenPilot.app`）。
+
 ---
 
 ## インストール
@@ -36,6 +38,12 @@ brew install --cask eowlsdh/tap/tokenpilot
 >
 > notarized リリースでは不要です。
 
+### はじめて起動したら
+
+1. メニューバー項目をクリックします。Claude Code、Codex、Antigravity、opencode、Kiro、DeepSeek は最初からオンです。各ツールがこの Mac にすでに残しているファイルから読み取ります。ただし DeepSeek には API キー、Antigravity には初回の接続設定（**設定 → 一般 → 詳細設定を開く → セットアップガイド**）が必要です。
+2. 表示されないものがあれば、ポップオーバーの**設定 → プロバイダー**でオンにするか、記録フォルダを選ぶか、API キー（DeepSeek、MiniMax、Z.ai、OpenRouter）を保存します。
+3. データなしで画面を見るには、**プライバシー → データソース未接続時にサンプルを表示**をオンにします。サンプル値には `MOCK` と表示されます。
+
 ---
 
 ## 比較表ではなく適用範囲
@@ -52,12 +60,12 @@ TokenPilot のニッチは、それらが一緒には提供しない組み合わ
 
 ## 主な画面と CLI
 
-- **Menu bar**: 選択した AI ごとの残りパーセントを 2 段の `NSStatusItem`（個別項目 / 統合項目）で表示。
+- **Menu bar**: プロバイダー名とパーセントを 2 段で表示。表示形式、配置（まとめる / 分ける）、幅、推移の表示を選べます。
 - **Ledger ボード**: タブのない 1 列のポップオーバー。最上部に最も厳しい上限（残り %、リセットまでの時間、期間の経過、リセットまで持つかどうか（推定））、その下にプロバイダーが 1 行ずつ並び、最も厳しい期間を 2 つ横に表示します。行をクリックすると、ほかの期間、出典、今日の使用量、上限の履歴が開きます。
 - **Inspector ウインドウ**: 使用状況、プロバイダー、通知、メニューバー、一般、プライバシー。
 - **フローティング HUD**: 常に手前に表示する小さなパネル。メニューバー項目を右クリックして表示します。
 - **詳細ウインドウ**: 予算、statusline の導入、実験的な機能、書き出し、ヒートマップ、シェアカードは Inspector → 一般 →「詳細」から別ウインドウで開きます。
-- **CLI**: `tokenpilot summary`、`tokenpilot statusline`、`tokenpilot blocks --watch`、`tokenpilot export --format json|csv`。
+- **CLI**: `tokenpilot summary`（今日の合計）、`tokenpilot statusline`、`tokenpilot blocks --watch`（現在の上限期間）、`tokenpilot stats|report|audit`、`tokenpilot export --format json|csv`。
 
 ---
 
@@ -65,12 +73,12 @@ TokenPilot のニッチは、それらが一緒には提供しない組み合わ
 
 TokenPilot は **使用量メタデータ** のみを扱い、プロンプト本文・レスポンス本文は抽出・保存・表示・エクスポートせず、ブラウザ Cookie と任意の Keychain 項目は読みません。Provider auth 素材は既定では読みません。例外は、同意してオンにする Claude、Codex、Grok、OpenCode Go、Kiro の使用量の照会です。そのツールが保存したトークンまたはキーをそのプロバイダーにだけ送り、メモリにだけ保持します。項目ごとの内容は [docs/PRIVACY.md](docs/PRIVACY.md#opt-in-usage-lookups) にあります。
 
-- **Claude Code**: Statusline JSON とローカル JSONL fallback。
-- **Codex**: 明示的 ON の Limit Hints Connector、手動 `/status` 推定、ローカル JSONL。
+- **Claude Code**: Statusline JSON とローカル JSONL fallback。同意制の使用量の照会（EXPERIMENTAL）も選べます。
+- **Codex**: 明示的 ON の Limit Hints Connector、同意制の使用量の照会（EXPERIMENTAL）、手動 `/status` 推定、ローカル JSONL。
 - **Antigravity CLI / 従来の Gemini telemetry**: `~/Library/Application Support/TokenPilot/antigravity-statusline.json` ブリッジと `~/.gemini/telemetry.log` に対応。
 - **DeepSeek / MiniMax / Z.ai / OpenRouter**: Keychain 保存 API key による公式エンドポイント取得（DeepSeek は `/user/balance` の `topped_up_balance` を native currency で表示）。
 - **Grok / xAI**: ローカル context 経路は `~/.grok/sessions/**/signals.json` の数値メタデータ（`100 - contextWindowUsage`）のみを読み、`auth.json` / OAuth token は読みません。別途、既定 OFF の EXPERIMENTAL OAuth 週間機能のみ明示的同意後に固定 `~/.grok/auth.json` をメモリ専用リクエストに利用します。
-- **opencode / Kiro / Command Code / JetBrains**: ローカルセッション DB（読み取り専用）・クレジット・IDE キャッシュに対応。
+- **opencode / Kiro / Command Code / JetBrains**: ローカルセッション DB（読み取り専用）・クレジット・IDE キャッシュに対応。OpenCode Go と Kiro は同意制の上限の照会をオンにできます。
 
 ## Build / Test
 
