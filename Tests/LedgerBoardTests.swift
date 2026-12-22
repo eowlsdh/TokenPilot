@@ -20,6 +20,7 @@ final class LedgerBoardTests: XCTestCase {
             providerWindowID: id,
             label: id,
             seriesUnit: .percent,
+            kind: .fixedReset,
             usedPercent: remaining.map { 100 - $0 },
             remainingPercent: remaining,
             resetAt: resetInHours.map { now.addingTimeInterval($0 * 3600) },
@@ -199,6 +200,56 @@ final class LedgerBoardTests: XCTestCase {
                     XCTAssertEqual(sentence, LedgerL10n.text("pace.holds", language), "ratio \(ratio)")
                 }
                 XCTAssertTrue(sentence.contains(language == .ko ? "(추정)" : "(est.)"), "a projection says it is one")
+            }
+        }
+    }
+
+    /// A long conversation fills the context window. That is not a quota: nothing resets, and
+    /// starting a new session empties it. At 95% it used to outrank a real limit at 64%.
+    func testContextWindowsNeverBecomeTheBindingLimit() throws {
+        let kiro = ProviderSnapshot(
+            provider: .kiro, updatedAt: now, confidence: .medium, dataSource: .localLog, contextWindowUsedPercent: 95
+        )
+        let context = CapacityObservationFactory.observations(from: kiro, settings: AppSettings(), observedAt: now)
+            .map { CapacityAssessmentService().assess($0, now: now) }
+        XCTAssertEqual(context.map(\.observation.seriesID.kind), [.context])
+        let codex = try assessment(.codex, window: "primary", durationMinutes: 300, used: 64, resetInHours: 1)
+
+        let both = board(context + [codex], snapshots: [kiro], enabled: [.kiro, .codex])
+        XCTAssertEqual(both.binding?.provider, .codex)
+        XCTAssertEqual(both.providers.map(\.provider), [.codex, .kiro])
+
+        let only = board(context, snapshots: [kiro], enabled: [.kiro])
+        XCTAssertNil(only.binding)
+        let row = try XCTUnwrap(only.providers.first)
+        XCTAssertNil(row.worst)
+        XCTAssertEqual(row.valueWindows.map(\.valueText), ["5%"], "the row still has something to show")
+        XCTAssertFalse(board(context, enabled: [.kiro]).providers[0].isStale, "a fresh reading, with or without a snapshot")
+    }
+
+    func testStaleWindowsHaveNoPace() throws {
+        for age in [0.0, 3600] {
+            let reading = try assessment(.codex, window: "primary", durationMinutes: 300, used: 64, resetInHours: 2, ageSeconds: age)
+            let window = try XCTUnwrap(board([reading], enabled: [.codex]).binding)
+            XCTAssertEqual(window.pace != nil, age == 0, "an hour-old number does not say how fast it is moving now")
+            XCTAssertEqual(window.shortPace() != nil, age == 0)
+        }
+    }
+
+    /// One hour into a week, 1% used reads as "empty in four days" and took the hero from a five-hour
+    /// window with 40% left.
+    func testAWindowThatJustStartedHasNoPace() throws {
+        let weekly = try assessment(.codex, window: "secondary", durationMinutes: 10_080, used: 1, resetInHours: 167)
+        let session = try assessment(.codex, window: "primary", durationMinutes: 300, used: 60, resetInHours: 1)
+        let result = board([weekly, session], enabled: [.codex])
+        XCTAssertEqual(result.binding?.label, "5h")
+        XCTAssertNil(result.providers[0].percentWindows.first { $0.label == "7d" }?.pace)
+
+        // Five percent of the window is enough to go on: 15 minutes of five hours, 8.4 hours of a week.
+        for (minutes, hours) in [(300, 0.25), (10_080, 8.4)] {
+            for (elapsed, hasPace) in [(hours - 0.02, false), (hours + 0.02, true)] {
+                let reading = try assessment(.codex, window: "primary", durationMinutes: minutes, used: 10, resetInHours: Double(minutes) / 60 - elapsed)
+                XCTAssertEqual(CapacityPaceService().projection(observation: reading.observation, now: now) != nil, hasPace, "\(minutes)m after \(elapsed)h")
             }
         }
     }

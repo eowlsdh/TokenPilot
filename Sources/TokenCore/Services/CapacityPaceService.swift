@@ -73,7 +73,7 @@ public struct CapacityPaceService: Sendable {
     /// - the observation is not percent-denominated or lacks a duration/reset,
     /// - the window has not started yet (resetAt in the past would mean the window elapsed),
     /// - the observed usage is zero or the window is already exhausted,
-    /// - the elapsed time is too small to produce a stable rate (< 5 minutes).
+    /// - the elapsed time is too small to produce a stable rate (5 minutes, or 5% of the window).
     public func projection(
         observation: CapacityObservation,
         now: Date = Date()
@@ -92,8 +92,9 @@ public struct CapacityPaceService: Sendable {
 
         let windowStart = resetAt.addingTimeInterval(-Double(durationMinutes) * 60)
         let elapsedSeconds = now.timeIntervalSince(windowStart)
-        // Require a minimum window elapsed time so the rate is not a wild extrapolation.
-        guard elapsedSeconds >= 5 * 60 else { return nil }
+        // Require a minimum window elapsed time so the rate is not a wild extrapolation. A fixed five
+        // minutes was not enough for a week: 1% in its first hour projected empty in four days.
+        guard elapsedSeconds >= max(5 * 60, Double(durationMinutes) * 60 * 0.05) else { return nil }
 
         let elapsedHours = elapsedSeconds / 3600
         let percentPerHour = Double(usedPercent) / elapsedHours

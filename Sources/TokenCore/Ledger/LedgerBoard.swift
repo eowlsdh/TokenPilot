@@ -42,6 +42,7 @@ public struct LedgerWindow: Identifiable, Equatable, Sendable {
     public let providerWindowID: String
     public let label: String
     public let seriesUnit: CapacityUnit
+    public let kind: CapacitySeriesKind
     public let usedPercent: Int?
     public let remainingPercent: Int?
     public let resetAt: Date?
@@ -54,7 +55,9 @@ public struct LedgerWindow: Identifiable, Equatable, Sendable {
     public let pace: LedgerPaceInfo?
     public let valueText: String?
 
-    public var isPercentWindow: Bool { usedPercent != nil && seriesUnit == .percent }
+    /// A quota with a percentage. How full the context window is does not count: nothing resets it, and
+    /// it blocks nobody.
+    public var isPercentWindow: Bool { usedPercent != nil && seriesUnit == .percent && kind != .context }
 
     /// How far through the window's clock we are, 0...1. Nil when the window has no fixed length.
     public func elapsedFraction(now: Date) -> Double? {
@@ -83,7 +86,7 @@ public struct LedgerProvider: Identifiable, Sendable {
 
     public var id: Provider { provider }
     public var worst: LedgerWindow? { percentWindows.first }
-    public var isStale: Bool { snapshot?.isStale ?? percentWindows.allSatisfy { $0.freshness == .stale } }
+    public var isStale: Bool { snapshot?.isStale ?? (!windows.isEmpty && windows.allSatisfy { $0.freshness == .stale }) }
     public var windows: [LedgerWindow] { percentWindows + valueWindows }
 }
 
@@ -115,7 +118,7 @@ public struct LedgerBoard: Sendable {
         var windowsByProvider: [Provider: [LedgerWindow]] = [:]
         for (index, assessment) in assessments.enumerated() {
             let presentation = presentationByIndex[index]
-            let window = makeWindow(assessment: assessment, presentation: presentation, now: now)
+            let window = makeWindow(assessment: assessment, presentation: presentation, percentDisplay: percentDisplay, now: now)
             windowsByProvider[assessment.observation.seriesID.provider, default: []].append(window)
         }
 
@@ -128,7 +131,8 @@ public struct LedgerBoard: Sendable {
         for provider in ordered {
             let windows = windowsByProvider[provider] ?? []
             let percent = windows.filter(\.isPercentWindow).sorted(by: isMoreBinding)
-            let values = windows.filter { !$0.isPercentWindow }
+            let others = windows.filter { !$0.isPercentWindow }
+            let values = others.filter { $0.kind != .context } + others.filter { $0.kind == .context }
             let snapshot = snapshotByProvider[provider]
             let hasAnything = snapshot != nil || !windows.isEmpty || errorByProvider[provider] != nil
             guard hasAnything else { continue }
@@ -169,6 +173,7 @@ public struct LedgerBoard: Sendable {
     private static func makeWindow(
         assessment: CapacityAssessment,
         presentation: CapacityPresentation?,
+        percentDisplay: CapacityPercentDisplay,
         now: Date
     ) -> LedgerWindow {
         let observation = assessment.observation
@@ -177,9 +182,9 @@ public struct LedgerBoard: Sendable {
         let used = observation.value.usedPercent ?? Int(data["usedPercent"] ?? "")
         let remaining = used.map { min(max(100 - $0, 0), 100) }
 
-        let paceService = CapacityPaceService()
         var pace: LedgerPaceInfo?
-        if let projection = paceService.projection(observation: observation, now: now) {
+        if assessment.freshness == .fresh,
+           let projection = CapacityPaceService().projection(observation: observation, now: now) {
             pace = LedgerPaceInfo(
                 estimatedExhaustionAt: projection.estimatedExhaustionAt,
                 hoursUntilExhaustion: projection.hoursUntilExhaustion,
@@ -194,6 +199,7 @@ public struct LedgerBoard: Sendable {
             providerWindowID: series.providerWindowID,
             label: windowLabel(series),
             seriesUnit: series.unit,
+            kind: series.kind,
             usedPercent: used,
             remainingPercent: remaining,
             resetAt: observation.resetAt,
@@ -204,7 +210,9 @@ public struct LedgerBoard: Sendable {
             eligibility: assessment.alertEligibility,
             source: source(assessment: assessment),
             pace: pace,
-            valueText: valueText(presentation: presentation, series: series)
+            valueText: series.kind == .context && series.unit == .percent
+                ? remaining.map { "\(percentDisplay.shown(remaining: $0, used: used))%" }
+                : valueText(presentation: presentation, series: series)
         )
     }
 
