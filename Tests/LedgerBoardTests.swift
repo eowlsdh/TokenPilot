@@ -460,7 +460,7 @@ final class LedgerBoardTests: XCTestCase {
         let tools = ["Claude", "Codex", "Grok", "OpenCode Go", "Kiro"]
         for (language, consent, byDefault, never) in [
             (TokenPilotLanguage.ko, "동의", "기본값", "읽지 않습니다"), (.en, "consent", "by default", "never read"),
-            (.ja, "同意", "初期設定", "読み取りません")
+            (.ja, "同意", "初期設定", "読み取りません"), (.zhHans, "同意", "默认", "不会读取"), (.zhHant, "同意", "預設", "不會讀取")
         ] {
             let optIn = LedgerL10n.text("privacy.optIn", language)
             for word in tools + [consent] { XCTAssertTrue(optIn.contains(word), "\(language): \(word)") }
@@ -573,6 +573,14 @@ final class LedgerBoardTests: XCTestCase {
 
     func testJapaneseTableIsComplete() throws {
         try assertComplete(LedgerL10n.ja, .ja)
+    }
+
+    func testChineseTablesAreComplete() throws {
+        try assertComplete(LedgerL10n.zhHans, .zhHans)
+        try assertComplete(LedgerL10n.zhHant, .zhHant)
+        // Traditional follows its own terms; it is not the simplified table with the characters swapped.
+        XCTAssertEqual(LedgerL10n.text("tab.menuBar", .zhHans), "菜单栏")
+        XCTAssertEqual(LedgerL10n.text("tab.menuBar", .zhHant), "選單列")
     }
 
     /// A key nobody draws still costs a translation in every language.
