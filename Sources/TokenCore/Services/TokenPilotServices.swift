@@ -1570,8 +1570,8 @@ public final class UsageStore: @unchecked Sendable {
     /// by then is cancelled and reported as an error; the rest of the pass still finishes.
     /// Without it the task group waited for every member: one adapter whose network request did
     /// not return (URLSession.shared defaults to a 60-second request timeout, and its resource
-    /// timeout is effectively unbounded) could hold the pass open while `refreshInProgress`
-    /// stayed true and later refreshes only queued themselves. See
+    /// timeout is effectively unbounded) could hold the pass open while later refreshes only
+    /// queued themselves. See
     /// docs/redesign-v2/04-freeze-investigation-and-fixes.md.
     public static let adapterDeadlineSeconds: TimeInterval = 20
 

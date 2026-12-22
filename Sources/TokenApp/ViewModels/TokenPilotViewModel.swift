@@ -192,8 +192,7 @@ final class TokenPilotViewModel: ObservableObject {
     private let settingsSaveDebounceNanoseconds: UInt64 = 350_000_000
     private let settingsRefreshDebounceNanoseconds: UInt64 = 450_000_000
     private var timer: Timer?
-    private var refreshInProgress = false
-    private var refreshQueued = false
+    private let refreshPasses = RefreshCoalescer()
     private var lastRefreshFinishedAt: Date?
     private var settingsSaveTask: Task<Void, Never>?
     private var settingsRefreshTask: Task<Void, Never>?
@@ -288,8 +287,6 @@ final class TokenPilotViewModel: ObservableObject {
         hasSavedTelegramToken = fixture.hasSavedTelegramToken
         hasSavedDiscordWebhook = fixture.hasSavedDiscordWebhook
         hasSavedDeepSeekAPIKey = fixture.hasSavedDeepSeekAPIKey
-        refreshInProgress = false
-        refreshQueued = false
         lastRefreshFinishedAt = fixture.referenceDate
         stopAutoRefresh()
     }
@@ -1346,7 +1343,7 @@ final class TokenPilotViewModel: ObservableObject {
         // stays cheap: it only reads the clock, and refreshes when the last completed pass is old
         // enough to matter (20s) instead of showing yesterday's percentage until the next tick.
         menuBarNow = Date()
-        if !refreshInProgress,
+        if !refreshPasses.isRunning,
            WakeRefreshGate.shouldRefresh(lastRefreshFinishedAt: lastRefreshFinishedAt, now: menuBarNow, minimumInterval: 20) {
             await refresh(reason: .manual)
         }
@@ -1536,7 +1533,7 @@ final class TokenPilotViewModel: ObservableObject {
     }
 
     private func shouldRunDataRefresh(at now: Date) -> Bool {
-        guard !refreshInProgress else { return false }
+        guard !refreshPasses.isRunning else { return false }
         guard let lastRefreshFinishedAt else { return true }
         // Half a tick of slack. A tick lands a fraction under the deadline — the refresh's own
         // duration is enough — so a strict `>=` pushed every interval to the *next* tick: the
@@ -1582,7 +1579,8 @@ final class TokenPilotViewModel: ObservableObject {
         }
     }
 
-    func refresh(reason: RefreshReason = .manual) async {
+    /// Pass `waiting` when the result is about to be reported; see `RefreshCoalescer`.
+    func refresh(reason: RefreshReason = .manual, waiting: Bool = false) async {
 #if DEBUG
         guard !debugFixtureMode else {
             isRefreshing = false
@@ -1592,25 +1590,14 @@ final class TokenPilotViewModel: ObservableObject {
         if reason == .manual {
             menuBarNow = Date()
         }
-        if refreshInProgress {
-            refreshQueued = true
-            return
-        }
-
-        refreshInProgress = true
-        isRefreshing = true
-        defer {
-            refreshInProgress = false
+        await refreshPasses.run(waiting: waiting) {
+            isRefreshing = true
+            await performRefreshPass(reason: reason)
             isRefreshing = false
             let now = Date()
             menuBarNow = now
             lastRefreshFinishedAt = now
         }
-
-        repeat {
-            refreshQueued = false
-            await performRefreshPass(reason: reason)
-        } while refreshQueued
     }
 
     private func performRefreshPass(reason: RefreshReason) async {
@@ -2080,7 +2067,7 @@ final class TokenPilotViewModel: ObservableObject {
         guard !blockDebugFixtureExternalAction() else { return }
 #endif
         if provider == .xai {
-            await refresh(reason: .manual)
+            await refresh(reason: .manual, waiting: true)
             let source = await connectionService.check(settings: settings, provider: provider)
             dataSources[provider] = source
             connectionStatus[provider] = sourceStatusText(source)
@@ -2090,7 +2077,7 @@ final class TokenPilotViewModel: ObservableObject {
         if [.deepseek, .minimax, .zai, .openrouter].contains(provider) {
             // Asked for by the user, so a Keychain prompt they turned down earlier may come up again.
             keychain.forgetRefusedRead(account: Self.apiKeyAccount(for: provider))
-            await refresh(reason: .manual)
+            await refresh(reason: .manual, waiting: true)
         }
         dataSources[provider] = await connectionService.check(settings: settings, provider: provider)
         connectionStatus[provider] = sourceStatusText(provider)
@@ -2220,6 +2207,9 @@ final class TokenPilotViewModel: ObservableObject {
             return settings.deepseekAPIKeyConfigured
                 ? t("DeepSeek API key saved in TokenPilot Keychain item.")
                 : t("Save a DeepSeek API key to enable official balance checks.")
+        }
+        if [.minimax, .zai, .openrouter].contains(provider) {
+            return t(hasSavedAPIKey(for: provider) ? "API key saved in Keychain" : "API key required")
         }
         guard let source = dataSources[provider] else { return t("Run Check Connection to scan local paths.") }
         if provider == .codex {

@@ -5,7 +5,7 @@ import Foundation
 /// `URLSession.shared` ships with a 60-second request timeout and a 7-day resource timeout.
 /// Provider adapters run concurrently inside one refresh task group and that group waits for
 /// every member: a single unreachable endpoint could therefore hold the whole refresh open for
-/// minutes, leave `refreshInProgress` true, and make the app look frozen. Every provider HTTP
+/// minutes and make the app look frozen. Every provider HTTP
 /// client goes through this factory instead, so the worst case is one bounded timeout.
 public enum TokenPilotHTTPSession {
     public static let defaultTimeoutSeconds: TimeInterval = 10

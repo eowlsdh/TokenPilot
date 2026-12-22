@@ -4,7 +4,7 @@ import XCTest
 
 /// The refresh task group waits for every member. Before this guard existed one unreachable
 /// provider (a URLRequest with the 60-second default timeout, or a probe that never answered)
-/// held the whole pass open and `refreshInProgress` stayed true, so the app stopped refreshing.
+/// held the whole pass open, so the app stopped refreshing.
 final class RefreshDeadlineTests: XCTestCase {
     /// Sleeps until cancelled, like a URLSession request that is cancelled at the deadline.
     private struct HangingRefreshAdapter: ProviderRefreshAdapter {

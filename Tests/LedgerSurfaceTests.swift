@@ -92,6 +92,19 @@ final class LedgerSurfaceTests: XCTestCase {
         )
     }
 
+    func testACheckReportsItsOwnRefresh() throws {
+        let model = try source("ViewModels/TokenPilotViewModel.swift")
+        let check = try block("func checkConnection(_ provider: Provider) async", in: model)
+        XCTAssertEqual(check.components(separatedBy: "await refresh(reason: .manual, waiting: true)").count - 1, 2)
+        XCTAssertFalse(check.contains("await refresh(reason: .manual)"))
+
+        // These read a key, not a folder, so "Detected · Local source" was never true of them.
+        XCTAssertTrue(
+            try block("func sourceDetailText(_ provider: Provider)", in: model)
+                .contains("if [.minimax, .zai, .openrouter].contains(provider)")
+        )
+    }
+
     /// ⌘R and ⌘, need a button to hang on. An empty one still draws its bezel: a grey pill in the
     /// middle of the board that refreshed when clicked.
     func testShortcutButtonsAreInvisible() throws {
