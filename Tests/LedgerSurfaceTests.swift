@@ -63,6 +63,35 @@ final class LedgerSurfaceTests: XCTestCase {
         XCTAssertTrue(try block("CommandGroup(replacing: .appSettings)", in: scenes).contains("openLedgerInspector(.general)"))
     }
 
+    /// The Inspector saves every key through one pair of functions, and DeepSeek fell through them: the
+    /// key reached Keychain while the card went on asking for it and offered no way to delete it.
+    func testDeepSeekKeysTakeTheirOwnPath() throws {
+        let model = try source("ViewModels/TokenPilotViewModel.swift")
+        let save = try block("func saveAPIKey(for provider: Provider)", in: model)
+        let delete = try block("func deleteAPIKey(for provider: Provider)", in: model)
+        XCTAssertTrue(save.contains("guard provider != .deepseek else { return saveDeepSeekAPIKey() }"))
+        XCTAssertTrue(delete.contains("guard provider != .deepseek else { return deleteDeepSeekAPIKey() }"))
+        // The other three left the card saying "API key required" until the next check.
+        XCTAssertTrue(save.contains("credentialChanged(for: provider)"))
+        XCTAssertTrue(delete.contains("credentialChanged(for: provider)"))
+
+        // Everything that shows a connection reads it together with the last refresh, which is the
+        // only thing that knows a saved key could not be read.
+        XCTAssertTrue(
+            try block("private func currentSource(_ provider: Provider)", in: model)
+                .contains("dataSources[provider]?.reflecting(capacityRefreshErrors)")
+        )
+        for reader in ["func sourceStatusText(_ provider: Provider)", "func sourceStatusColor(_ provider: Provider)", "func providerDiagnostic(for provider: Provider)"] {
+            let body = try block(reader, in: model)
+            XCTAssertTrue(body.contains("currentSource(provider)"), reader)
+            XCTAssertFalse(body.contains("dataSources[provider]"), reader)
+        }
+        XCTAssertTrue(
+            try block("func checkConnection(_ provider: Provider) async", in: model)
+                .contains("bannerMessage = \"\\(t(provider.displayName)): \\(sourceStatusText(provider))\"")
+        )
+    }
+
     /// ⌘R and ⌘, need a button to hang on. An empty one still draws its bezel: a grey pill in the
     /// middle of the board that refreshed when clicked.
     func testShortcutButtonsAreInvisible() throws {

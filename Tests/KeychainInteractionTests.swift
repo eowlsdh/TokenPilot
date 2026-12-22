@@ -221,6 +221,27 @@ final class KeychainInteractionTests: XCTestCase {
         }
     }
 
+    /// The connection check finds the key without reading it, so on its own it answered "Connected"
+    /// for a provider whose every refresh was failing.
+    func testAnUnreadableKeyIsNotAConnection() async {
+        var settings = AppSettings()
+        _ = settings.setProviderEnabled(.minimax, isEnabled: true)
+        let refused = MiniMaxTokenPlanAdapter(httpClient: UnreachableHTTP(), keychain: service(SpyBackend(status: errSecUserCanceled)))
+        let errors = await refused.refresh(settings: settings, now: Date()).typedErrors
+        let saved = ProviderDataSource(provider: .minimax, status: .connected, confidence: .medium, statusMessage: "API key saved in Keychain")
+
+        let shown = saved.reflecting(errors)
+        XCTAssertEqual(shown.status, .permissionDenied)
+        XCTAssertEqual(shown.statusMessage, "API key could not be read")
+        XCTAssertEqual(shown.connectionDiagnostic().nextAction, .refreshWhenStale, "there is no folder to grant")
+
+        XCTAssertEqual(saved.reflecting([]), saved)
+        let another = ProviderDataSource(provider: .zai, status: .connected)
+        XCTAssertEqual(another.reflecting(errors), another, "one refused key says nothing about the others")
+        let removed = ProviderDataSource(provider: .minimax, status: .manual, statusMessage: "API key required")
+        XCTAssertEqual(removed.reflecting(errors), removed, "a deleted key is missing, not unreadable")
+    }
+
     func testDeepSeekKeepsItsManualBalanceWhenTheKeyIsUnreadable() async {
         var settings = AppSettings()
         settings.deepSeekBalance.manualFallbackEnabled = true

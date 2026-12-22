@@ -71,8 +71,12 @@ public struct ProviderRefreshResult: Sendable {
 }
 
 extension CapacityRefreshError {
+    private static let keychainReadFailedCode = "keychainReadFailed"
+
+    public var isKeychainReadFailure: Bool { code == Self.keychainReadFailedCode }
+
     static func keychainReadFailed(provider: Provider) -> CapacityRefreshError {
-        CapacityRefreshError(provider: provider, category: .sourceUnavailable, code: "keychainReadFailed", redactedMessage: "The saved API key could not be read from Keychain. Check the connection to try again.")
+        CapacityRefreshError(provider: provider, category: .sourceUnavailable, code: keychainReadFailedCode, redactedMessage: "The saved API key could not be read from Keychain. Check the connection to try again.")
     }
 }
 

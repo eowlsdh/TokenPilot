@@ -2092,10 +2092,9 @@ final class TokenPilotViewModel: ObservableObject {
             keychain.forgetRefusedRead(account: Self.apiKeyAccount(for: provider))
             await refresh(reason: .manual)
         }
-        let source = await connectionService.check(settings: settings, provider: provider)
-        dataSources[provider] = source
-        connectionStatus[provider] = sourceStatusText(source)
-        bannerMessage = "\(t(provider.displayName)): \(sourceStatusText(source))"
+        dataSources[provider] = await connectionService.check(settings: settings, provider: provider)
+        connectionStatus[provider] = sourceStatusText(provider)
+        bannerMessage = "\(t(provider.displayName)): \(sourceStatusText(provider))"
     }
 
     func checkAllConnections() async {
@@ -2162,17 +2161,22 @@ final class TokenPilotViewModel: ObservableObject {
         connectionStatus = Dictionary(uniqueKeysWithValues: keyedSources.map { ($0.key, sourceStatusText($0.value)) })
     }
 
+    /// What the last check found, corrected by what the last refresh ran into.
+    private func currentSource(_ provider: Provider) -> ProviderDataSource? {
+        dataSources[provider]?.reflecting(capacityRefreshErrors)
+    }
+
     func sourceStatusText(_ provider: Provider) -> String {
         if provider == .xai {
             if grokBuildSnapshot != nil {
                 return t("LOCAL · Grok Build context window")
             }
-            guard let source = dataSources[provider] else {
+            guard let source = currentSource(provider) else {
                 return settings.isProviderEnabled(.xai) ? t("Grok Build signals not found") : t("Disabled")
             }
             return sourceStatusText(source)
         }
-        guard let source = dataSources[provider] else {
+        guard let source = currentSource(provider) else {
             if provider == .deepseek {
                 return settings.deepseekAPIKeyConfigured ? t("API key saved") : t("API key required")
             }
@@ -2289,7 +2293,7 @@ final class TokenPilotViewModel: ObservableObject {
     /// expanded" once per provider card, and answering through the full array rebuilt it roughly
     /// 150 times per body pass.
     func providerDiagnostic(for provider: Provider) -> ProviderConnectionDiagnostic {
-        if let source = dataSources[provider] {
+        if let source = currentSource(provider) {
             return source.connectionDiagnostic()
         }
         if provider == .deepseek {
@@ -2369,7 +2373,7 @@ final class TokenPilotViewModel: ObservableObject {
            grokBuildSnapshot != nil {
             return TokenPilotDesign.calm
         }
-        guard let status = dataSources[provider]?.status else {
+        guard let status = currentSource(provider)?.status else {
             if provider == .deepseek {
                 return settings.deepseekAPIKeyConfigured ? TokenPilotDesign.calm : TokenPilotDesign.warning
             }
@@ -2598,6 +2602,7 @@ final class TokenPilotViewModel: ObservableObject {
     }
 
     private func updateDeepSeekDataSourceForCredentialState() {
+        capacityRefreshErrors.removeAll { $0.provider == .deepseek && $0.isKeychainReadFailure }
         let source = ProviderDataSource(
             provider: .deepseek,
             isEnabled: settings.isProviderEnabled(.deepseek),
@@ -2676,7 +2681,17 @@ final class TokenPilotViewModel: ObservableObject {
         }
     }
 
+    /// The last check and refresh were about the previous key. Looks for the new one without reading it.
+    private func credentialChanged(for provider: Provider) {
+        capacityRefreshErrors.removeAll { $0.provider == provider && $0.isKeychainReadFailure }
+        Task {
+            dataSources[provider] = await connectionService.check(settings: settings, provider: provider)
+            connectionStatus[provider] = sourceStatusText(provider)
+        }
+    }
+
     func saveAPIKey(for provider: Provider) {
+        guard provider != .deepseek else { return saveDeepSeekAPIKey() }
 #if DEBUG
         guard !blockDebugFixtureExternalAction() else { return }
 #endif
@@ -2694,6 +2709,7 @@ final class TokenPilotViewModel: ObservableObject {
             case .openrouter: hasSavedOpenRouterAPIKey = true
             default: break
             }
+            credentialChanged(for: provider)
             bannerMessage = t("API key saved in TokenPilot Keychain item.")
         } catch {
             showProblem(localizedErrorMessage(error))
@@ -2701,6 +2717,7 @@ final class TokenPilotViewModel: ObservableObject {
     }
 
     func deleteAPIKey(for provider: Provider) {
+        guard provider != .deepseek else { return deleteDeepSeekAPIKey() }
 #if DEBUG
         guard !blockDebugFixtureExternalAction() else { return }
 #endif
@@ -2714,6 +2731,7 @@ final class TokenPilotViewModel: ObservableObject {
             case .openrouter: hasSavedOpenRouterAPIKey = false
             default: break
             }
+            credentialChanged(for: provider)
             bannerMessage = t("API key deleted.")
         } catch {
             showProblem(localizedErrorMessage(error))

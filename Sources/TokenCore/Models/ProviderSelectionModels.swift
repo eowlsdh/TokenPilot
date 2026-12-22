@@ -151,6 +151,18 @@ public struct ProviderDataSource: Codable, Equatable, Identifiable, Sendable {
 }
 
 public extension ProviderDataSource {
+    /// The check finds a saved key without reading it. When the last refresh was refused that key, the
+    /// provider is not connected, and only the refresh knows it.
+    func reflecting(_ errors: [CapacityRefreshError]) -> ProviderDataSource {
+        guard status == .connected,
+              errors.contains(where: { $0.provider == provider && $0.isKeychainReadFailure }) else { return self }
+        var source = self
+        source.status = .permissionDenied
+        source.confidence = .low
+        source.statusMessage = "API key could not be read"
+        return source
+    }
+
     func connectionDiagnostic() -> ProviderConnectionDiagnostic {
         ProviderConnectionDiagnostic(
             provider: provider,
@@ -170,6 +182,8 @@ public extension ProviderDataSource {
             if provider == .deepseek || provider == .xai { return .enterAPIKey }
             return provider == .codex ? .pasteCodexStatus : .chooseLocalSource
         case .permissionDenied:
+            // These read a key, not a folder. Checking again is what brings the Keychain prompt back.
+            if [.deepseek, .minimax, .zai, .openrouter].contains(provider) { return .refreshWhenStale }
             return .grantFileAccess
         case .noUsableData:
             return .verifyTelemetry
