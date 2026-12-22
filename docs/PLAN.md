@@ -1,0 +1,337 @@
+# PLAN — TokenPilot Ledger v2 마감 백로그
+
+- 확정: 2026-12-22 (계획 패스). 기준 커밋 `3df7f06`(Ledger v2 셸), 작성 시 HEAD `e99daa8`, 브랜치 `redesign/ledger-v2`
+- 실행: `docs/LOOP.md` 절차로 위에서 아래로, 한 반복에 작업 1개.
+- 정렬: (a) 실사용을 막는 버그·미검증 > (b) 사용자 가치 > (c) 정리·문서. 뒤 작업의 검증 수단이 되는 작업만 앞으로 당겼다.
+- 사용자 결정이 필요한 것은 작업으로 만들지 않았다. 아래 「게이트 제안」과 `docs/HUMAN_GATES.md`를 본다.
+
+## 마일스톤 요약
+
+| ID | 목표 | 작업 | 완료 판정 |
+| --- | --- | --- | --- |
+| M1 | 기준선 초록, 갱신이 멈추지 않음, Claude 페이스 표시, 안내 메시지와 창 동작 복구 | 10 | G1 |
+| M2 | 보드가 사실만 말함(출처·페이스·컨텍스트·오류), 끊긴 버튼·권한·개인정보 문구 | 9 | G2 |
+| M3 | 첫 실행 안내, 디자인대로의 행, 5개 언어, 접근성 | 9 | G3 |
+| M4 | 새 UI 기준 문서와 남은 문구 정리 | 3 | G4 |
+
+## 조사에서 확인한 사실 (2026-12-22, 작업의 근거)
+
+| # | 사실 | 확인 방법 |
+| --- | --- | --- |
+| F1 | 테스트 990개 중 1개 실패(단언 3건). `docs/LOOP.md`와 `docs/PLAN_PROMPT.md`의 절대 경로가 원인이다. STATUS에 있던 `ScopedBookmarksAgent` 4건 실패는 재현되지 않았다. | `swift test --build-system native` |
+| F2 | 추적 중인 `TokenPilot.xcodeproj`가 낡아 빌드가 실패한다(exit 65, `cannot find 'TokenPilotHTTPSession'`). 재생성하면 성공한다. | 임시 사본에서 xcodebuild 2회 |
+| F3 | 20초 데드라인은 동기 차단을 끊지 못한다. 데드라인 0.3초에 6초 차단 어댑터를 넣으면 6.01초가 걸린다. `withTaskGroup`이 취소 뒤에도 자식을 기다리기 때문이다. | 임시 패키지 실행 |
+| F4 | F3의 실제 사례가 있다. DEBUG CLI `diagnose`가 DeepSeek 어댑터의 키체인 조회(`SecItemCopyMatching`)에서 2시간 넘게 멈춰 있었다. | 스택 샘플 |
+| F5 | 실제 Claude 스냅샷에서 만든 관측은 창 길이가 nil이라 경과 눈금·페이스·소진 예상이 나오지 않는다. 디버그 픽스처는 300/10080을 직접 넣어 이 결함을 가린다. | 임시 패키지 실행 |
+| F6 | `bannerMessage`를 그리는 곳은 옛 화면 두 곳뿐이다. 새 팝오버·Inspector·legacy History에서는 저장 결과와 오류가 보이지 않는다. | 코드 |
+| F7 | 오래된 값은 출처와 무관하게 "provider 보고"로 표시된다(`LedgerBoard.source`). 프로젝트 금지 사항에 해당한다. | 코드 |
+| F8 | 리셋까지 버티는 `.steady` 구간에 "리셋 직전 소진 위험"이라고 쓴다. 이 분기는 소진 예상이 리셋보다 늦을 때만 도달한다. | 코드 |
+| F9 | Kiro `context-percent`(컨텍스트 창)가 "가장 빡빡한 한도" 후보에 들어간다. 후보 필터가 신선도와 잔여율만 본다. | 코드 |
+| F10 | 어댑터 오류 문구 20종 중 고정 문자열 19종이 어느 번역 표에도 없어 영어로 나온다. | 번역 표 대조 |
+| F11 | `./build.sh`는 임시 사본에서 ad-hoc 대체 경로로 성공했다. `TOKENPILOT_SIGN_IDENTITY=-`로 부르면 서명 뒤 exit 1로 끝난다. | 임시 사본 실행 |
+
+## 공통 규칙
+
+- **T(필터)** 표기는 `swift test --build-system native --filter <필터>`가 exit 0이고 "Executed N tests, with 0 failures"에서 N이 1 이상이라는 뜻이다. **0건 실행은 실패로 친다.**
+- 모든 작업의 공통 수용 기준: `swift build --build-system native -Xswiftc -warnings-as-errors` exit 0, `swift test --build-system native` 실패 0. 작업별 기준은 여기에 더해진다.
+- 샌드박스 셸이 `sandbox-exec: Operation not permitted`를 내면 `--disable-sandbox`를 붙인다.
+- 테스트 타깃은 TokenCore만 링크한다. 로직은 TokenCore 단위 테스트로, TokenApp 배선은 소스 스캔 테스트(`Tests/LedgerSurfaceTests.swift`, 신규)로 확인한다.
+- **검증 명령에 실제 키체인·실데이터를 읽는 실행(`TokenMonitor diagnose` 등)을 쓰지 않는다.** F4처럼 셸이 멈춘다. 차단·키체인 동작은 주입한 스텁으로만 검증한다.
+- Swift 파일을 추가·이동·삭제한 작업은 M1-02 이후 `xcodegen generate` 결과를 같은 커밋에 넣는다.
+- 렌더 PNG를 눈으로 보는 것은 보조 증거다. 통과 기준으로 쓰지 않는다.
+- 기존 테스트를 지우거나 약하게 고치지 않는다. 단언이 가리키는 화면이 바뀌면 같은 강도로 새 위치에 옮긴다.
+- 크기: S = 파일 1~2개, M = 3~5개. L은 없다. M보다 커지면 나눠서 이 문서에 ID를 추가한다.
+
+---
+
+## M1 — 기준선과 실사용 결함
+
+### M1-01 문서 기준선을 초록으로 · S
+- **목표**: 유일한 테스트 실패(F1)를 없애 루프의 커밋 조건을 충족한다.
+- **파일**: `docs/LOOP.md`, `docs/PLAN_PROMPT.md`, `docs/HUMAN_GATES.md`, `docs/STATUS.md`
+- **접근**: 두 문서의 절대 경로를 "저장소 루트", "절대 홈 경로" 같은 서술로 바꾼다. 아래 「게이트 제안」 HG-010~013을 `HUMAN_GATES.md` 표로 옮긴다. 테스트의 금지 목록은 건드리지 않는다.
+- **수용 기준**: T(`testPublicReleaseDocsDoNotExposePersonalLocalPathsOrCredentialFilenames`). 전체 테스트 실패 0. `rg -c "HG-01[0-3]" docs/HUMAN_GATES.md` → 4.
+- **선행**: 없음 · **위험**: 이 테스트는 문서에 금지 조각을 인용만 해도 실패한다.
+
+### M1-02 Xcode 프로젝트 재생성과 누락 방지 테스트 · S
+- **목표**: 저장소의 Xcode 프로젝트가 그대로 빌드되고, 다시 낡으면 테스트가 잡게 한다(F2).
+- **파일**: `TokenPilot.xcodeproj/project.pbxproj`, `Tests/XcodeProjectMembershipTests.swift`(신규)
+- **접근**: 먼저 `Sources/`의 모든 `.swift` 파일명이 pbxproj에 있는지 보는 테스트를 써서 실패를 확인한다. 그다음 `xcodegen generate`를 실행한다. `project.yml`은 바꾸지 않는다.
+- **수용 기준**: T(`XcodeProjectMembershipTests`). `xcodebuild -project TokenPilot.xcodeproj -scheme TokenPilot -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build` → `BUILD SUCCEEDED`.
+- **선행**: M1-01 · **위험**: CI와 로컬의 xcodegen 버전이 다르면 diff가 흔들린다(확인 시점에는 둘 다 2.45.4).
+
+### M1-03 차단된 어댑터가 갱신을 붙잡지 못하게 · M
+- **목표**: 어댑터가 취소에 응답하지 않아도 데드라인에 갱신이 끝난다(F3).
+- **파일**: `Sources/TokenCore/Services/TokenPilotServices.swift`, `Tests/RefreshDeadlineTests.swift`
+- **접근**: `refreshAdapterWithDeadline`의 `withTaskGroup`을 비구조화 Task와 한 번만 재개되는 continuation의 경쟁으로 바꾼다. 타이머는 협조 스레드 풀이 막혀도 도는 디스패치 타이머를 쓴다. 바깥 취소는 `withTaskCancellationHandler`로 전달하고, 늦은 결과는 버린다.
+- **수용 기준**: T(`RefreshDeadlineTests`)에 `testABlockedSynchronousAdapterDoesNotHoldTheRefresh`를 추가한다. 데드라인 0.3초에 3초 동기 차단 스텁을 넣고 경과 1.5초 미만, `refreshTimeout` 오류 존재, 다른 공급자 스냅샷 존재를 단언한다. 기존 3건도 통과.
+- **선행**: M1-01 · **위험**: 이 작업만 하면 갱신마다 차단 스레드가 쌓인다. M1-04를 바로 이어서 한다. 기존 취소 결과(`refreshCancelled`)의 의미를 유지한다.
+
+### M1-04 아직 막혀 있는 어댑터를 다시 시작하지 않기 · M
+- **목표**: 이전 갱신에서 돌아오지 않은 어댑터를 중복 실행하지 않는다.
+- **파일**: `Sources/TokenCore/Services/TokenPilotServices.swift`, `Tests/RefreshDeadlineTests.swift`
+- **접근**: `UsageStore`에 공급자별 진행 중 표시를 두고, 진행 중이면 새 호출 없이 바로 `.timedOut`으로 처리한다. 표시는 어댑터가 실제로 끝날 때만 지운다.
+- **수용 기준**: T(`RefreshDeadlineTests/testAStillBlockedAdapterIsNotStartedAgain`). 차단 중 두 번째 갱신에서 호출 횟수 1, 차단이 풀린 뒤 세 번째 갱신에서 2.
+- **선행**: M1-03 · **위험**: 표시를 못 지우면 그 공급자가 영구히 멈춘다. 해제 경로를 위 테스트로 고정한다.
+
+### M1-05 자동 갱신의 키체인 조회를 비대화형으로 · M
+- **목표**: 백그라운드 갱신이 키체인 승인 창을 띄우거나 기다리지 않는다(F4).
+- **파일**: `TokenPilotServices.swift`(`KeychainService`), `DataSourceAdapters.swift`, `BenchmarkAdapters.swift`, `Tests/KeychainInteractionTests.swift`(신규)
+- **접근**: `KeychainBackend` 읽기에 상호작용 허용 여부를 추가하고, DeepSeek·MiniMax·Z.ai·OpenRouter 어댑터는 허용하지 않음으로 부른다. 승인이 필요하면 오류 코드 `keychainInteractionRequired`로 돌려준다. 사용자가 직접 누른 저장·확인은 지금처럼 허용한다. 어댑터에는 이미 `KeychainService` 주입 지점이 있다.
+- **수용 기준**: T(`KeychainInteractionTests`). 스파이 백엔드로 네 어댑터의 읽기가 모두 비대화형임을, 승인 필요 상태가 위 오류 코드가 됨을 단언한다.
+- **선행**: M1-04 · **위험**: **확인 필요** — ad-hoc 서명 앱의 로그인 키체인 승인 창이 이 옵션으로 실제로 막히는지는 Apple 문서와 실기(HG-001)로 확인한다. 폐기 예정 API는 경고를 오류로 보는 빌드를 깬다. 막지 못해도 M1-03·04가 갱신을 보호한다.
+
+### M1-06 Ledger 파생 로직과 문구 표를 TokenCore로 · M
+- **목표**: 보드 계산을 단위 테스트할 수 있게 한다. 동작은 바꾸지 않는다.
+- **파일**: `Sources/TokenApp/Ledger/LedgerBoard.swift`와 `LedgerText.swift` → `Sources/TokenCore/Ledger/`, `Tests/LedgerBoardTests.swift`(신규), `docs/LOOP.md`(문구 파일 경로)
+- **접근**: 두 파일은 Foundation과 TokenCore만 쓰므로 함께 옮기고 필요한 타입만 `public`으로 연다. 같은 공급자 스냅샷이 둘이면 크래시하는 `Dictionary(uniqueKeysWithValues:)`는 병합 방식으로 바꾼다.
+- **수용 기준**: T(`LedgerBoardTests`). 바인딩 우선순위 4단계, 공급자 정렬, `elapsedFraction` 경계(0·1·범위 밖 nil), 중복 스냅샷 무크래시, ko/en 키 집합 일치. `rg -l "import (SwiftUI|AppKit)" Sources/TokenCore` 결과 없음. `TokenMonitor --render-ledger <dir>` 8개 파일.
+- **선행**: M1-02 · **위험**: `public` 누락으로 인한 컴파일 오류가 많을 수 있다. 문구나 계산 수정은 섞지 않는다.
+
+### M1-07 Claude 창에 경과 눈금과 페이스 표시 · M
+- **목표**: 실제 Claude 데이터에서 눈금·페이스·소진 예상이 나온다(F5).
+- **파일**: `Sources/TokenCore/Ledger/LedgerBoard.swift`, `CapacityPaceService.swift`, `Tests/LedgerBoardTests.swift`
+- **접근**: 시리즈 ID는 알림 규칙의 정체성이므로 바꾸지 않는다. Claude `five-hour`→300분, `seven-day`→10080분을 표시용 길이로만 유도하고, 페이스 서비스에는 선택 인자로 넘긴다(기본값은 현재 동작). `MenuBarStatusService`의 주간 기본값이 선례다.
+- **수용 기준**: T(`LedgerBoardTests/testRealClaudeSnapshotGetsElapsedAndPace`). 픽스처 시리즈가 아니라 `CapacityObservationFactory`가 만든 관측을 쓴다. 58% 사용·51분 뒤 리셋이면 창 길이 300, 경과 0.83±0.01, 페이스 non-nil. 시리즈 `canonicalID`가 변경 전과 같은지도 단언한다.
+- **선행**: M1-06 · **위험**: 창 길이를 모르는 공급자(Kiro·JetBrains·MiniMax·Z.ai·OpenRouter)는 추측해 넣지 않고 nil로 둔다.
+
+### M1-08 안내·오류 배너를 새 화면에 · M
+- **목표**: 저장 결과, 연결 확인, 알림 테스트, 단축키 충돌 메시지가 보인다(F6).
+- **파일**: `LedgerBoardView.swift`, `LedgerInspector.swift`, `TokenMonitorApp.swift`(legacy History 루트), `Tests/LedgerSurfaceTests.swift`(신규)
+- **접근**: `LedgerBanner` 뷰 하나를 만들어 세 곳에 넣는다. 문제/정보 구분은 `bannerIsProblem`, 닫기는 `bannerMessage = nil`. 기존 `SettingsSidebarWindow`의 배너 동작을 따른다.
+- **수용 기준**: T(`LedgerSurfaceTests/testEveryWindowRootDrawsTheBanner`). 세 루트 소스에 `LedgerBanner(`가 있고 닫기 경로가 있는지 단언한다.
+- **선행**: M1-06 · **위험**: 팝오버 높이가 고정이라 긴 문구가 목록을 밀 수 있다. 줄 수를 제한하고 전체 문구는 도움말로 둔다.
+
+### M1-09 보드 가운데의 빈 버튼 제거 · S
+- **목표**: ⌘R·⌘,용 숨은 버튼이 회색 알약으로 보이거나 클릭되지 않는다.
+- **파일**: `LedgerBoardView.swift`, `Tests/LedgerSurfaceTests.swift`
+- **접근**: `hiddenShortcuts`에 옛 루트처럼 0 크기 프레임과 `.hidden()`을 적용한다.
+- **수용 기준**: T(`LedgerSurfaceTests/testShortcutButtonsAreInvisible`). `hiddenShortcuts` 본문에 `.frame(width: 0, height: 0)`와 `.hidden()`이 있는지 단언한다.
+- **선행**: M1-08 · **위험**: 숨긴 뒤 단축키가 계속 듣는지는 HG-001에서 확인한다.
+
+### M1-10 창을 여는 경로를 확정적으로 · M
+- **목표**: 팝오버는 열 때마다 신선도를 확인하고, Inspector는 다시 열어도 상태를 유지하며, ⌘,는 빈 창을 열지 않는다.
+- **파일**: `TokenMonitorApp.swift`, `LedgerInspector.swift`, `Tests/LedgerSurfaceTests.swift`
+- **접근**: 갱신 확인을 `.onAppear`에서 `togglePopover(using:)`로 옮긴다(기존 테스트가 요구하는 호출 표현은 유지). Inspector 재오픈 때 `contentViewController`를 교체하지 말고 선택 탭만 전달한다. 앱 설정 명령을 `CommandGroup(replacing: .appSettings)`로 Inspector에 연결한다.
+- **수용 기준**: T(`LedgerSurfaceTests/testWindowsOpenDeterministically`)로 세 배선을 단언한다. T(`TokenMonitorTests`) 실패 0.
+- **선행**: M1-08 · **위험**: **확인 필요** — 세 증상은 코드에서 추론했고 실기에서 보지 못했다. 실제 동작은 HG-001로 확인한다.
+
+### G1 — M1 완료 판정
+```bash
+swift build --build-system native -Xswiftc -warnings-as-errors
+swift test --build-system native                       # 실패 0, 실행 수 990 초과
+xcodegen generate && git diff --exit-code -- TokenPilot.xcodeproj
+xcodebuild -project TokenPilot.xcodeproj -scheme TokenPilot -configuration Debug \
+  -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO build
+TOKENPILOT_SIGN_IDENTITY=none ./build.sh               # 키체인 승인 창 없이 ad-hoc 서명
+test -f build/TokenPilot.app/Contents/Resources/TokenMonitor_TokenApp.bundle/Localizable.xcstrings
+test -f build/TokenPilot.app/Contents/Resources/PrivacyInfo.xcprivacy
+codesign --verify --deep build/TokenPilot.app
+D="$(mktemp -d)"; B="$(swift build --build-system native --show-bin-path)/TokenMonitor"
+"$B" --render-ledger "$D" && "$B" --render-ledger "$D" --light && ls "$D" | wc -l   # 16
+gitleaks dir . --redact --no-banner                    # 0건
+```
+모두 exit 0이면 M1은 코드 완료다. 실기 확인(HG-001)은 별도이며, 거기서 나온 버그는 M1-11부터 번호를 붙여 M2보다 먼저 처리한다.
+
+---
+
+## M2 — 보드가 사실만 말하게
+
+### M2-01 오래된 값의 출처를 바르게 표시 · S
+- **목표**: 수동·실험·로컬 값이 오래돼도 "provider 보고"로 바뀌지 않는다(F7).
+- **파일**: `Sources/TokenCore/Ledger/LedgerBoard.swift`, `Tests/LedgerBoardTests.swift`
+- **접근**: `.staleEvidence`일 때 관측의 authority와 stability로 출처를 정한다. 신선도 표시는 따로 유지한다.
+- **수용 기준**: T(`LedgerBoardTests/testStaleWindowsKeepTheirRealSource`). userEntered→manual, localDerived→localActivity, experimentalTransport→experimental, compatibilityBridge→bridge, providerReported+supported→providerReported.
+- **선행**: M1-06 · **위험**: 낮음.
+
+### M2-02 페이스 문구를 계산과 일치시키기 · S
+- **목표**: 리셋까지 버티는 창에 소진 경고를 쓰지 않는다(F8).
+- **파일**: `LedgerBoard.swift`, `LedgerText.swift`, `Tests/LedgerBoardTests.swift`
+- **접근**: 위험 문장과 칩은 소진 예상이 리셋보다 빠를 때만 쓴다. `.steady`는 "리셋까지 버팀" 쪽으로 옮기고 "(추정)" 표기는 유지한다.
+- **수용 기준**: T(`LedgerBoardTests/testPaceCopyMatchesTheProjection`). 소비 비율 0.3·0.7·1.2 세 경우의 문장 키와 칩을 단언하고, 비율 1 미만에서 위험 키가 나오지 않음을 확인한다.
+- **선행**: M1-07 · **위험**: 안 쓰게 된 문구 키는 M4-03에서 정리한다.
+
+### M2-03 컨텍스트 창과 오래된 페이스 제외 · S
+- **목표**: 히어로는 한도만 고르고, 오래된 값으로 소진 시각을 만들지 않는다(F9).
+- **파일**: `LedgerBoard.swift`, `Tests/LedgerBoardTests.swift`
+- **접근**: 시리즈 종류가 `.context`인 창을 바인딩 후보와 공급자 정렬에서 빼고 상세에만 남긴다. fresh가 아닌 창의 페이스는 nil로 둔다.
+- **수용 기준**: T(`LedgerBoardTests/testContextWindowsNeverBecomeTheBindingLimit`)에서 Kiro 컨텍스트 95%와 Codex 64%면 바인딩은 Codex, 컨텍스트만 있으면 nil. T(`LedgerBoardTests/testStaleWindowsHaveNoPace`).
+- **선행**: M1-06 · **위험**: 컨텍스트만 있는 공급자 행이 "값 없음"으로 보이지 않게 한다.
+
+### M2-04 디버그 렌더에 시나리오·언어 선택 · M
+- **목표**: 이후 화면 작업을 오래된 값·빈 상태·다른 언어로 렌더할 수 있다.
+- **파일**: `LedgerDebugRender.swift`, `TokenMonitorApp.swift`, `AGENTS.md`
+- **접근**: `--render-ledger`에 `--scenario`, `--language`, `--expanded`를 추가한다. 기본값과 파일 이름은 그대로 둔다. `TOKENPILOT_DEBUG_RENDER_PNG`가 옛 루트 대신 `LedgerRootView`를 그리게 한다(이 경로를 고정하는 테스트는 없다).
+- **수용 기준**: `--render-ledger <dir> --scenario claudeOfficialStale --language en` exit 0에 파일 8개. 없는 시나리오 이름이면 exit 0이 아니다. 옵션 없이 실행하면 기존과 같은 파일 이름 8개.
+- **선행**: M1-06 · **위험**: 픽스처만 쓴다. 실데이터 경로를 열지 않는다.
+
+### M2-05 펼친 행에 필요한 정보를 모두 · M
+- **목표**: 가장 빡빡한 창의 페이스·소진 예상, 모든 창의 미사용 힌트, 값과 함께 난 오류가 펼친 행에 보인다.
+- **파일**: `LedgerBoard.swift`, `LedgerBoardView.swift`, `Tests/LedgerBoardTests.swift`
+- **접근**: 상세 항목 목록을 TokenCore의 계산 속성으로 만든다. 지금은 첫 창이 상세에서 빠지고, 미사용 힌트는 첫 창에만 적용되며, 값이 있으면 오류가 숨는다.
+- **수용 기준**: T(`LedgerBoardTests/testExpandedDetailCoversEveryWindow`). 5h·7d 두 창이면 상세 2건, 7d가 첫 창이 아니어도 힌트 true, 값과 오류가 함께 있으면 둘 다 존재.
+- **선행**: M2-02, M2-03 · **위험**: 히어로와 중복돼 길어질 수 있다. 히어로가 이미 보인 문장은 상세에서 한 번만 쓴다.
+
+### M2-06 오류 문구 현지화 · S
+- **목표**: 시간 초과 같은 공급자 오류가 사용자 언어로 나온다(F10).
+- **파일**: `TokenPilotLocalization.swift`, `Localizable.xcstrings`, `LedgerBoard.swift`, `Tests/LocalizationSurfaceTests.swift`
+- **접근**: 고정 문자열 19종을 두 번역 표에 5개 언어로 넣고, 보드가 `TokenPilotLocalizer`를 거치게 한다. 보간 문자열 1종은 형식 키로 바꾼다.
+- **수용 기준**: T(`LocalizationSurfaceTests/testEveryRedactedRefreshErrorIsTranslated`). `Sources/TokenCore`의 `redactedMessage` 리터럴을 모아 ko·ja·zh-Hans·zh-Hant 번역이 모두 있는지 단언한다.
+- **선행**: M1-06 · **위험**: 두 표의 값이 다르면 기존 일치 테스트가 실패한다.
+
+### M2-07 legacy History의 죽은 버튼 연결 · S
+- **목표**: History 창의 진단·설정 버튼이 실제 창을 연다.
+- **파일**: `TokenPilotViewModel.swift`, `HistoryScreen.swift`, `Tests/LedgerSurfaceTests.swift`
+- **접근**: `openProviderDiagnostics()`와 `HistoryScreen`의 설정 이동이 `selectedScreen` 변경에 더해 `onOpenLegacySettings`를 부르게 한다. 기존 스캔 테스트가 고정한 호출 표현은 유지한다.
+- **수용 기준**: T(`LedgerSurfaceTests/testHistoryActionsOpenAWindow`). T(`TokenMonitorTests`) 실패 0.
+- **선행**: M1-10 · **위험**: 낮음.
+
+### M2-08 Inspector에서 알림 권한 요청 · M
+- **목표**: 새 화면만 쓰는 사용자도 macOS 알림 권한을 허용할 수 있다.
+- **파일**: `LedgerInspectorPanels.swift`, `LedgerText.swift`, `Tests/LedgerSurfaceTests.swift`
+- **접근**: 알림 패널에 권한 상태 행을 넣는다. 미요청이면 요청 버튼, 거부면 시스템 설정 안내를 보인다. 요청은 지금 legacy 설정에서만 부르는 `requestNotificationPermission()`을 쓴다.
+- **수용 기준**: T(`LedgerSurfaceTests/testAlertsPanelCanRequestNotificationPermission`)로 호출과 세 상태 분기를 단언한다.
+- **선행**: M1-08 · **위험**: 실제 권한 창은 번들 앱에서만 뜬다. HG-001에서 확인한다.
+
+### M2-09 개인정보 문구를 실제 동작과 맞추기 · S
+- **목표**: "OAuth 토큰·자격증명 파일을 읽지 않는다"는 단정을 현재 동작대로 고친다.
+- **파일**: `LedgerText.swift`, `docs/PRIVACY.md`, `Tests/LedgerBoardTests.swift`
+- **접근**: 기본값은 읽지 않음, 사용자가 동의한 실험 기능(Claude·Codex 사용량, Grok 요금제·주간)만 해당 CLI의 토큰을 메모리에서 쓴다고 적는다. 프로브 코드는 건드리지 않는다. `PRIVACY.md`는 지금 Grok 주간만 예외로 적고 있다.
+- **수용 기준**: T(`LedgerBoardTests/testPrivacyCopyDisclosesOptInProbes`). ko/en 문구에 동의 조건과 Claude·Codex·Grok이 모두 있는지, `docs/PRIVACY.md`에도 셋이 있는지 단언한다.
+- **선행**: M1-06 · **위험**: 프로브 유지 여부는 HG-013이다. 제거로 결정되면 문구를 다시 고친다.
+
+### G2 — M2 완료 판정
+G1 명령 전부 통과에 더해 T(`LedgerBoardTests`), T(`LedgerSurfaceTests`), T(`LocalizationSurfaceTests`), `--render-ledger <dir> --scenario claudeOfficialStale --language en` exit 0.
+
+---
+
+## M3 — 사용자 가치·번역·접근성
+
+### M3-01 첫 실행 안내 · M
+- **목표**: 연결된 데이터가 없으면 "값 없음" 행 대신 안내 카드와 공급자 설정 버튼을 보인다(디자인 3절).
+- **파일**: `LedgerBoard.swift`, `LedgerBoardView.swift`, `LedgerText.swift`, `Tests/LedgerBoardTests.swift`
+- **접근**: 어댑터가 빈 스냅샷도 항상 돌려줘 지금의 `isEmpty`는 사실상 참이 되지 않는다. 창·오늘 사용량·오류가 모두 없는지를 보는 `needsSetup`을 TokenCore에 둔다.
+- **수용 기준**: T(`LedgerBoardTests/testNeedsSetupOnlyWithoutAnyRealValue`). 빈 스냅샷만 → true, 오늘 토큰 1건 → false, 오류만 → false. `--scenario empty` 렌더 exit 0.
+- **선행**: M2-04 · **위험**: 오류를 첫 실행으로 오인해 숨기지 않는다.
+
+### M3-02 접힌 행에 두 창을 한 줄로 · M
+- **목표**: 펼치지 않아도 공급자별 5h와 7d를 함께 읽는다(디자인의 46px 행).
+- **파일**: `LedgerBoard.swift`, `LedgerBoardView.swift`, `LedgerTokens.swift`, `Tests/LedgerBoardTests.swift`
+- **접근**: 접힌 행에 보일 창(가장 빡빡한 창과 다음 창)을 TokenCore에서 고르고, 행 높이를 토큰으로 고정한다. 아이콘은 행 가운데로 맞춘다.
+- **수용 기준**: T(`LedgerBoardTests/testCollapsedRowPicksTwoWindows`). 창 3개→2개, 1개→1개, 컨텍스트 창 제외. T(`LedgerSurfaceTests/testCollapsedRowUsesTheHeightToken`).
+- **선행**: M2-03 · **위험**: 긴 언어에서 잘릴 수 있다. ko·en 렌더로 보조 확인한다.
+
+### M3-03 오늘 스트립을 스크롤 밖에 고정 · S
+- **목표**: 공급자가 많아도 오늘 토큰·비용이 항상 보인다.
+- **파일**: `LedgerBoardView.swift`, `Tests/LedgerSurfaceTests.swift`
+- **접근**: 스트립을 스크롤 컨테이너에서 꺼내 푸터 바로 위에 둔다. 헤드리스 렌더 경로도 같은 구조를 쓴다.
+- **수용 기준**: T(`LedgerSurfaceTests/testTodayStripSitsOutsideTheScrollView`). 기본 렌더 파일 8개.
+- **선행**: M3-02 · **위험**: 목록 영역이 줄어든다.
+
+### M3-04 남은 영어 라벨과 요일 현지화 · S
+- **목표**: 한국어 화면에 섞인 영어 요일과 라벨을 없앤다.
+- **파일**: `LedgerInspectorPanels.swift`, `LedgerBoard.swift`, `LedgerText.swift`, `Tests/LedgerBoardTests.swift`
+- **접근**: 요일은 기존 `LocalizedDateLabels.weekday`를 쓴다. 창 이름(Balance·Credits·Context 등)과 패널의 고정 영어(Test, Bot token, Chat ID, Webhook URL, Shortcut)를 문구 표로 옮긴다.
+- **수용 기준**: T(`LedgerBoardTests/testWindowLabelsAreLocalized`). T(`LedgerSurfaceTests/testPanelsHaveNoHardcodedEnglish`)로 위 목록이 패널에 리터럴로 남지 않았는지 단언한다.
+- **선행**: M1-06 · **위험**: 5h·7d 같은 단위 표기는 그대로 둔다.
+
+### M3-05 샘플 데이터 토글과 기록 시작 안내 · S
+- **목표**: 샘플 미리보기를 새 설정에서 켤 수 있고, 사용량 패널이 기록 시작일을 알려준다.
+- **파일**: `LedgerInspectorPanels.swift`, `LedgerText.swift`, `Tests/LedgerSurfaceTests.swift`
+- **접근**: `showMockDataWhenDisconnected` 토글을 개인정보 패널에 둔다(심사 안내가 가리키는 기능인데 지금은 legacy 설정에만 있다). 이미 있는 `usage.coverage` 문구를 사용량 패널에 연결한다.
+- **수용 기준**: T(`LedgerSurfaceTests/testInspectorExposesSampleDataAndCoverage`). 보드 헤더의 `MOCK` 표시가 유지되는지도 단언한다.
+- **선행**: M1-08 · **위험**: 샘플 값이 실제처럼 보이면 안 된다.
+
+### M3-06 새 문구 일본어 번역 · M
+- **목표**: Ledger 문구 전체가 일본어로 나온다.
+- **파일**: `LedgerText.swift`, `Tests/LedgerBoardTests.swift`
+- **접근**: ko/en 표와 같은 키로 ja 표를 추가하고 폴백 순서를 고친다. 용어는 기존 카탈로그의 일본어를 따른다.
+- **수용 기준**: T(`LedgerBoardTests/testJapaneseTableIsComplete`). 키 집합이 en과 같고, 형식 지정자 개수가 일치하며, 빈 값이 없다.
+- **선행**: M3-01, M3-04, M3-05 · **위험**: 원어민 검수가 아니다. 결과 보고에 기계 번역임을 적는다.
+
+### M3-07 새 문구 중국어 번역(간체·번체) · M
+- **목표**: Ledger 문구 전체가 zh-Hans와 zh-Hant로 나온다.
+- **파일**: `LedgerText.swift`, `Tests/LedgerBoardTests.swift`
+- **접근**: M3-06과 같은 방식. 번체는 간체 변환이 아니라 기존 번체 카탈로그 용어를 따른다.
+- **수용 기준**: T(`LedgerBoardTests/testChineseTablesAreComplete`). 두 표 모두 M3-06과 같은 조건.
+- **선행**: M3-06 · **위험**: M3-06과 같다.
+
+### M3-08 VoiceOver 라벨 · M
+- **목표**: 토글·행·히어로가 이름, 값, 리셋 시각을 읽는다.
+- **파일**: `LedgerTokens.swift`, `LedgerBoardView.swift`, `LedgerInspectorPanels.swift`, `LedgerBoard.swift`, 테스트 2종
+- **접근**: 스위치 라벨을 필수 인자로 바꾼다(지금은 알림·메뉴바 토글의 라벨이 빈 문자열). 행 라벨 문장은 TokenCore에서 만들고 리셋과 출처를 포함한다. 히어로는 한 그룹으로 묶는다.
+- **수용 기준**: T(`LedgerBoardTests/testRowAccessibilityLabelIncludesReset`). T(`LedgerSurfaceTests/testSwitchesRequireALabel`)로 `help ?? ""` 라벨이 없는지 단언한다.
+- **선행**: M3-02 · **위험**: 실제 읽기 순서는 HG-001 확인표에서 본다.
+
+### M3-09 동작 줄이기와 대비 증가 반영 · S
+- **목표**: 시스템 접근성 설정이 새 화면에도 적용된다.
+- **파일**: `LedgerTokens.swift`, `LedgerBoardView.swift`, `Tests/LedgerSurfaceTests.swift`
+- **접근**: 새로고침 회전을 동작 줄이기에서 끄고, `LedgerPalette`에 대비 증가용 텍스트·구분선 값을 둔다. 기존 디버그 접근성 오버라이드 환경값을 함께 읽는다.
+- **수용 기준**: T(`LedgerSurfaceTests/testLedgerHonoursReduceMotionAndContrast`).
+- **선행**: M3-08 · **위험**: 기본 대비의 색은 바꾸지 않는다.
+
+### G3 — M3 완료 판정
+G2 전부 통과에 더해, 언어 5종(ko·en·ja·zh-Hans·zh-Hant) 각각 `--render-ledger <dir> --language <코드>` exit 0에 파일 8개.
+
+---
+
+## M4 — 문서와 정리
+
+### M4-01 README와 저장소 지침을 새 UI로 · S
+- **목표**: 공개 문서가 없는 화면을 소개하지 않는다.
+- **파일**: `README.md`(필요하면 ko·ja·zh-CN), `AGENTS.md`, `Sources/TokenApp/AGENTS.md`
+- **접근**: README의 "Bento popover", "Bento Overview", "⌘K command palette" 소개를 Ledger 보드·Inspector로 바꾼다. 지침 두 곳의 화면 표와 코드 맵에 `Ledger/`를 넣는다.
+- **수용 기준**: `rg -n "Bento|⌘K" README*.md` 결과 없음(HG-011에서 복원을 택하면 ⌘K는 유지). `rg -c "Ledger" AGENTS.md Sources/TokenApp/AGENTS.md` 두 파일 모두 1 이상. T(`TokenMonitorTests`) 실패 0.
+- **선행**: M3 · **위험**: README 문구를 고정한 테스트가 있으면 같은 강도로 옮긴다.
+
+### M4-02 출시 안내·App Store 문서 초안 갱신 · M
+- **목표**: 심사 안내와 스토어 설명이 새 메뉴 위치와 최소 버전을 가리킨다.
+- **파일**: `APP_LAUNCH_GUIDE.md`, `docs/app-store-listing.md`, `docs/app-store-review-notes.md`
+- **접근**: Settings → Source Health, Settings → Privacy 경로와 Overview 설명을 Inspector 기준으로 고친다. 리뷰 노트의 테스트 수와 macOS 26 요구 표기를 현재 값(macOS 15+)으로 바꾼다.
+- **수용 기준**: `rg -n "Source Health|768 passing|state the macOS 26 requirement" docs/app-store-*.md` 결과 없음. T(`testPublicReleaseDocsDoNotExposePersonalLocalPathsOrCredentialFilenames`).
+- **선행**: M3-05 · **위험**: 최종 검수와 제출은 사람 몫이다(HG-009, HG-003). 샌드박스 폴더 선택은 HG-007 전까지 "확인됨"으로 쓰지 않는다.
+
+### M4-03 안 쓰는 Ledger 문구와 디자인 문서 현행화 · S
+- **목표**: 쓰이지 않는 문구 키를 없애고 디자인 문서의 구현 현황을 맞춘다.
+- **파일**: `LedgerText.swift`, `docs/redesign-v2/03-design-ledger.md`, `Tests/LedgerBoardTests.swift`
+- **접근**: 계획 시점에 안 쓰이는 키가 15개였다. 남은 키만 지우고, 표의 모든 키가 소스에서 쓰이는지 보는 테스트를 추가한다.
+- **수용 기준**: T(`LedgerBoardTests/testEveryLedgerKeyIsUsed`).
+- **선행**: M3-07 · **위험**: 실행 중에 조합하는 키는 스캔에 잡히지 않는다. 지우기 전에 확인한다.
+
+### G4 — M4 완료 판정
+G3 전부 통과에 더해 `gitleaks git --redact --no-banner` 0건. 이후 남는 것은 사람 게이트뿐이므로 루프는 멈춘다(`docs/LOOP.md` 6절 8항).
+
+---
+
+## 게이트 제안
+
+HG-010~013은 M1-01에서 `docs/HUMAN_GATES.md`로 옮겼다. 정본은 그 표다.
+
+### HG-001 실기 확인표 (지금 해도 된다)
+
+`make bundle` 뒤 앱을 열어 확인하고, 실패한 번호만 STATUS에 적으면 M1-11부터 작업이 된다.
+
+1. 팝오버가 열리고 보드 스크롤과 행 펼침이 된다.
+2. 닫았다가 20초 넘게 지나 다시 열면 갱신된다(M1-10).
+3. ⌘R이 갱신하고 ⌘,가 Inspector를 연다. Inspector가 앞에 있을 때 ⌘,가 빈 창을 열지 않는다(M1-09, M1-10).
+4. Inspector 6개 패널의 토글·선택·입력이 저장되고, 닫았다 열어도 탭과 창 크기가 유지된다.
+5. API 키 저장, 알림 테스트의 결과 메시지가 보인다(M1-08).
+6. 키체인 승인 창을 무시해도 다른 공급자가 계속 갱신된다(M1-03~05).
+7. 일반 → 고급의 legacy 설정·History 창이 열리고 버튼이 동작한다(M2-07).
+8. macOS 알림 권한을 새 화면에서 허용할 수 있다(M2-08).
+
+## 후보 (작업 아님)
+
+- HG-006 결정 대기: 번다운 균등선, 위젯, 노치, 다계정, 스크립트 provider, 자동 업데이트.
+- 시간 초과한 공급자의 마지막 값을 "오래됨"으로 유지. 지금은 행의 값이 사라진다. M1-03~05 뒤 필요성을 다시 본다.
+- SwiftPM native 빌드 시스템 이행. 현재 도구가 폐기 예정 경고를 내지만, 바꾸면 문자열 카탈로그를 읽는 방식도 바꿔야 한다.
+- `TOKENPILOT_SIGN_IDENTITY=-`일 때 `build.sh`가 exit 1로 끝나는 문제(F11). 기본 경로에는 영향이 없다.
+- legacy History(히트맵·예측·내보내기)를 Inspector로 이식.
+
+## 계획 씨앗에서 고치거나 버린 것
+
+- "실기 QA를 M1 첫 작업으로": 루프가 통과로 칠 수 없는 사람 확인이라 HG-001 확인표로 옮겼다.
+- "`ScopedBookmarksAgent` 4건은 환경 실패": 재현되지 않았다. 실제 실패는 문서 경로 1건이다.
+- "M5 배포 준비": 계정 조작과 제출은 HG-003·007·009로, 문서 초안만 M4-02로 남겼다.
+- "M6 옛 Overview 삭제": 테스트 약화 금지와 충돌해 HG-012로 보냈다.
+- "미사용 힌트·경과 눈금 구현 완료": 실제 데이터에서는 거의 나오지 않아 M1-07과 M2-05로 다시 잡았다.

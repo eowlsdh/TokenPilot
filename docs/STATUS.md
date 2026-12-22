@@ -1,59 +1,56 @@
 # STATUS
 
-- 갱신: 2026-12-22 09:50 KST
-- 브랜치: `redesign/ledger-v2` / 마일스톤: (계획 대기)
-- 마지막 검증: strict build(debug·release) 통과, `swift test` 990개 중 4개 실패(이 셸에서
-  `ScopedBookmarksAgent` 연결 불가로 인한 보안 스코프 북마크 4건, 기존 환경 실패), gitleaks
-  332커밋+작업트리 0건, Ledger 헤드리스 렌더 16장(다크·라이트 각 8)
-- 계획 상태: **Fable 계획 패스 대기.** `docs/PLAN.md` 없음. `docs/PLAN_PROMPT.md`를 먼저 실행한다.
+- 갱신: 2026-12-22 12:11 KST
+- 브랜치: `redesign/ledger-v2` / 마일스톤: M1 기준선과 실사용 결함
+- 마지막 검증(M1-01): debug strict build 통과, `swift test` 990개 실패 0(`ScopedBookmarksAgent` 관련 실패 없음),
+  gitleaks 스테이징 0건. 화면 변경이 없어 렌더는 하지 않았다. 추적 중인 Xcode 프로젝트는 아직 빌드 실패(→ M1-02)
+- 계획 상태: `docs/PLAN.md` 확정. M1 진행 중(1/10).
 
 ## 완료된 기준선 (`3df7f06`, 2026-12-22)
 
-- Ledger v2 셸: 팝오버 보드(`Sources/TokenApp/Ledger/Ledger*`), Inspector 창 6패널,
-  바인딩 히어로·경과 눈금·페이스 문장/칩·미사용 힌트·오늘 스트립·행 확장·한도 이력 스파크라인.
-- 멈춤 대응: `TokenPilotHTTPSession`(요청 10초·리소스 20초)로 `URLSession.shared` 9곳 교체,
-  어댑터 20초 데드라인(`refreshTimeout`), 파일 감시 15초 하한, 팝오버 열 때 20초 지났으면 갱신.
-- 테스트 `Tests/RefreshDeadlineTests.swift` 3건. 디버그 렌더 `TokenMonitor --render-ledger <dir> [--light]`.
-- 문서 `docs/redesign-v2/01~04`. README 4개 언어·README 합성 이미지 갱신.
-- 알려진 미완: 실기 GUI 미확인(HG-001), 새 문구 ja/zh 미번역, Ledger 순수 로직 단위 테스트 없음,
-  이전 Overview 코드 미삭제, 번들 ID 미결정(HG-002).
+- Ledger v2 셸: 팝오버 보드, Inspector 6패널, 바인딩 히어로, 행 확장, 오늘 스트립, 한도 이력 스파크라인.
+- 멈춤 대응 1차: HTTP 타임아웃, 어댑터 20초 데드라인, 파일 감시 15초 하한. 동기 차단은 아직 못 막는다(→ M1-03~05).
+- 문서 `docs/redesign-v2/01~04`, README 4개 언어와 합성 이미지.
 
-## 마일스톤 (초안 · Fable 계획 패스가 확정)
+## 마일스톤 (docs/PLAN.md)
 
-- [ ] M1 실기 QA와 즉시 버그 수정: `make bundle` 실행 확인, 새 팝오버·Inspector·legacy 창 동작, 발견 버그 수정
-- [ ] M2 로직을 테스트 가능한 곳으로: Ledger 파생 로직(바인딩 선택·정렬·페이스·라벨)을 `TokenCore`로 옮기고 단위 테스트, 문서 정합성
-- [ ] M3 번역·접근성: 새 Ledger 문구 ja/zh-Hans/zh-Hant, VoiceOver 라벨 점검
-- [ ] M4 기능 후속(사용자 선택, HG-006): 번다운 균등선·위젯·노치·다계정 중 선택분
-- [ ] M5 배포 준비: App Store 스크린샷·설명·리뷰 노트 갱신, 샌드박스 폴더 흐름 확인(HG-003·007·009)
-- [ ] M6 정리: 쓰이지 않는 이전 Overview(Bento) 화면·관련 소스 스캔 테스트 정리
+- [ ] M1 기준선과 실사용 결함: 테스트·Xcode 빌드 복구, 갱신 멈춤, Claude 페이스, 배너, 창 동작 (작업 10, 게이트 G1)
+- [ ] M2 보드가 사실만 말하게: 출처·페이스·컨텍스트·오류 문구, 죽은 버튼, 알림 권한, 개인정보 문구 (작업 9, G2)
+- [ ] M3 사용자 가치·번역·접근성: 첫 실행 안내, 두 창 행, ja/zh 번역, VoiceOver (작업 9, G3)
+- [ ] M4 문서와 정리: README·지침·App Store 문서 초안, 안 쓰는 문구 (작업 3, G4)
 
-## 현재 마일스톤 체크리스트
+## 현재 마일스톤 체크리스트 (M1)
 
-- [ ] Fable 계획 패스 실행(`docs/PLAN_PROMPT.md`) → `docs/PLAN.md` 작성, 이 체크리스트를 M1로 채움
+- [x] M1-01 문서 기준선을 초록으로 (게이트 제안 HG-010~013 이관 포함)
+- [ ] M1-02 Xcode 프로젝트 재생성과 누락 방지 테스트
+- [ ] M1-03 차단된 어댑터가 갱신을 붙잡지 못하게
+- [ ] M1-04 아직 막혀 있는 어댑터를 다시 시작하지 않기
+- [ ] M1-05 자동 갱신의 키체인 조회를 비대화형으로
+- [ ] M1-06 Ledger 파생 로직과 문구 표를 TokenCore로
+- [ ] M1-07 Claude 창에 경과 눈금과 페이스 표시
+- [ ] M1-08 안내·오류 배너를 새 화면에
+- [ ] M1-09 보드 가운데의 빈 버튼 제거
+- [ ] M1-10 창을 여는 경로를 확정적으로
+- [ ] G1 게이트 명령 전체 통과 (`docs/PLAN.md`)
 
 ## 다음 작업 (1개)
 
-- Fable 계획 패스: `docs/PLAN_PROMPT.md`를 붙여넣어 `docs/PLAN.md`와 M1 체크리스트를 확정한다.
-  그다음 Opus 루프(`docs/LOOP.md` 실행 명령)를 시작한다.
-
-## 계획 씨앗 (Fable이 검토 후 채택/폐기)
-
-- 실기 QA 체크리스트를 M1의 첫 작업으로: 팝오버 열림·스크롤·행 확장, ⌘R/⌘,, 열 때 refresh,
-  Inspector 6패널의 토글·픽커·텍스트필드 저장/재오픈 유지, legacy Settings/History 창.
-- `LedgerBoard.build`/`isMoreBinding`/`LedgerWindow` 파생 로직을 `TokenCore`의 순수 타입으로
-  옮기고 단위 테스트(바인딩 창 선택 tier, elapsedFraction, paceSentence, source 라벨).
-- 새 Ledger 문구(ko/en 약 110키)의 ja·zh-Hans·zh-Hant 번역.
-- 미사용 이전 Overview 화면과 그 소스 스캔 테스트 정리(또는 유지 결정).
-- `docs/app-store-listing.md`·`docs/app-store-review-notes.md`·`docs/PRIVACY.md`를 새 UI 기준으로 갱신.
-- (보류) 번다운 균등선 차트, 위젯, 노치, 다계정, provider 확장 스크립트, 자동 업데이트.
+- **M1-02** Xcode 프로젝트 재생성과 누락 방지 테스트. `Sources/`의 모든 Swift 파일이 pbxproj에 있는지 보는
+  테스트를 먼저 실패시키고 `xcodegen generate`로 통과시킨다. 수용 기준은 `docs/PLAN.md` M1-02.
 
 ## 승인 필요 / 질문
 
-- 번들 ID: `com.tokenpilot.macos` 유지 vs `com.<owner>.tokenpilot` 변경(HG-002, 미출시라 지금이 가장 쉬움).
-- App Store Connect 앱 레코드·스크린샷·제출(HG-003), 상표 검색(HG-004), push/PR(HG-005).
-- 위젯·노치·다계정 등 이번 사이클 포함 범위(HG-006).
+- HG-001 실기 확인: 지금 해도 된다. 확인표는 `docs/PLAN.md`에 있다. 나온 버그는 M1-11부터 넣는다.
+- HG-010 경과 눈금: "남은 %" 표시일 때 눈금을 남은 시간 위치로 옮길지(추천), 지금 규칙을 유지할지.
+- HG-011 새 셸에서 빠진 기능(팝오버 고정, ⌘K, ⌘⇧M, 리뷰 요청) 중 되살릴 것.
+- HG-012 도달할 수 없는 옛 Overview 화면을 삭제할지.
+- HG-013 CLI 토큰을 읽는 동의형 실험 프로브를 유지할지 제거할지.
+- 기존: 번들 ID(HG-002), App Store Connect(HG-003), 상표(HG-004), push/PR(HG-005), 기능 범위(HG-006),
+  샌드박스 폴더 흐름(HG-007), 스토어 문서 검수(HG-009).
 
 ## 이번 반복 로그 (최근 5개)
 
+- 2026-12-22 12:11 M1-01: 문서 두 개의 절대 경로를 서술로 바꿔 테스트 990개 실패 0. HG-010~013을 `docs/HUMAN_GATES.md`로 이관.
+- 2026-12-22 12:05 계획 패스: `docs/PLAN.md` 확정(M1~M4, 작업 31개). 구현 없음, 커밋 없음.
 - 2026-12-22 09:45 Ledger v2 셸 + 타임아웃 수정 커밋 `3df7f06`. strict build(debug·release) 통과,
-  `swift test` 990개(실패 4: ScopedBookmarksAgent 환경), gitleaks 0, 렌더 16장.
+  `swift test` 990개(실패 4로 기록됨, 계획 패스에서 재현 안 됨), gitleaks 0, 렌더 16장.
