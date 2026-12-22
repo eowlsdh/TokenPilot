@@ -272,7 +272,8 @@ final class LedgerBoardTests: XCTestCase {
         let codex = try XCTUnwrap(result.providers.first { $0.provider == .codex })
         let detail = codex.details(binding: result.binding, now: now)
         XCTAssertEqual(detail.map(\.window.label), ["5h", "7d"])
-        XCTAssertEqual(detail.map(\.isRowWindow), [true, false], "the row already shows the first number and bar")
+        XCTAssertEqual(detail.map(\.isRowWindow), [true, true], "the row already shows both numbers and bars")
+        XCTAssertEqual(detail.map(\.showsReset), [false, false], "the row gives the first reset, the hint gives the second")
         XCTAssertEqual(detail.map(\.showsPace), [true, true])
         XCTAssertEqual(detail.map(\.showsUnusedHint), [false, true], "the week has room even though five hours is tighter")
         XCTAssertEqual(codex.errorBesideValue, "unavailable")
@@ -290,6 +291,63 @@ final class LedgerBoardTests: XCTestCase {
         XCTAssertNil(failed.providers[0].errorBesideValue)
 
         XCTAssertEqual(LedgerL10n.format("board.unusedHint", .en, "6h", 90), "Resets in 6h · 90% unused. Some of it is still there to use.")
+    }
+
+    func testCollapsedRowPicksTwoWindows() throws {
+        let kiro = ProviderSnapshot(
+            provider: .kiro, updatedAt: now, confidence: .medium, dataSource: .localLog, contextWindowUsedPercent: 95
+        )
+        let context = CapacityObservationFactory.observations(from: kiro, settings: AppSettings(), observedAt: now)
+            .map { CapacityAssessmentService().assess($0, now: now) }
+        let result = board(
+            context + [
+                try assessment(.codex, window: "rolling", durationMinutes: 43_200, used: 5, resetInHours: 400),
+                try assessment(.codex, window: "secondary", durationMinutes: 10_080, used: 70, resetInHours: 40),
+                try assessment(.codex, window: "primary", durationMinutes: 300, used: 40, resetInHours: 2),
+                try assessment(.claude, window: "seven-day", durationMinutes: 10_080, used: 10, resetInHours: 100)
+            ],
+            snapshots: [kiro],
+            enabled: [.claude, .codex, .kiro]
+        )
+        func provider(_ id: Provider) throws -> LedgerProvider { try XCTUnwrap(result.providers.first { $0.provider == id }) }
+        let codex = try provider(.codex)
+        XCTAssertEqual(codex.worst?.label, "7d")
+        XCTAssertEqual(codex.rowWindows.map(\.label), ["5h", "7d"], "the two tightest, shortest first, so the columns line up between providers")
+        XCTAssertEqual(try provider(.claude).rowWindows.map(\.label), ["7d"])
+        XCTAssertEqual(try provider(.kiro).rowWindows.map(\.label), [], "a context window is not a limit")
+
+        // The month is not in the row, so opening it draws the number and bar; five hours needs only its reset.
+        let detail = codex.details(binding: codex.worst, now: now)
+        XCTAssertEqual(detail.map(\.window.label), ["7d", "5h", "30d"])
+        XCTAssertEqual(detail.map(\.isRowWindow), [true, true, false])
+        XCTAssertEqual(detail.map(\.showsReset), [false, true, true])
+        XCTAssertEqual(detail[0].lines(language: .en, now: now), [])
+        XCTAssertEqual(detail[1].lines(language: .en, now: now), ["5h · Resets in 2h · Holds until reset (est.)"])
+
+        // The row already gives the only amount there is.
+        XCTAssertEqual(try provider(.kiro).detailValues, [])
+    }
+
+    /// The line under the name says when the tightest window resets, and warns only when there is
+    /// something to warn about.
+    func testRowCaptionWarnsOnlyWhenItMust() throws {
+        func caption(_ assessments: [CapacityAssessment], errors: [CapacityRefreshError] = []) -> LedgerRowCaption {
+            board(assessments, errors: errors, enabled: [.claude]).providers[0].rowCaption(language: .en, now: now)
+        }
+        XCTAssertEqual(
+            caption([try assessment(.claude, window: "five-hour", durationMinutes: 300, used: 20, resetInHours: 1)]),
+            LedgerRowCaption(warning: nil, text: "5h · Resets in 1h")
+        )
+        XCTAssertEqual(
+            caption([try assessment(.claude, window: "five-hour", durationMinutes: 300, used: 90, resetInHours: 2)]),
+            LedgerRowCaption(warning: "At risk", text: "5h · Resets in 2h")
+        )
+        XCTAssertEqual(
+            caption([try assessment(.claude, window: "five-hour", durationMinutes: 300, used: 90, resetInHours: 2, ageSeconds: 7_200)]),
+            LedgerRowCaption(warning: "stale", text: "5h · Resets in 2h")
+        )
+        let error = CapacityRefreshError(provider: .claude, category: .sourceUnavailable, code: "test", redactedMessage: "unavailable")
+        XCTAssertEqual(caption([], errors: [error]), LedgerRowCaption(warning: nil, text: "failed · unavailable"))
     }
 
     func testErrorsAreShownInTheUsersLanguage() {

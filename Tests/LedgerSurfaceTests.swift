@@ -175,6 +175,19 @@ final class LedgerSurfaceTests: XCTestCase {
         }
     }
 
+    func testTheProviderListIsATable() throws {
+        let board = try source("Ledger/LedgerBoardView.swift")
+        let list = try block("private func providerSection(", in: board)
+        XCTAssertFalse(list.contains("LedgerPanel"), "rows are divided by hairlines, not boxed")
+        let provider = try block("struct LedgerProviderRow", in: board)
+        let row = try block("private var row: some View", in: provider)
+        XCTAssertTrue(row.contains(".frame(minHeight: LedgerMetrics.rowHeight)"))
+        XCTAssertTrue(row.contains("provider.rowWindows"))
+        XCTAssertTrue(row.contains("caption"))
+        XCTAssertTrue(try block("private var caption: some View", in: provider).contains("provider.rowCaption(language: language, now: now)"))
+        XCTAssertTrue(try block("struct LedgerWindowCell", in: board).contains(".frame(width: LedgerMetrics.cellWidth"), "columns line up only if every cell is as wide")
+    }
+
     /// Every healthy number, bar and switch was the same sky blue, so nothing on the board stood out.
     func testHealthyWindowsHaveNoColour() throws {
         let tokens = try source("Ledger/LedgerTokens.swift")

@@ -70,7 +70,7 @@ public enum LedgerL10n {
         "pace.runsOut": "이대로면 %@ 후 소진 (추정)",
         "pace.tight": "리셋 직전 소진 위험 (추정)",
         "pace.holds": "리셋까지 유지 (추정)",
-        "reset.in": "리셋 %@",
+        "reset.in": "%@ 뒤 리셋",
         "reset.anyMoment": "곧 리셋",
         "reset.none": "리셋 정보 없음",
 

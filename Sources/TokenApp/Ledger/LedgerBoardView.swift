@@ -155,16 +155,19 @@ struct LedgerRootView: View {
     }
 
     private func boardBody(_ board: LedgerBoard) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 0) {
             if let binding = board.binding {
                 LedgerHeroCard(window: binding, model: model, now: board.now)
+                    .padding(14)
+                LedgerDivider()
             }
             if !board.providers.isEmpty {
                 providerSection(board)
+                LedgerDivider()
             }
             todayStrip
+                .padding(.vertical, 12)
         }
-        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -189,28 +192,19 @@ struct LedgerRootView: View {
     }
 
     private func providerSection(_ board: LedgerBoard) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            LedgerSectionHeader(title: LedgerL10n.text("board.providers", language)) {
-                Text("\(board.providers.count)")
-                    .font(LedgerType.number(11, .medium))
-                    .foregroundStyle(LedgerPalette.textFaint(scheme))
-            }
-            LedgerPanel(padding: 0) {
-                VStack(spacing: 0) {
-                    ForEach(Array(board.providers.enumerated()), id: \.element.id) { index, provider in
-                        LedgerProviderRow(
-                            provider: provider,
-                            binding: board.binding,
-                            model: model,
-                            now: board.now,
-                            isExpanded: expanded.contains(provider.provider),
-                            onToggle: { toggle(provider.provider) }
-                        )
-                        if index < board.providers.count - 1 {
-                            LedgerDivider().padding(.leading, 44)
-                        }
-                    }
+        VStack(spacing: 0) {
+            ForEach(Array(board.providers.enumerated()), id: \.element.id) { index, provider in
+                if index > 0 {
+                    LedgerDivider().padding(.leading, LedgerProviderRow.textInset)
                 }
+                LedgerProviderRow(
+                    provider: provider,
+                    binding: board.binding,
+                    model: model,
+                    now: board.now,
+                    isExpanded: expanded.contains(provider.provider),
+                    onToggle: { toggle(provider.provider) }
+                )
             }
         }
     }
@@ -234,7 +228,7 @@ struct LedgerRootView: View {
                 .font(LedgerType.number(11, .medium))
                 .foregroundStyle(LedgerPalette.text(scheme))
         }
-        .padding(.horizontal, 2)
+        .padding(.horizontal, LedgerMetrics.gutter)
     }
 
     // MARK: Footer
@@ -361,6 +355,9 @@ struct LedgerHeroCard: View {
 // MARK: - Provider row
 
 struct LedgerProviderRow: View {
+    /// Where the names start, and with them the dividers and everything an opened row adds.
+    static let textInset = LedgerMetrics.gutter + 18 + 10
+
     @Environment(\.colorScheme) private var scheme
     let provider: LedgerProvider
     let binding: LedgerWindow?
@@ -403,72 +400,72 @@ struct LedgerProviderRow: View {
     }
 
     private var row: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
+        HStack(alignment: .center, spacing: 14) {
+            HStack(spacing: 10) {
                 LedgerMark(provider: provider.provider, size: 18)
-                Text(model.providerDisplayName(provider.provider))
-                    .font(LedgerType.title(13, .semibold))
-                    .foregroundStyle(LedgerPalette.text(scheme))
-                    .lineLimit(1)
-                if provider.isStale {
-                    LedgerChip(text: LedgerL10n.text("fresh.stale", language), tone: LedgerPalette.warning(scheme))
-                }
-                Spacer(minLength: 0)
-                if let worst = provider.worst {
-                    Text("\(worst.shownPercent(percentDisplay) ?? 0)%")
-                        .font(LedgerType.number(14, .semibold))
-                        .foregroundStyle(LedgerPalette.risk(worst.risk, scheme))
-                    Text(worst.label)
-                        .font(LedgerType.label(11))
-                        .foregroundStyle(LedgerPalette.textMuted(scheme))
-                } else if let value = provider.valueWindows.first, let text = value.valueText {
-                    Text(value.label)
-                        .font(LedgerType.label(11))
-                        .foregroundStyle(LedgerPalette.textMuted(scheme))
-                    Text(text)
-                        .font(LedgerType.number(12, .medium))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.providerDisplayName(provider.provider))
+                        .font(LedgerType.title(13, .semibold))
                         .foregroundStyle(LedgerPalette.text(scheme))
-                } else if let tokens = provider.snapshot?.todayTokens, tokens > 0 {
-                    Text("\(TokenPilotFormatters.compactNumber(tokens)) \(LedgerL10n.text("board.tok", language))")
-                        .font(LedgerType.number(12, .medium))
-                        .foregroundStyle(LedgerPalette.textMuted(scheme))
-                } else {
-                    Text(LedgerL10n.text("board.noValue", language))
-                        .font(LedgerType.label(11))
-                        .foregroundStyle(LedgerPalette.textFaint(scheme))
+                    caption
                 }
             }
-
-            if let worst = provider.worst {
-                LedgerBar(
-                    fraction: worst.fillFraction(percentDisplay),
-                    elapsedFraction: worst.elapsedFraction(now: now),
-                    color: LedgerPalette.bar(worst.risk, scheme)
-                )
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    if let reset = worst.resetText(language: language, now: now) {
-                        Text(reset)
-                            .font(LedgerType.label(11))
-                            .foregroundStyle(LedgerPalette.textMuted(scheme))
-                    }
-                    Spacer(minLength: 0)
-                    if let short = worst.shortPace() {
-                        LedgerChip(
-                            text: LedgerL10n.text(short == .holds ? "pace.short.holds" : "pace.short.risk", language),
-                            tone: short == .holds ? nil : LedgerPalette.warning(scheme)
-                        )
-                    }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+            if provider.worst != nil {
+                ForEach(provider.rowWindows) { window in
+                    LedgerWindowCell(window: window, display: percentDisplay, now: now)
                 }
-            } else if let message = provider.errorMessage {
-                Text("\(LedgerL10n.text("board.failed", language)) · \(message)")
-                    .font(LedgerType.label(11))
-                    .foregroundStyle(LedgerPalette.textFaint(scheme))
-                    .lineLimit(2)
+            } else {
+                value
             }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .padding(.horizontal, LedgerMetrics.gutter)
+        .padding(.vertical, 6)
+        .frame(minHeight: LedgerMetrics.rowHeight)
         .contentShape(Rectangle())
+    }
+
+    @ViewBuilder
+    private var caption: some View {
+        let caption = provider.rowCaption(language: language, now: now)
+        if caption.warning != nil || caption.text != nil {
+            HStack(spacing: 4) {
+                if let warning = caption.warning {
+                    Text(warning).foregroundStyle(LedgerPalette.warning(scheme))
+                }
+                if let text = caption.text {
+                    Text(text).foregroundStyle(LedgerPalette.textMuted(scheme))
+                }
+            }
+            .font(LedgerType.label(11, .regular))
+            .monospacedDigit()
+        }
+    }
+
+    /// Providers that report an amount instead of a percentage.
+    @ViewBuilder
+    private var value: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if let value = provider.valueWindows.first, let text = value.valueText {
+                Text(value.label)
+                    .font(LedgerType.label(11, .regular))
+                    .foregroundStyle(LedgerPalette.textMuted(scheme))
+                Text(text)
+                    .font(LedgerType.number(13, .medium))
+                    .foregroundStyle(LedgerPalette.text(scheme))
+            } else if let tokens = provider.snapshot?.todayTokens, tokens > 0 {
+                Text("\(TokenPilotFormatters.compactNumber(tokens)) \(LedgerL10n.text("board.tok", language))")
+                    .font(LedgerType.number(13, .medium))
+                    .foregroundStyle(LedgerPalette.text(scheme))
+            } else {
+                Text(LedgerL10n.text("board.noValue", language))
+                    .font(LedgerType.label(11, .regular))
+                    .foregroundStyle(LedgerPalette.textFaint(scheme))
+            }
+        }
+        .lineLimit(1)
+        .layoutPriority(1)
     }
 
     // MARK: Expanded detail
@@ -490,15 +487,12 @@ struct LedgerProviderRow: View {
                     }
                 }
             }
-            if !provider.valueWindows.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(LedgerL10n.text("board.otherWindows", language))
-                        .font(LedgerType.label(10, .semibold))
-                        .foregroundStyle(LedgerPalette.textFaint(scheme))
-                    ForEach(provider.valueWindows) { window in
+            if !provider.detailValues.isEmpty {
+                VStack(spacing: 4) {
+                    ForEach(provider.detailValues) { window in
                         HStack(spacing: 6) {
                             Text(window.label)
-                                .font(LedgerType.label(11))
+                                .font(LedgerType.label(11, .regular))
                                 .foregroundStyle(LedgerPalette.textMuted(scheme))
                             Spacer(minLength: 0)
                             Text(window.valueText ?? "—")
@@ -518,12 +512,11 @@ struct LedgerProviderRow: View {
                 }
             }
             HStack(spacing: 6) {
-                if let worst = provider.worst {
-                    LedgerChip(text: worst.source.label(language))
-                    LedgerChip(
-                        text: LedgerL10n.text(worst.freshness == .fresh ? "fresh.fresh" : (worst.freshness == .stale ? "fresh.stale" : "fresh.unavailable"), language),
-                        tone: worst.freshness == .stale ? LedgerPalette.warning(scheme) : nil
-                    )
+                if let window = provider.worst ?? provider.valueWindows.first {
+                    let freshness = window.freshness == .fresh ? "fresh.fresh" : (window.freshness == .stale ? "fresh.stale" : "fresh.unavailable")
+                    Text("\(window.source.label(language)) · \(LedgerL10n.text(freshness, language))")
+                        .font(LedgerType.label(11, .regular))
+                        .foregroundStyle(LedgerPalette.textFaint(scheme))
                 }
                 Spacer(minLength: 0)
                 if let snapshot = provider.snapshot, snapshot.todayTokens > 0 {
@@ -533,7 +526,8 @@ struct LedgerProviderRow: View {
                 }
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.leading, Self.textInset)
+        .padding(.trailing, LedgerMetrics.gutter)
     }
 
     private func sparkline(for window: LedgerWindow) -> [ProviderLimitSample]? {
@@ -556,7 +550,36 @@ struct LedgerProviderRow: View {
     }
 }
 
-/// One window inside an expanded provider row. For the window the row above already shows, only the
+/// One window's column in the closed row.
+struct LedgerWindowCell: View {
+    @Environment(\.colorScheme) private var scheme
+    let window: LedgerWindow
+    let display: CapacityPercentDisplay
+    let now: Date
+
+    var body: some View {
+        VStack(spacing: 5) {
+            HStack(alignment: .firstTextBaseline, spacing: 0) {
+                Text(window.label)
+                    .font(LedgerType.label(11, .regular))
+                    .foregroundStyle(LedgerPalette.textMuted(scheme))
+                Spacer(minLength: 4)
+                Text("\(window.shownPercent(display) ?? 0)%")
+                    .font(LedgerType.number(13, .medium))
+                    .foregroundStyle(LedgerPalette.risk(window.risk, scheme))
+            }
+            LedgerBar(
+                fraction: window.fillFraction(display),
+                elapsedFraction: window.elapsedFraction(now: now),
+                color: LedgerPalette.bar(window.risk, scheme),
+                height: 3
+            )
+        }
+        .frame(width: LedgerMetrics.cellWidth)
+    }
+}
+
+/// One window inside an expanded provider row. For a window the row above already shows, only the
 /// lines that row leaves out.
 struct LedgerWindowDetailRow: View {
     @Environment(\.colorScheme) private var scheme
@@ -590,22 +613,15 @@ struct LedgerWindowDetailRow: View {
                     color: LedgerPalette.bar(window.risk, scheme)
                 )
             }
-            if detail.showsPace, let sentence = window.paceSentence(language: language, now: now) {
-                line(sentence)
-            }
-            if detail.showsUnusedHint, let resetAt = window.resetAt {
-                let left = TokenPilotFormatters.compactRemainingTime(until: resetAt, now: now, language: language)
-                line(LedgerL10n.format("board.unusedHint", language, left, window.remainingPercent ?? 0))
+            ForEach(detail.lines(language: language, now: now), id: \.self) { text in
+                Text(text)
+                    .font(LedgerType.label(11, .regular))
+                    .monospacedDigit()
+                    .foregroundStyle(LedgerPalette.textMuted(scheme))
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    private func line(_ text: String) -> some View {
-        Text(text)
-            .font(LedgerType.label(11))
-            .foregroundStyle(LedgerPalette.textMuted(scheme))
-            .fixedSize(horizontal: false, vertical: true)
     }
 }
 

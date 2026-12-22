@@ -16,6 +16,10 @@ enum LedgerMetrics {
     static let radiusControl: CGFloat = 6
     static let radiusPanel: CGFloat = 8
     static let hairline: CGFloat = 1
+    /// One provider in the board's table, and one window's column inside it.
+    static let rowHeight: CGFloat = 46
+    static let cellWidth: CGFloat = 82
+    static let gutter: CGFloat = 16
 }
 
 extension Color {
@@ -136,6 +140,8 @@ struct LedgerBar: View {
     var color: Color
     var height: CGFloat = 5
 
+    private var tickHeight: CGFloat { height + 5 }
+
     var body: some View {
         GeometryReader { geo in
             let width = max(geo.size.width, 1)
@@ -150,13 +156,13 @@ struct LedgerBar: View {
                 if let elapsedFraction {
                     Rectangle()
                         .fill(LedgerPalette.text(scheme).opacity(0.55))
-                        .frame(width: 1, height: 11)
-                        .offset(x: max(0, min(width * min(max(elapsedFraction, 0), 1), width - 1)) - 0.5, y: -3)
+                        .frame(width: 1, height: tickHeight)
+                        .offset(x: max(0, min(width * min(max(elapsedFraction, 0), 1), width - 1)) - 0.5)
                 }
             }
-            .frame(height: 11, alignment: .center)
+            .frame(height: tickHeight, alignment: .center)
         }
-        .frame(height: 11)
+        .frame(height: tickHeight)
     }
 }
 

@@ -89,34 +89,65 @@ public struct LedgerProvider: Identifiable, Sendable {
     public var isStale: Bool { snapshot?.isStale ?? (!windows.isEmpty && windows.allSatisfy { $0.freshness == .stale }) }
     public var windows: [LedgerWindow] { percentWindows + valueWindows }
 
+    /// The two tightest windows, which the closed row shows side by side. Shortest first rather than
+    /// tightest first, so that the columns mean the same thing from one provider to the next.
+    public var rowWindows: [LedgerWindow] {
+        percentWindows.prefix(2).sorted { ($0.durationMinutes ?? .max) < ($1.durationMinutes ?? .max) }
+    }
+
+    /// The line under the provider's name.
+    public func rowCaption(language: TokenPilotLanguage, now: Date) -> LedgerRowCaption {
+        let stale = isStale ? LedgerL10n.text("fresh.stale", language) : nil
+        guard let worst else {
+            return LedgerRowCaption(warning: stale, text: errorMessage.map { "\(LedgerL10n.text("board.failed", language)) · \($0)" })
+        }
+        return LedgerRowCaption(
+            warning: stale ?? (worst.shortPace() == .risk ? LedgerL10n.text("pace.short.risk", language) : nil),
+            text: worst.resetText(language: language, now: now).map { "\(worst.label) · \($0)" }
+        )
+    }
+
     /// What the opened row adds for each percentage window, tightest first. The hero already gives the
     /// projection for `binding`, so that window does not repeat it.
     public func details(binding: LedgerWindow?, now: Date) -> [LedgerWindowDetail] {
-        percentWindows.enumerated().map { index, window in
-            LedgerWindowDetail(
+        let shown = Set(rowWindows.map(\.id))
+        return percentWindows.enumerated().map { index, window in
+            let hint = window.unusedHint(now: now)
+            return LedgerWindowDetail(
                 window: window,
-                isRowWindow: index == 0,
+                isRowWindow: shown.contains(window.id),
+                showsReset: index > 0 && window.resetAt != nil && !hint,
                 showsPace: window.shortPace() != nil && window.id != binding?.id,
-                showsUnusedHint: window.unusedHint(now: now)
+                showsUnusedHint: hint
             )
         }
     }
+
+    /// Amounts the closed row leaves out. With no percentage to show, it already gives the first one.
+    public var detailValues: [LedgerWindow] { worst == nil ? Array(valueWindows.dropFirst()) : valueWindows }
 
     /// The last refresh failed but an earlier value is still shown. Without a value the closed row
     /// already carries the error.
     public var errorBesideValue: String? { worst == nil ? nil : errorMessage }
 }
 
+public struct LedgerRowCaption: Equatable, Sendable {
+    public let warning: String?
+    public let text: String?
+}
+
 /// One percentage window in an opened provider row.
 public struct LedgerWindowDetail: Identifiable, Equatable, Sendable {
     public let window: LedgerWindow
-    /// The closed row above already shows this window's number, bar and reset.
+    /// The closed row above already shows this window's number and bar.
     public let isRowWindow: Bool
+    /// The closed row gives the reset of the tightest window only.
+    public let showsReset: Bool
     public let showsPace: Bool
     public let showsUnusedHint: Bool
 
     public var id: String { window.id }
-    public var isEmpty: Bool { isRowWindow && !showsPace && !showsUnusedHint }
+    public var isEmpty: Bool { isRowWindow && !showsReset && !showsPace && !showsUnusedHint }
 }
 
 public struct LedgerBoard: Sendable {
@@ -368,6 +399,22 @@ public struct LedgerBoard: Sendable {
 }
 
 // MARK: - Formatted presentation helpers
+
+extension LedgerWindowDetail {
+    /// What the opened row says about this window in words. Each line names the window it is about.
+    public func lines(language: TokenPilotLanguage, now: Date) -> [String] {
+        let reset = isRowWindow && showsReset ? window.resetText(language: language, now: now) : nil
+        let pace = showsPace ? window.paceSentence(language: language, now: now) : nil
+        var lines: [String] = []
+        let status = [reset, pace].compactMap { $0 }
+        if !status.isEmpty { lines.append(([window.label] + status).joined(separator: " · ")) }
+        if showsUnusedHint, let resetAt = window.resetAt {
+            let left = TokenPilotFormatters.compactRemainingTime(until: resetAt, now: now, language: language)
+            lines.append("\(window.label) · \(LedgerL10n.format("board.unusedHint", language, left, window.remainingPercent ?? 0))")
+        }
+        return lines
+    }
+}
 
 extension LedgerWindow {
     /// The number the user chose to read (remaining or used).
