@@ -32,7 +32,7 @@ public struct URLSessionProviderStatusHTTPClient: ProviderStatusHTTPClient {
     public init() {}
 
     public func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await TokenPilotHTTPSession.shared.data(for: TokenPilotHTTPSession.bounded(request))
         guard let httpResponse = response as? HTTPURLResponse else {
             throw ProviderStatusError.invalidHTTPResponse
         }

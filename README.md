@@ -8,13 +8,13 @@
 > **Zero-cookie, pure-Swift macOS menu bar & CLI monitor for 12 AI coding agents.**  
 > Track live remaining quotas, burn rate, spend forecasts, and terminal statuslines in one native binary — without scraping browser cookies, shipping Electron, or collecting prompts.
 >
-> TokenPilot is not affiliated with OpenAI, Anthropic, Google, DeepSeek, xAI, opencode, or AWS/Kiro.
+> TokenPilot is not affiliated with OpenAI, Anthropic, Google, DeepSeek, xAI, opencode, or AWS/Kiro. The TokenPilot name and logo belong to this project; the MIT licence does not grant permission to use the name.
 
 **Requires macOS 15.0 or later.** Native Liquid Glass is used on macOS 26+. Earlier macOS versions are not supported.
 
 [한국어 README](README.ko.md) · [日本語 README](README.ja.md) · [简体中文 README](README.zh-CN.md)
 
-![TokenPilot dark overview, light overview, and 7-day History views](docs/assets/readme-screenshot.png)
+![TokenPilot Ledger board in dark and light, and the Providers inspector](docs/assets/readme-screenshot.png)
 
 ---
 
@@ -74,11 +74,9 @@ TokenPilot's niche is the combination they do not offer: a native, zero-cookie m
 | Surface | What it gives you |
 |---|---|
 | **Menu bar** | Two-row `NSStatusItem` provider/percentage blocks — keep providers as **Separate items** or combine into one **Combined item**, with configurable width (`Full` / `Standard` / `Narrow`) and mini trend bar. |
-| **Overview** | Accent-edged Hero card (primary quota, countdown timer, burn rate, exhaustion estimate), interactive 2-column Provider Bento Grid (`1-click` Hero focus), live local-activity tiles, and quick actions (`Mini HUD`, `Share Card`, `Copy summary`). |
-| **Floating HUD (`⌘⇧M`)** | Compact always-on-top telemetry pill that floats cleanly beside your editor or terminal. |
-| **Command Palette (`⌘K`)** | Keyboard-first launcher to switch providers/screens, toggle HUD/pin, export, or jump to diagnostics. |
-| **History & Share Card** | 7-day bar chart, monthly/hourly/5h-block trends, spend & cache-savings forecast, 12-week heatmap, model/project breakdown, JSON/CSV export, and redacted PNG **Share Cards** (`Dark` / `Aurora` / `Light`) for X & Threads. |
-| **Settings** | Quick-jump navigation (`Sources`, `Alerts`, `General`, `Privacy`), Provider Diagnostics, Codex Limit Hints Connector, DeepSeek balance/API key setup, Grok local context diagnostics, Telegram/Discord alerts, 5 languages, and explicit privacy boundaries. |
+| **Popover — Ledger board** | One column, no tabs. A "most constrained right now" hero (remaining %, reset countdown, elapsed-time tick, projected-empty estimate), the provider ledger (click a row to expand every window, its source label, today's tokens and the limit-history sparkline), and today's token / cost strip. |
+| **Inspector window** | Usage (period, models, providers), Providers (toggles, source folders, API keys, connection check), Alerts (channels, thresholds), Menu Bar (style, grouping, width, trend, shortcut), General, Privacy. |
+| **Floating HUD / legacy screens** | Still available. `Inspector → General → Advanced` opens the classic settings and history/export screens (budget, heatmap, share card, statusline installer, experimental options) until they are ported to Ledger. |
 
 ---
 

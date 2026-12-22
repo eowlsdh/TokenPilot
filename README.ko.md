@@ -7,7 +7,7 @@
 > **브라우저 쿠키 수집 없이 12개 AI 코딩 도구를 한눈에 보는 순수 Swift macOS 메뉴바·CLI 모니터.**  
 > 서드파티 패키지 0개, 단일 바이너리로 실시간 잔여 한도·소진 속도·월간 비용 예측·터미널 상태 표시줄(`statusline`)을 모두 제공합니다.
 >
-> TokenPilot은 OpenAI, Anthropic, Google, DeepSeek, xAI, opencode, AWS/Kiro와 제휴하거나 공식 인증을 받은 제품이 아닙니다.
+> TokenPilot은 OpenAI, Anthropic, Google, DeepSeek, xAI, opencode, AWS/Kiro와 제휴하거나 공식 인증을 받은 제품이 아닙니다. TokenPilot 이름과 로고는 이 프로젝트의 것이며 MIT 라이선스는 이름의 사용을 허락하지 않습니다.
 
 - **요구 사양**: **macOS 15.0 이상** (macOS 26+ 네이티브 Liquid Glass 지원)
 - **앱 / CLI 타깃**: `TokenPilot.app` / `TokenMonitor` (`tokenpilot` CLI)
@@ -15,7 +15,7 @@
 
 [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-![TokenPilot 다크/라이트 개요 화면 및 7일 기록 화면](docs/assets/readme-screenshot.png)
+![TokenPilot Ledger 보드 다크/라이트 화면과 공급자 Inspector](docs/assets/readme-screenshot.png)
 
 ---
 
@@ -64,10 +64,10 @@ TokenPilot의 틈새는 그들이 함께 제공하지 않는 조합입니다. �
 
 ## 주요 화면 및 기능
 
+- **팝오버 = Ledger 보드 하나**: 탭을 없앴습니다. 맨 위 "지금 가장 빡빡한 한도" 히어로(남은 %, 리셋 카운트다운, 창 경과 시간 눈금, 이대로면 소진 시각(추정)) + 공급자 목록(행을 누르면 모든 창·출처 라벨·오늘 사용량·한도 이력 스파크라인으로 펼침) + 오늘 토큰·비용 스트립. ⌘R 새로고침, ⌘, 설정.
+- **Inspector 창(분리)**: 사용량(기간·모델·공급자별), 공급자(켜기, 소스 폴더, API 키, 연결 확인), 알림(채널·임계값), 메뉴바(표시 방식·배치·너비·추세·단축키), 일반, 개인정보.
 - **메뉴바 2단 지표**: 선택된 AI의 이름과 남은 퍼센트를 개별 `NSStatusItem` 또는 통합 항목으로 배치하고, 너비(`전체/표준/좁게`)·미니 잔여 바를 고를 수 있습니다.
-- **벤토 개요(Overview)**: 상단 Accent Edge Hero 카드(남은 한도, 리셋 카운트다운, 오늘 토큰, 분당 소진 속도, 예상 소진 시각) + 클릭 한 번으로 Hero를 전환하는 2열 제공자 벤토 그리드 + `미니 HUD` / `공유 카드` / `요약 복사` 빠른 실행 바.
-- **기록(History) & 공유 카드**: 7일/월별/시간대별/5시간 블록 차트, 12주 활동 히트맵, 월말 예상 비용·캐시 절감액 예측, 모델/프로젝트별 사용량, JSON/CSV 내보내기 및 X/Threads용 PNG 공유 카드(`Dark` / `Aurora` / `Light`).
-- **설정(Settings)**: 원클릭 빠른 이동(`소스`, `알림`, `일반`, `개인정보 보호`), Provider Diagnostics, Codex Limit Hints Connector, DeepSeek 잔액 설정, macOS·Telegram·Discord 알림, 5개 언어 지원.
+- **고급 화면**: 아직 Ledger로 옮기지 않은 예산·히트맵·내보내기·공유 카드·상태줄 설치·실험 기능은 Inspector → 일반 → "고급"에서 기존 화면 그대로 열립니다.
 - **단일 바이너리 CLI**: `TokenPilot summary`, `TokenPilot statusline`, `TokenPilot blocks --watch`, `TokenPilot stats|report|audit|export`.
 
 ---

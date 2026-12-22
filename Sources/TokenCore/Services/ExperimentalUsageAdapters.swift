@@ -74,7 +74,7 @@ public struct URLSessionClaudeUsageTransport: ClaudeUsageTransporting, Sendable 
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue(Self.betaHeader, forHTTPHeaderField: "anthropic-beta")
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await TokenPilotHTTPSession.shared.data(for: TokenPilotHTTPSession.bounded(request))
             guard let http = response as? HTTPURLResponse else { return .failure(.network) }
             return .success((http.statusCode, data))
         } catch is CancellationError {
@@ -223,7 +223,7 @@ public struct URLSessionCodexUsageTransport: CodexUsageTransporting, Sendable {
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await TokenPilotHTTPSession.shared.data(for: TokenPilotHTTPSession.bounded(request))
             guard let http = response as? HTTPURLResponse else { return .failure(.network) }
             return .success((http.statusCode, data))
         } catch is CancellationError {
@@ -365,7 +365,7 @@ public struct URLSessionGrokTierTransport: GrokTierTransporting, Sendable {
         request.setValue("xai-grok-cli", forHTTPHeaderField: "X-XAI-Token-Auth")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         do {
-            let (data, response) = try await URLSession.shared.data(for: request)
+            let (data, response) = try await TokenPilotHTTPSession.shared.data(for: TokenPilotHTTPSession.bounded(request))
             guard let http = response as? HTTPURLResponse else { return .failure(.network) }
             return .success((http.statusCode, data))
         } catch is CancellationError {

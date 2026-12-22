@@ -1873,7 +1873,7 @@ final class TokenMonitorTests: XCTestCase {
         }
 
         XCTAssertTrue(releaseSource.contains("model = TokenPilotViewModel()"))
-        XCTAssertTrue(releaseSource.contains("TokenPilotRootView(model: model)"))
+        XCTAssertTrue(releaseSource.contains("LedgerRootView(model: model)"))
         XCTAssertFalse(releaseSource.contains("TOKENPILOT_DEBUG_ACCESSIBILITY_PROFILE"))
         XCTAssertFalse(releaseSource.contains("debugAccessibilityProfile"))
         XCTAssertFalse(releaseSource.contains("accessibilityReduceMotion"))

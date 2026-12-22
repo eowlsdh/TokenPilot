@@ -9,6 +9,17 @@ import TokenCore
 enum TokenPilotEntry {
     static func main() async {
         let arguments = Array(CommandLine.arguments.dropFirst())
+#if DEBUG
+        if let index = arguments.firstIndex(of: "--render-ledger"), index + 1 < arguments.count {
+            let directory = URL(fileURLWithPath: arguments[index + 1])
+            let appearance = arguments.contains("--light") ? "light" : "dark"
+            let names = await MainActor.run {
+                LedgerDebugRenderer.renderAll(to: directory, appearance: appearance)
+            }
+            print(names.joined(separator: "\n"))
+            exit(names.isEmpty ? 1 : 0)
+        }
+#endif
         if TokenPilotCLIService.isCLIInvocation(arguments) {
             exit(await TokenPilotCLIRunner.run(arguments: arguments))
         }
@@ -741,10 +752,15 @@ private enum TokenPilotCLIRunner {
     }
 
     private static func runDiagnose(includesJSON: Bool) async -> Int32 {
+        let timing = ProcessInfo.processInfo.environment["TOKENPILOT_TIMING"] == "1"
+        let t0 = Date()
         let settings = TokenPilotSettingsStore().load()
         let result = await UsageStore().refresh(settings: settings, intent: .manual)
+        if timing { writeError("timing: refresh \(String(format: "%.2f", Date().timeIntervalSince(t0)))s") }
+        let t1 = Date()
         let snapshotsByProvider = Dictionary(uniqueKeysWithValues: result.snapshots.map { ($0.provider, $0) })
         let sources = await DataSourceConnectionService().checkAll(settings: settings, existingSnapshots: snapshotsByProvider)
+        if timing { writeError("timing: checkAll \(String(format: "%.2f", Date().timeIntervalSince(t1)))s") }
         let diagnostics = IngestionDiagnosticsService.diagnose(
             snapshots: result.snapshots,
             sources: sources,
@@ -793,6 +809,8 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
     private var hotKeyEventHandlerRef: EventHandlerRef?
     private var registeredHotKeyPreset: GlobalShortcutPreset?
     private var settingsWindowController: NSWindowController?
+    private var ledgerInspectorWindow: NSWindow?
+    private var legacyHistoryWindow: NSWindow?
     private var floatingHUDPanel: NSPanel?
     private static let hotKeySignature: OSType = 0x54504B50
     private static let hotKeyID: UInt32 = 1
@@ -832,7 +850,16 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
         configureStatusItem()
         observeSystemWake()
         model.onOpenSettingsWindow = { [weak self] in
+            self?.openLedgerInspector(.general)
+        }
+        model.onOpenLedgerInspector = { [weak self] tab in
+            self?.openLedgerInspector(tab)
+        }
+        model.onOpenLegacySettings = { [weak self] in
             self?.openSettingsWindow()
+        }
+        model.onOpenLegacyHistory = { [weak self] in
+            self?.openLegacyHistoryWindow()
         }
         model.onToggleFloatingHUD = { [weak self] in
             self?.toggleFloatingHUD()
@@ -915,21 +942,10 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
 
     private func configurePopover() {
         popover.behavior = .transient
-        popover.contentSize = NSSize(width: TokenPilotDesign.popoverWidth, height: TokenPilotDesign.popoverHeight)
-#if DEBUG
-        let root = TokenPilotRootView(model: model)
-            .frame(width: TokenPilotDesign.popoverWidth, height: TokenPilotDesign.popoverHeight)
+        popover.contentSize = NSSize(width: LedgerMetrics.popoverWidth, height: LedgerMetrics.popoverHeight)
+        let root = LedgerRootView(model: model)
             .onAppear { Task { await self.model.refreshAfterPopoverOpen() } }
-            .tokenPilotSemanticPalette()
-            .tokenPilotDebugAccessibilityProfile(debugAccessibilityProfile)
         popover.contentViewController = NSHostingController(rootView: root)
-#else
-        let root = TokenPilotRootView(model: model)
-            .frame(width: TokenPilotDesign.popoverWidth, height: TokenPilotDesign.popoverHeight)
-            .onAppear { Task { await self.model.refreshAfterPopoverOpen() } }
-            .tokenPilotSemanticPalette()
-        popover.contentViewController = NSHostingController(rootView: root)
-#endif
     }
 
     private func configureStatusItem() {
@@ -1206,7 +1222,55 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSettingsWindowAction(_ sender: Any?) {
-        openSettingsWindow()
+        openLedgerInspector(.general)
+    }
+
+    /// The pre-Ledger History screen (heatmap, forecast, export, share card) hosted in its own
+    /// window as an escape hatch while those tools wait to be redesigned.
+    private func openLegacyHistoryWindow() {
+        if let window = legacyHistoryWindow {
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            return
+        }
+        let root = HistoryScreen(model: model)
+            .padding(16)
+            .frame(width: 460, height: 640)
+            .background(Color(nsColor: .windowBackgroundColor))
+            .tokenPilotSemanticPalette()
+            .environment(\.tokenPilotLanguage, model.settings.localization.language)
+            .environment(\.tokenPilotPercentDisplay, model.settings.capacityPercentDisplay)
+        let window = NSWindow(contentViewController: NSHostingController(rootView: root))
+        window.title = "TokenPilot — History"
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        window.setContentSize(NSSize(width: 492, height: 672))
+        window.minSize = NSSize(width: 460, height: 560)
+        window.isReleasedWhenClosed = false
+        window.center()
+        legacyHistoryWindow = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    /// The v2 Inspector window: usage, providers, alerts, menu bar, general, privacy.
+    private func openLedgerInspector(_ initialTab: LedgerInspectorTab) {
+        let root = LedgerInspectorView(model: model, initialTab: initialTab)
+        if let window = ledgerInspectorWindow {
+            window.contentViewController = NSHostingController(rootView: root)
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            return
+        }
+        let window = NSWindow(contentViewController: NSHostingController(rootView: root))
+        window.title = "TokenPilot"
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        window.setContentSize(NSSize(width: LedgerMetrics.inspectorWidth, height: LedgerMetrics.inspectorHeight))
+        window.minSize = NSSize(width: 860, height: 560)
+        window.isReleasedWhenClosed = false
+        window.center()
+        ledgerInspectorWindow = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
     }
 
     @objc private func toggleFloatingHUDAction(_ sender: Any?) {

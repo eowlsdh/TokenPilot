@@ -1,0 +1,425 @@
+import SwiftUI
+import AppKit
+import TokenCore
+
+// MARK: - Providers
+
+struct LedgerProvidersPage: View {
+    @ObservedObject var model: TokenPilotViewModel
+    @Environment(\.colorScheme) private var scheme
+
+    private var language: TokenPilotLanguage { model.settings.localization.language }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            LedgerPageHeader(
+                title: LedgerL10n.text("tab.providers", language),
+                subtitle: LedgerL10n.text("providers.hint", language)
+            )
+            LedgerButton(title: LedgerL10n.text("providers.checkAll", language)) {
+                Task { await model.checkAllConnections() }
+            }
+            VStack(spacing: 10) {
+                ForEach(Provider.allCases) { provider in
+                    LedgerProviderCard(model: model, provider: provider)
+                }
+            }
+        }
+    }
+}
+
+private struct LedgerProviderCard: View {
+    @ObservedObject var model: TokenPilotViewModel
+    @Environment(\.colorScheme) private var scheme
+    let provider: Provider
+
+    private var language: TokenPilotLanguage { model.settings.localization.language }
+    private var enabled: Bool { model.isProviderEnabled(provider) }
+    private var needsKey: Bool {
+        [.deepseek, .minimax, .zai, .openrouter].contains(provider)
+    }
+
+    var body: some View {
+        LedgerPanel(padding: 14) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 8) {
+                    LedgerMark(provider: provider, size: 20)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(model.providerDisplayName(provider))
+                            .font(LedgerType.title(13, .semibold))
+                            .foregroundStyle(LedgerPalette.text(scheme))
+                        Text(model.sourceStatusText(provider))
+                            .font(LedgerType.label(11))
+                            .foregroundStyle(LedgerPalette.textMuted(scheme))
+                            .lineLimit(2)
+                    }
+                    Spacer(minLength: 8)
+                    LedgerSwitch(isOn: enabled, help: "\(model.providerDisplayName(provider)) \(LedgerL10n.text(enabled ? "providers.enabled" : "providers.disabled", language))") { newValue in
+                        model.setProvider(provider, isEnabled: newValue)
+                    }
+                }
+
+                if enabled {
+                    if needsKey {
+                        HStack(spacing: 6) {
+                            LedgerTextField(
+                                placeholder: LedgerL10n.text("providers.keyPlaceholder", language),
+                                text: Binding(
+                                    get: { model.apiKeyInput(for: provider) },
+                                    set: { model.setAPIKeyInput($0, for: provider) }
+                                ),
+                                secure: true
+                            )
+                            LedgerButton(title: LedgerL10n.text("providers.save", language)) {
+                                model.saveAPIKey(for: provider)
+                            }
+                            if model.hasSavedAPIKey(for: provider) {
+                                LedgerTextLink(title: LedgerL10n.text("providers.delete", language)) {
+                                    model.deleteAPIKey(for: provider)
+                                }
+                            }
+                        }
+                        HStack(spacing: 6) {
+                            LedgerChip(
+                                text: model.hasSavedAPIKey(for: provider)
+                                    ? LedgerL10n.text("providers.apiKeySaved", language)
+                                    : LedgerL10n.text("providers.apiKeyMissing", language),
+                                tone: model.hasSavedAPIKey(for: provider) ? LedgerPalette.ok(scheme) : nil
+                            )
+                            Spacer(minLength: 0)
+                            LedgerTextLink(title: LedgerL10n.text("providers.check", language)) {
+                                Task { await model.checkConnection(provider) }
+                            }
+                        }
+                    } else {
+                        HStack(spacing: 8) {
+                            if let folder = model.grantedSourceFolderName(provider) {
+                                LedgerChip(text: "\(LedgerL10n.text("providers.folder", language)): \(folder)", tone: LedgerPalette.accent(scheme))
+                                LedgerTextLink(title: LedgerL10n.text("providers.clearFolder", language)) {
+                                    model.clearProviderSourceFolder(provider)
+                                }
+                            } else {
+                                LedgerTextLink(title: LedgerL10n.text("providers.chooseFolder", language)) {
+                                    model.chooseProviderSourceFolder(provider)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                            LedgerTextLink(title: LedgerL10n.text("providers.check", language)) {
+                                Task { await model.checkConnection(provider) }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Alerts
+
+struct LedgerAlertsPage: View {
+    @ObservedObject var model: TokenPilotViewModel
+    @Environment(\.colorScheme) private var scheme
+
+    private var language: TokenPilotLanguage { model.settings.localization.language }
+
+    private var ruleRows: [CapacityAlertVisibilityRow] {
+        model.capacityAlertRows.filter { $0.kind == .capacityRule }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            LedgerPageHeader(
+                title: LedgerL10n.text("tab.alerts", language),
+                subtitle: LedgerL10n.text("alerts.hint", language)
+            )
+
+            LedgerFormSection(title: LedgerL10n.text("alerts.channels", language)) {
+                VStack(spacing: 2) {
+                    LedgerFormRow(title: LedgerL10n.text("alerts.global", language)) {
+                        settingToggle(\.globalNotificationsEnabled)
+                    }
+                    LedgerDivider()
+                    LedgerFormRow(title: LedgerL10n.text("alerts.macOS", language)) {
+                        settingToggle(\.macOSNotificationsEnabled)
+                    }
+                    LedgerDivider()
+                    LedgerFormRow(title: LedgerL10n.text("alerts.telegram", language)) {
+                        settingToggle(\.telegramNotificationsEnabled)
+                    }
+                    LedgerDivider()
+                    LedgerFormRow(title: LedgerL10n.text("alerts.discord", language)) {
+                        settingToggle(\.discordNotificationsEnabled)
+                    }
+                    if model.isAlertsSnoozed {
+                        LedgerDivider()
+                        LedgerFormRow(title: LedgerL10n.text("alerts.snoozed", language)) {
+                            LedgerButton(title: LedgerL10n.text("alerts.resume", language)) { model.resumeAlerts() }
+                        }
+                    }
+                }
+            }
+
+            if model.settings.telegramNotificationsEnabled {
+                LedgerFormSection(title: "Telegram") {
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(spacing: 6) {
+                            LedgerTextField(placeholder: "Bot token", text: $model.telegramTokenInput, secure: true)
+                            LedgerButton(title: LedgerL10n.text("providers.save", language)) { model.saveTelegramToken() }
+                            LedgerButton(title: "Test") { Task { await model.sendTelegramTest() } }
+                        }
+                        HStack(spacing: 6) {
+                            LedgerTextField(
+                                placeholder: "Chat ID",
+                                text: Binding(
+                                    get: { model.settings.telegram.chatID },
+                                    set: { newValue in
+                                        var next = model.settings
+                                        next.telegram.chatID = newValue
+                                        model.settings = next
+                                    }
+                                ),
+                                monospaced: true
+                            )
+                            LedgerTextLink(title: "Find chat ID") { Task { await model.findTelegramChatID() } }
+                        }
+                    }
+                }
+            }
+
+            if model.settings.discordNotificationsEnabled {
+                LedgerFormSection(title: "Discord") {
+                    HStack(spacing: 6) {
+                        LedgerTextField(placeholder: "Webhook URL", text: $model.discordWebhookInput, secure: true)
+                        LedgerButton(title: LedgerL10n.text("providers.save", language)) { model.saveDiscordWebhook() }
+                        LedgerButton(title: "Test") { Task { await model.sendDiscordTest() } }
+                    }
+                }
+            }
+
+            LedgerFormSection(title: LedgerL10n.text("alerts.thresholds", language)) {
+                if ruleRows.isEmpty {
+                    Text(LedgerL10n.text("alerts.noProviders", language))
+                        .font(LedgerType.label(12))
+                        .foregroundStyle(LedgerPalette.textMuted(scheme))
+                } else {
+                    VStack(spacing: 10) {
+                        ForEach(ruleRows) { row in
+                            alertRuleRow(row)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func settingToggle(_ keyPath: WritableKeyPath<AppSettings, Bool>) -> some View {
+        LedgerSwitch(isOn: model.settings[keyPath: keyPath]) { newValue in
+            var next = model.settings
+            next[keyPath: keyPath] = newValue
+            model.settings = next
+        }
+    }
+
+    private func alertRuleRow(_ row: CapacityAlertVisibilityRow) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(model.capacityAlertRowTitle(row))
+                    .font(LedgerType.label(12, .medium))
+                    .foregroundStyle(LedgerPalette.text(scheme))
+                Text(model.capacityAlertRowSubtitle(row))
+                    .font(LedgerType.label(11))
+                    .foregroundStyle(LedgerPalette.textMuted(scheme))
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+            }
+            HStack(spacing: 5) {
+                ForEach(model.alertThresholdChoices(for: row), id: \.self) { percent in
+                    let active = row.percentThresholds.contains { $0.percent == percent }
+                    thresholdChip(
+                        title: "\(percent)%",
+                        active: active
+                    ) {
+                        Task { await model.toggleCapacityAlertThreshold(row: row, percent: percent) }
+                    }
+                }
+                let resetActive = row.percentThresholds.contains { $0.isReset }
+                thresholdChip(title: LedgerL10n.text("alerts.reset", language), active: resetActive) {
+                    Task { await model.toggleCapacityAlertReset(row: row) }
+                }
+            }
+        }
+        .padding(.vertical, 4)
+    }
+
+    private func thresholdChip(title: String, active: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(LedgerType.number(10.5, active ? .semibold : .regular))
+                .foregroundStyle(active ? LedgerPalette.accent(scheme) : LedgerPalette.textMuted(scheme))
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
+                .background(
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(active ? LedgerPalette.accent(scheme).opacity(0.14) : LedgerPalette.surfaceRaised(scheme))
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .stroke(active ? LedgerPalette.accent(scheme).opacity(0.55) : LedgerPalette.border(scheme), lineWidth: LedgerMetrics.hairline)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+// MARK: - Menu bar
+
+struct LedgerMenuBarPage: View {
+    @ObservedObject var model: TokenPilotViewModel
+    @Environment(\.colorScheme) private var scheme
+
+    private var language: TokenPilotLanguage { model.settings.localization.language }
+
+    private var styles: [(MenuBarDisplayStyle, String)] {
+        [
+            (.detailed, LedgerL10n.text("menubar.style.detailed", language)),
+            (.compact, LedgerL10n.text("menubar.style.compact", language)),
+            (.providerMetrics, LedgerL10n.text("menubar.style.metrics", language)),
+            (.iconOnly, LedgerL10n.text("menubar.style.icon", language))
+        ]
+    }
+
+    private var widths: [(MenuBarWidthLimit, String)] {
+        [
+            (.full, LedgerL10n.text("menubar.width.full", language)),
+            (.standard, LedgerL10n.text("menubar.width.standard", language)),
+            (.narrow, LedgerL10n.text("menubar.width.narrow", language))
+        ]
+    }
+
+    private var trends: [(MenuBarTrendStyle, String)] {
+        [
+            (.sparkline, LedgerL10n.text("menubar.trend.sparkline", language)),
+            (.bar, LedgerL10n.text("menubar.trend.bar", language)),
+            (.off, LedgerL10n.text("menubar.trend.off", language))
+        ]
+    }
+
+    private var enabledProviders: [Provider] { model.settings.enabledProviders }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            LedgerPageHeader(title: LedgerL10n.text("tab.menuBar", language))
+
+            LedgerFormSection(title: LedgerL10n.text("menubar.preview", language)) {
+                Text(model.menuBarPreviewText.isEmpty ? "—" : model.menuBarPreviewText)
+                    .font(LedgerType.number(12, .medium))
+                    .foregroundStyle(LedgerPalette.text(scheme))
+                    .lineLimit(2)
+                    .textSelection(.enabled)
+            }
+
+            LedgerFormSection(title: LedgerL10n.text("menubar.style", language)) {
+                VStack(spacing: 4) {
+                    LedgerChoiceRow(options: styles.map(\.1), selectedIndex: indexOfStyle()) { index in
+                        model.setMenuBarDisplayStyle(styles[index].0)
+                    }
+                    LedgerDivider().padding(.vertical, 6)
+                    LedgerFormRow(title: LedgerL10n.text("menubar.grouping", language)) {
+                        LedgerChoiceRow(
+                            options: [LedgerL10n.text("menubar.combined", language), LedgerL10n.text("menubar.separate", language)],
+                            selectedIndex: model.settings.menuBarProviderGrouping == .separate ? 1 : 0
+                        ) { index in
+                            model.setMenuBarProviderGrouping(index == 0 ? .combined : .separate)
+                        }
+                        .frame(width: 190)
+                    }
+                    LedgerDivider()
+                    LedgerFormRow(title: LedgerL10n.text("menubar.width", language)) {
+                        LedgerChoiceRow(options: widths.map(\.1), selectedIndex: widths.firstIndex { $0.0 == model.settings.menuBarWidthLimit } ?? 1) { index in
+                            model.setMenuBarWidthLimit(widths[index].0)
+                        }
+                        .frame(width: 220)
+                    }
+                    LedgerDivider()
+                    LedgerFormRow(title: LedgerL10n.text("menubar.trend", language)) {
+                        LedgerChoiceRow(options: trends.map(\.1), selectedIndex: trends.firstIndex { $0.0 == model.settings.menuBarTrendStyle } ?? 0) { index in
+                            model.setMenuBarTrendStyle(trends[index].0)
+                        }
+                        .frame(width: 220)
+                    }
+                }
+            }
+
+            LedgerFormSection(title: LedgerL10n.text("menubar.primary", language)) {
+                VStack(spacing: 4) {
+                    LedgerFormRow(title: LedgerL10n.text("menubar.primary", language)) {
+                        LedgerMenuPicker(
+                            options: [(Optional<Provider>.none, LedgerL10n.text("menubar.highestRisk", language))] +
+                                enabledProviders.map { (Optional($0), model.providerDisplayName($0)) },
+                            selection: model.settings.menuBarDisplayTarget
+                        ) { model.setMenuBarDisplayTarget($0) }
+                        .frame(width: 190)
+                    }
+                    LedgerDivider()
+                    LedgerFormRow(title: LedgerL10n.text("menubar.showSecondary", language)) {
+                        LedgerSwitch(isOn: model.settings.menuBarShowsSecondaryProvider) { model.setMenuBarShowsSecondaryProvider($0) }
+                    }
+                    if model.settings.menuBarShowsSecondaryProvider {
+                        LedgerDivider()
+                        LedgerFormRow(title: LedgerL10n.text("menubar.showSecondary", language)) {
+                            LedgerMenuPicker(
+                                options: [(Optional<Provider>.none, "—")] +
+                                    enabledProviders.filter { $0 != model.settings.menuBarDisplayTarget }.map { (Optional($0), model.providerDisplayName($0)) },
+                                selection: model.settings.menuBarSecondaryDisplayTarget
+                            ) { model.setMenuBarSecondaryDisplayTarget($0) }
+                            .frame(width: 190)
+                        }
+                    }
+                }
+            }
+
+            LedgerFormSection(title: LedgerL10n.text("menubar.metrics", language)) {
+                VStack(spacing: 2) {
+                    ForEach(enabledProviders) { provider in
+                        LedgerFormRow(title: model.providerDisplayName(provider)) {
+                            LedgerSwitch(isOn: model.settings.menuBarMetricProviders.contains(provider)) {
+                                model.setMenuBarMetricProvider(provider, isVisible: $0)
+                            }
+                        }
+                    }
+                }
+            }
+
+            LedgerFormSection(title: LedgerL10n.text("menubar.hotkey", language)) {
+                VStack(spacing: 2) {
+                    LedgerFormRow(title: LedgerL10n.text("menubar.hotkey", language)) {
+                        LedgerSwitch(isOn: model.settings.menuBarHotkeyEnabled) { newValue in
+                            var next = model.settings
+                            next.menuBarHotkeyEnabled = newValue
+                            model.settings = next
+                        }
+                    }
+                    if model.settings.menuBarHotkeyEnabled {
+                        LedgerDivider()
+                        LedgerFormRow(title: "Shortcut") {
+                            LedgerMenuPicker(
+                                options: GlobalShortcutPreset.allCases.map { ($0, $0.displayLabel) },
+                                selection: model.settings.menuBarHotkeyPreset
+                            ) { newValue in
+                                var next = model.settings
+                                next.menuBarHotkeyPreset = newValue
+                                model.settings = next
+                            }
+                            .frame(width: 130)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func indexOfStyle() -> Int {
+        styles.firstIndex { $0.0 == model.settings.menuBarDisplayStyle } ?? 0
+    }
+}

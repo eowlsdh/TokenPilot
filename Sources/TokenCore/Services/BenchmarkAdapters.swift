@@ -220,7 +220,7 @@ public protocol MiniMaxUsageHTTPClient: Sendable {
 public struct URLSessionMiniMaxUsageHTTPClient: MiniMaxUsageHTTPClient {
     public init() {}
     public func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await TokenPilotHTTPSession.shared.data(for: TokenPilotHTTPSession.bounded(request))
         guard let http = response as? HTTPURLResponse else { throw MiniMaxUsageError.invalidHTTPResponse }
         return (data, http)
     }
@@ -343,7 +343,7 @@ public protocol ZAIUsageHTTPClient: Sendable {
 public struct URLSessionZAIUsageHTTPClient: ZAIUsageHTTPClient {
     public init() {}
     public func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await TokenPilotHTTPSession.shared.data(for: TokenPilotHTTPSession.bounded(request))
         guard let http = response as? HTTPURLResponse else { throw MiniMaxUsageError.invalidHTTPResponse }
         return (data, http)
     }
@@ -463,7 +463,7 @@ public protocol OpenRouterHTTPClient: Sendable {
 public struct URLSessionOpenRouterHTTPClient: OpenRouterHTTPClient {
     public init() {}
     public func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await TokenPilotHTTPSession.shared.data(for: TokenPilotHTTPSession.bounded(request))
         guard let http = response as? HTTPURLResponse else { throw MiniMaxUsageError.invalidHTTPResponse }
         return (data, http)
     }

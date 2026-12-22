@@ -7,9 +7,9 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "docs" / "assets"
-OVERVIEW_DARK = ASSETS / "overview-dark.png"
-OVERVIEW_LIGHT = ASSETS / "overview-light.png"
-HISTORY_DARK = ASSETS / "history-dark.png"
+OVERVIEW_DARK = ASSETS / "ledger-board-dark.png"
+OVERVIEW_LIGHT = ASSETS / "ledger-board-light.png"
+INSPECTOR_DARK = ASSETS / "ledger-inspector-providers-dark.png"
 OUTPUT = ASSETS / "readme-screenshot.png"
 
 
@@ -82,15 +82,15 @@ def main() -> None:
     tdraw.text((64, 34), "TokenPilot", font=title_font, fill=(245, 247, 250, 255))
     tdraw.text(
         (236, 45),
-        "Zero-cookie macOS menu bar & CLI monitor for 12 AI coding agents",
+        "Local-first AI quota ledger for the macOS menu bar",
         font=sub_font,
         fill=(156, 166, 184, 255),
     )
 
     panels = [
-        ("OVERVIEW · DARK", OVERVIEW_DARK),
-        ("OVERVIEW · LIGHT", OVERVIEW_LIGHT),
-        ("HISTORY · 7D TRENDS", HISTORY_DARK),
+        ("BOARD · DARK", OVERVIEW_DARK),
+        ("BOARD · LIGHT", OVERVIEW_LIGHT),
+        ("PROVIDERS · INSPECTOR", INSPECTOR_DARK),
     ]
 
     card_w = 410

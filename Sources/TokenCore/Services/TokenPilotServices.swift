@@ -1516,8 +1516,18 @@ public final class MockDataService: Sendable {
 public final class UsageStore: @unchecked Sendable {
     private enum ProviderAdapterOutcome: Sendable {
         case cancelled
+        case timedOut
         case refreshed(ProviderRefreshResult, cancelledAfterwards: Bool)
     }
+
+    /// Upper bound for one provider adapter inside a refresh pass. A provider that has not answered
+    /// by then is cancelled and reported as an error; the rest of the pass still finishes.
+    /// Without it the task group waited for every member: one adapter whose network request did
+    /// not return (URLSession.shared defaults to a 60-second request timeout, and its resource
+    /// timeout is effectively unbounded) could hold the pass open while `refreshInProgress`
+    /// stayed true and later refreshes only queued themselves. See
+    /// docs/redesign-v2/04-freeze-investigation-and-fixes.md.
+    public static let adapterDeadlineSeconds: TimeInterval = 20
 
     public struct Result: Sendable {
         public var snapshots: [ProviderSnapshot]
@@ -1551,6 +1561,7 @@ public final class UsageStore: @unchecked Sendable {
     /// Lazy factory; invoked only after eligibility (enabled + selected + consent v1 + not sandboxed).
     private let makeExperimentalWeeklyService: (@Sendable () -> any XAIExperimentalWeeklyService)?
     private let executionCapability: XAIExecutionCapability
+    private let adapterDeadlineSeconds: TimeInterval
     private let lock = OSAllocatedUnfairLock()
     private var experimentalWeeklyService: (any XAIExperimentalWeeklyService)?
     private var refreshGeneration: UInt64 = 0
@@ -1561,10 +1572,12 @@ public final class UsageStore: @unchecked Sendable {
         refreshAdapters: [any ProviderRefreshAdapter]? = nil,
         pathResolver: DefaultPathResolver = DefaultPathResolver(),
         makeExperimentalWeeklyService: (@Sendable () -> any XAIExperimentalWeeklyService)? = nil,
-        executionCapability: XAIExecutionCapability = .current
+        executionCapability: XAIExecutionCapability = .current,
+        adapterDeadlineSeconds: TimeInterval = UsageStore.adapterDeadlineSeconds
     ) {
         self.makeExperimentalWeeklyService = makeExperimentalWeeklyService
         self.executionCapability = executionCapability
+        self.adapterDeadlineSeconds = max(adapterDeadlineSeconds, 0.05)
         if let refreshAdapters {
             self.refreshAdapters = refreshAdapters
         } else if let adapters {
@@ -1638,8 +1651,12 @@ public final class UsageStore: @unchecked Sendable {
                     if Task.isCancelled {
                         return (offset, .cancelled)
                     }
-                    let result = await adapter.refresh(settings: settings, now: observedAt)
-                    return (offset, .refreshed(result, cancelledAfterwards: Task.isCancelled))
+                    let timing = ProcessInfo.processInfo.environment["TOKENPILOT_TIMING"] == "1"
+                    let t0 = Date()
+                    if timing { FileHandle.standardError.write(Data("timing: adapter start \(adapter.provider.rawValue)\n".utf8)) }
+                    let outcome = await self.refreshAdapterWithDeadline(adapter, settings: settings, now: observedAt)
+                    if timing { FileHandle.standardError.write(Data("timing: adapter done \(adapter.provider.rawValue) \(String(format: "%.2f", Date().timeIntervalSince(t0)))s\n".utf8)) }
+                    return (offset, outcome)
                 }
             }
             for await completed in group {
@@ -1651,6 +1668,8 @@ public final class UsageStore: @unchecked Sendable {
             switch perAdapterResults[offset] {
             case .cancelled, .none:
                 capacityErrors.append(CapacityRefreshError(provider: adapter.provider, category: .cancelled, code: "refreshCancelled", redactedMessage: "Provider refresh cancelled."))
+            case .timedOut:
+                capacityErrors.append(CapacityRefreshError(provider: adapter.provider, category: .sourceUnavailable, code: "refreshTimeout", redactedMessage: "Provider refresh exceeded the time limit."))
             case .refreshed(let result, let cancelledAfterwards):
                 var snapshot = result.snapshot
                 snapshot.updatedAt = result.observedAt
@@ -1696,6 +1715,30 @@ public final class UsageStore: @unchecked Sendable {
             observedAt: observedAt,
             xaiOAuthResult: xaiOAuthResult
         )
+    }
+
+    /// Runs one adapter against a wall-clock deadline. Returns `.timedOut` when the deadline wins,
+    /// and cancels the losing task so a slow URLSession request or subprocess stops instead of
+    /// lingering for the rest of the pass.
+    private func refreshAdapterWithDeadline(
+        _ adapter: any ProviderRefreshAdapter,
+        settings: AppSettings,
+        now: Date
+    ) async -> ProviderAdapterOutcome {
+        let timeoutNanoseconds = UInt64(adapterDeadlineSeconds * 1_000_000_000)
+        return await withTaskGroup(of: ProviderAdapterOutcome?.self) { group in
+            group.addTask {
+                let result = await adapter.refresh(settings: settings, now: now)
+                return .refreshed(result, cancelledAfterwards: Task.isCancelled)
+            }
+            group.addTask {
+                try? await Task.sleep(nanoseconds: timeoutNanoseconds)
+                return nil
+            }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first ?? .timedOut
+        }
     }
 
     /// Invalidates the current generation and asks any constructed experimental weekly service to revoke.

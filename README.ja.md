@@ -13,7 +13,7 @@
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-CN.md)
 
-![TokenPilot ダーク/ライト概要画面および 7 日間履歴画面](docs/assets/readme-screenshot.png)
+![TokenPilot Ledger ボードのダーク/ライト画面とプロバイダー Inspector](docs/assets/readme-screenshot.png)
 
 ---
 
@@ -51,8 +51,8 @@ TokenPilot のニッチは、それらが一緒には提供しない組み合わ
 ## 主な画面と CLI
 
 - **Menu bar**: 選択した AI ごとの残りパーセントを 2 段の `NSStatusItem`（個別項目 / 統合項目）で表示。
-- **Overview**: ヒーローカード（残量・リセットカウントダウン・消費ペース）＋ クリックでフォーカス切替できる 2 列プロバイダベントグリッド＋クイックドック（`ミニ HUD` / `共有カード` / `要約コピー`）。
-- **History**: 7 日/月次/時間帯/5 時間ブロック推移、12 週間ヒートマップ、月末支出・キャッシュ節約予測、JSON/CSV 書き出し、X / Threads 用 PNG シェアカード。
+- **Ledger ボード (v2)**: タブを廃止した 1 列のポップオーバー。最上部に「いま最も厳しい上限」ヒーロー（残り %・リセットまで・経過時間ティック・枯渇予測(推定)）、プロバイダー一覧（行をクリックで全ウィンドウ・出典ラベル・今日の使用量・上限履歴スパークラインを展開）、今日のトークン/コスト。履歴・設定は別ウィンドウの Inspector に移しました。
+- **旧画面**: 予算・ヒートマップ・書き出し・シェアカード・statusline インストールなどは Inspector → 一般 → 「上級」からそのまま開けます。
 - **CLI**: `tokenpilot summary`、`tokenpilot statusline`、`tokenpilot blocks --watch`、`tokenpilot export --format json|csv`。
 
 ---

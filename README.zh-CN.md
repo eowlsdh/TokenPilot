@@ -13,7 +13,7 @@
 
 [English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md)
 
-![TokenPilot 深色/浅色概览与 7 天历史趋势界面](docs/assets/readme-screenshot.png)
+![TokenPilot Ledger 面板深色/浅色界面与供应商 Inspector](docs/assets/readme-screenshot.png)
 
 ---
 
@@ -51,8 +51,8 @@ TokenPilot 的定位是它们没有同时提供的组合：一个原生、zero-c
 ## 核心界面与功能
 
 - **菜单栏双行指标**：在菜单栏以独立或合并形式显示剩余百分比，支持宽度档位与迷你趋势条。
-- **Bento 概览**：主视觉 Hero 卡片（剩余额度、重置倒计时、消耗速率与预计耗尽时间）+ 可点击切换焦点的双列提供方 Bento 卡片 + 快捷栏（`迷你 HUD` / `分享卡片` / `复制摘要`）。
-- **历史统计与分享卡片**：7 天/月度/小时/5 小时区块趋势、12 周热力图、月底支出与缓存节省预测、模型/项目分布、JSON/CSV 导出以及隐私脱敏的 PNG 分享卡片。
+- **Ledger 面板 (v2)**：去掉标签页的单列弹窗。顶部「当前最紧张的限额」主卡（剩余 %、重置倒计时、窗口经过时间刻度、预计耗尽时间(估算)），提供方列表（点击行展开全部窗口、来源标签、今日用量与限额历史迷你折线），以及今日 token/费用条。历史与设置移至独立 Inspector 窗口。
+- **旧版界面**：预算、热力图、导出、分享卡片、statusline 安装等仍可在 Inspector → 通用 → 「高级」中打开。
 - **命令行工具**：`tokenpilot summary`、`tokenpilot statusline`、`tokenpilot blocks --watch`、`tokenpilot export --format json|csv`。
 
 ---

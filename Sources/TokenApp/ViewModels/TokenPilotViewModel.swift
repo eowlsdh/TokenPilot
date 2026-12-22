@@ -94,6 +94,15 @@ final class TokenPilotViewModel: ObservableObject {
     @Published private(set) var bridgeStateRevision: Int = 0
     var onOpenSettingsWindow: (() -> Void)?
     var onToggleFloatingHUD: (() -> Void)?
+    /// Opens the Ledger Inspector window on a given pane (popover links, context menu).
+    var onOpenLedgerInspector: ((LedgerInspectorTab) -> Void)?
+    /// Escape hatch to the pre-Ledger screens that have not been ported yet
+    /// (export, heatmap, budget, statusline installer, experimental options).
+    var onOpenLegacySettings: (() -> Void)?
+    var onOpenLegacyHistory: (() -> Void)?
+
+    /// Read-only clock for the Ledger board's countdowns; same tick the menu bar uses.
+    var menuBarNowForLedger: Date { menuBarNow }
     @Published var capacityAssessments: [CapacityAssessment] = []
     @Published var capacityPresentations: [CapacityPresentation] = []
     @Published var capacityEvidenceRecords: [CapacityEvidenceRecord] = []
@@ -1315,7 +1324,16 @@ final class TokenPilotViewModel: ObservableObject {
         let directories = LocalSourceFileWatcher.defaultWatchedDirectories(settings: settings)
         sourceFileWatcher.start(directories: directories) { [weak self] in
             Task { @MainActor [weak self] in
-                await self?.refresh(reason: .automaticTimer)
+                guard let self else { return }
+                // Agents write logs continuously while they work. Each relevant event used to start
+                // a full pass every 3 seconds (the watcher's own cooldown); a 15-second floor keeps
+                // the board fresh without turning every log line into a refresh + re-render storm.
+                guard WakeRefreshGate.shouldRefresh(
+                    lastRefreshFinishedAt: self.lastRefreshFinishedAt,
+                    now: Date(),
+                    minimumInterval: 15
+                ) else { return }
+                await self.refresh(reason: .automaticTimer)
             }
         }
     }
@@ -1324,9 +1342,14 @@ final class TokenPilotViewModel: ObservableObject {
 #if DEBUG
         guard !debugFixtureMode else { return }
 #endif
-        // MenuBarExtra can rebuild content during Settings ↔ Overview navigation.
-        // Keep this lifecycle hook lightweight; app-level timer/init/manual actions own provider refreshes.
+        // MenuBarExtra can rebuild content during Settings ↔ Overview navigation, so this hook
+        // stays cheap: it only reads the clock, and refreshes when the last completed pass is old
+        // enough to matter (20s) instead of showing yesterday's percentage until the next tick.
         menuBarNow = Date()
+        if !refreshInProgress,
+           WakeRefreshGate.shouldRefresh(lastRefreshFinishedAt: lastRefreshFinishedAt, now: menuBarNow, minimumInterval: 20) {
+            await refresh(reason: .manual)
+        }
         if reviewPromptService.shouldRequestReview(
             appVersion: currentAppVersion,
             hasConnectedData: hasHealthyConnectedUsageData,
