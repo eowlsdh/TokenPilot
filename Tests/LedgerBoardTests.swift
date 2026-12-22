@@ -459,7 +459,8 @@ final class LedgerBoardTests: XCTestCase {
     func testPrivacyCopyDisclosesOptInProbes() throws {
         let tools = ["Claude", "Codex", "Grok", "OpenCode Go", "Kiro"]
         for (language, consent, byDefault, never) in [
-            (TokenPilotLanguage.ko, "동의", "기본값", "읽지 않습니다"), (.en, "consent", "by default", "never read")
+            (TokenPilotLanguage.ko, "동의", "기본값", "읽지 않습니다"), (.en, "consent", "by default", "never read"),
+            (.ja, "同意", "初期設定", "読み取りません")
         ] {
             let optIn = LedgerL10n.text("privacy.optIn", language)
             for word in tools + [consent] { XCTAssertTrue(optIn.contains(word), "\(language): \(word)") }
@@ -566,9 +567,31 @@ final class LedgerBoardTests: XCTestCase {
         XCTAssertEqual(Set(LedgerL10n.ko.keys).symmetricDifference(LedgerL10n.en.keys), [])
     }
 
-    /// The same arguments are formatted into either language, so a `%@` facing a `%d` reads memory
-    /// that is not a string.
     func testKoreanAndEnglishTakeTheSameArguments() throws {
+        try assertComplete(LedgerL10n.ko, .ko)
+    }
+
+    func testJapaneseTableIsComplete() throws {
+        try assertComplete(LedgerL10n.ja, .ja)
+    }
+
+    /// A key nobody draws still costs a translation in every language.
+    func testEveryLedgerKeyIsUsed() throws {
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Sources")
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)?.allObjects as? [URL])
+            .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "LedgerText.swift" }
+        let code = try files.map { try String(contentsOf: $0, encoding: .utf8) }.joined()
+        for key in LedgerL10n.en.keys where !code.contains("\"\(key)\"") {
+            // "tab.\(rawValue)" and "privacy.\(item)" are put together where they are drawn.
+            let parts = key.split(separator: ".", maxSplits: 1).map(String.init)
+            XCTAssertTrue(code.contains("\"\(parts[0]).\\("), "\(key) is not used")
+            XCTAssertNotNil(code.range(of: "\"\(parts[1])\"|case [^:]*\\b\(parts[1])\\b", options: .regularExpression), "\(key) is not used")
+        }
+    }
+
+    /// The same arguments are formatted into every language, so a `%@` facing a `%d` reads memory
+    /// that is not a string.
+    private func assertComplete(_ table: [String: String], _ language: TokenPilotLanguage, line: UInt = #line) throws {
         let specifier = try NSRegularExpression(pattern: "%(?:([0-9]+)\\$)?[0-9.]*(?:l|ll)?([@dfsu%])")
         func arguments(_ text: String) -> [String] {
             var next = 0
@@ -581,8 +604,12 @@ final class LedgerBoardTests: XCTestCase {
             return found.sorted { $0.0 < $1.0 }.map(\.1)
         }
 
+        XCTAssertEqual(Set(table.keys).symmetricDifference(LedgerL10n.en.keys), [], line: line)
         for (key, english) in LedgerL10n.en {
-            XCTAssertEqual(arguments(LedgerL10n.ko[key] ?? ""), arguments(english), key)
+            let text = try XCTUnwrap(table[key], key, line: line)
+            XCTAssertFalse(text.trimmingCharacters(in: .whitespaces).isEmpty, key, line: line)
+            XCTAssertEqual(arguments(text), arguments(english), key, line: line)
+            XCTAssertEqual(LedgerL10n.text(key, language), text, key, line: line)
         }
     }
 }

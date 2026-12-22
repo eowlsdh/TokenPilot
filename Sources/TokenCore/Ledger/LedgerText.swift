@@ -2,8 +2,8 @@ import Foundation
 
 /// Strings for the Ledger shell. The old screens keep using the string catalog; these live here
 /// so the new popover does not depend on a 6,000-line catalog entry per label.
-/// Korean and English are authored; ja / zh-Hans / zh-Hant fall back to English for now
-/// (docs/redesign-v2/03-design-ledger.md, "남은 일").
+/// Korean and English are authored. Japanese follows the string catalog's terms and has not been read
+/// by a native speaker.
 public enum LedgerL10n {
     static func effective(_ language: TokenPilotLanguage) -> TokenPilotLanguage {
         switch language {
@@ -20,16 +20,14 @@ public enum LedgerL10n {
     }
 
     public static func text(_ key: String, _ language: TokenPilotLanguage) -> String {
-        let effective = effective(language)
-        switch effective {
-        case .ko:
-            return ko[key] ?? en[key] ?? key
-        case .en:
-            return en[key] ?? key
-        default:
-            // New shell strings exist in ko/en. Old token nouns ("Refresh", "Settings") fall
-            // through to the shared localizer so Japanese/Chinese readers still see their language.
-            return en[key] ?? TokenPilotLocalizer.localized(key, language: effective)
+        table(effective(language))[key] ?? en[key] ?? key
+    }
+
+    private static func table(_ language: TokenPilotLanguage) -> [String: String] {
+        switch language {
+        case .ko: return ko
+        case .ja: return ja
+        default: return en
         }
     }
 
@@ -43,8 +41,6 @@ public enum LedgerL10n {
         "hero.remaining": "%@ 남음",
         "hero.used": "%@ 사용",
         "hero.elapsed": "시간 %d%% 지남",
-        "board.providers": "공급자",
-        "board.today": "오늘",
         "board.history": "사용량",
         "board.settings": "설정",
         "board.refresh": "새로고침",
@@ -52,19 +48,14 @@ public enum LedgerL10n {
         "board.used": "사용",
         "board.tok": "토큰",
         "board.cache": "캐시",
-        "board.requests": "요청",
-        "board.cost": "비용",
         "board.noProviders": "아직 연결된 공급자가 없습니다",
         "board.noProvidersHint": "쓰고 있는 AI 도구의 기록 폴더를 고르거나 API 키를 저장하면 한도와 사용량이 여기에 나옵니다. 대화 내용은 저장하지 않습니다.",
         "board.checking": "사용량 기록을 찾는 중…",
         "board.openProviders": "공급자 설정 열기",
-        "board.otherWindows": "다른 값",
-        "board.legendElapsed": "세로 눈금 = 창 경과 시간",
         "board.expand": "자세히",
         "board.collapse": "접기",
         "board.noValue": "값 없음",
         "board.unusedHint": "리셋 %@ 전 · %2$d%% 남음. 쓸 수 있는 여유가 있습니다.",
-        "board.providerEmpty": "한도 정보 없음",
         "board.todayTokens": "오늘 %@ 토큰",
         "board.failed": "실패",
 
@@ -72,11 +63,9 @@ public enum LedgerL10n {
         "pace.exhausted": "소진됨 · %@ 후 리셋",
         "pace.exhaustedNoReset": "소진됨",
         "pace.runsOut": "이대로면 %@ 후 소진 (추정)",
-        "pace.tight": "리셋 직전 소진 위험 (추정)",
         "pace.holds": "리셋까지 유지 (추정)",
         "reset.in": "%@ 뒤 리셋",
         "reset.anyMoment": "곧 리셋",
-        "reset.none": "리셋 정보 없음",
 
         // Source badges
         "count.requests": "요청 %@회",
@@ -128,12 +117,7 @@ public enum LedgerL10n {
         // Inspector — providers
         "providers.enabled": "켜짐",
         "providers.disabled": "꺼짐",
-        "providers.status": "상태",
-        "providers.source": "소스",
-        "providers.actions": "작업",
-        "providers.apiKey": "API 키",
         "providers.apiKeySaved": "저장됨",
-        "providers.apiKeyMissing": "저장 안 됨",
         "providers.save": "저장",
         "providers.delete": "삭제",
         "providers.chooseFolder": "폴더 선택…",
@@ -164,12 +148,9 @@ public enum LedgerL10n {
         "alerts.reset": "리셋",
         "alerts.snoozed": "알림이 잠시 꺼져 있습니다",
         "alerts.resume": "알림 다시 켜기",
-        "alerts.snooze": "1시간 끄기",
         "alerts.hint": "한도가 설정한 비율에 닿거나 리셋될 때 알려줍니다. 같은 창에 같은 임계값은 한 번만 보냅니다.",
         "alerts.noProviders": "알림을 받을 한도가 아직 없습니다.",
         "alerts.channels": "알림 채널",
-        "pace.short.holds": "여유",
-        "pace.short.tight": "빠듯",
         "pace.short.risk": "소진 위험",
 
         // Inspector — menu bar
@@ -197,7 +178,6 @@ public enum LedgerL10n {
         "general.percentRemaining": "남은 비율",
         "general.percentUsed": "사용한 비율",
         "general.currency": "통화",
-        "general.backgroundNote": "메뉴바와 팝오버는 로컬 데이터만 읽습니다. 별도 DB·서버가 없습니다.",
         "general.advanced": "고급",
         "general.legacySettings": "고급 설정 열기",
         "general.legacyHistory": "기록·내보내기 열기",
@@ -215,12 +195,6 @@ public enum LedgerL10n {
         "privacy.sampleHint": "예시 값만 보여 주고 MOCK으로 표시합니다. 이력과 알림에는 들어가지 않습니다.",
         "privacy.version": "버전",
 
-        // Common
-        "common.on": "켜짐",
-        "common.off": "꺼짐",
-        "common.close": "닫기",
-        "common.copy": "복사",
-        "common.copied": "복사됨",
         "menubar.style.detailed": "자세히",
         "menubar.style.compact": "간단히",
         "menubar.style.metrics": "공급자별",
@@ -238,8 +212,6 @@ public enum LedgerL10n {
         "hero.remaining": "left in %@",
         "hero.used": "used of %@",
         "hero.elapsed": "%d%% of the time gone",
-        "board.providers": "Providers",
-        "board.today": "Today",
         "board.history": "Usage",
         "board.settings": "Settings",
         "board.refresh": "Refresh",
@@ -247,30 +219,23 @@ public enum LedgerL10n {
         "board.used": "used",
         "board.tok": "tokens",
         "board.cache": "cache",
-        "board.requests": "requests",
-        "board.cost": "cost",
         "board.noProviders": "No providers connected yet",
         "board.noProvidersHint": "Choose the folder your AI tool writes to, or save an API key, and its limits and usage show up here. Conversations are never stored.",
         "board.checking": "Looking for usage records…",
         "board.openProviders": "Open provider settings",
-        "board.otherWindows": "Other values",
-        "board.legendElapsed": "Tick = elapsed time in window",
         "board.expand": "Details",
         "board.collapse": "Collapse",
         "board.noValue": "No value",
         "board.unusedHint": "Resets in %@ · %2$d%% unused. Some of it is still there to use.",
-        "board.providerEmpty": "No limit information",
         "board.todayTokens": "%@ tokens today",
         "board.failed": "Failed",
 
         "pace.exhausted": "Exhausted · resets in %@",
         "pace.exhaustedNoReset": "Exhausted",
         "pace.runsOut": "At this pace, empty in %@ (est.)",
-        "pace.tight": "Projected to run out before reset (est.)",
         "pace.holds": "Holds until reset (est.)",
         "reset.in": "Resets in %@",
         "reset.anyMoment": "Resets any moment",
-        "reset.none": "No reset reported",
 
         "count.requests": "%@ requests",
         "count.tokens": "%@ tokens",
@@ -318,12 +283,7 @@ public enum LedgerL10n {
 
         "providers.enabled": "On",
         "providers.disabled": "Off",
-        "providers.status": "Status",
-        "providers.source": "Source",
-        "providers.actions": "Actions",
-        "providers.apiKey": "API key",
         "providers.apiKeySaved": "Saved",
-        "providers.apiKeyMissing": "Not saved",
         "providers.save": "Save",
         "providers.delete": "Delete",
         "providers.chooseFolder": "Choose folder…",
@@ -353,12 +313,9 @@ public enum LedgerL10n {
         "alerts.reset": "Reset",
         "alerts.snoozed": "Alerts are paused",
         "alerts.resume": "Resume alerts",
-        "alerts.snooze": "Pause 1 hour",
         "alerts.hint": "Tell me when a limit reaches a threshold or resets. The same threshold of the same window fires once.",
         "alerts.noProviders": "No limits to alert on yet.",
         "alerts.channels": "Channels",
-        "pace.short.holds": "Headroom",
-        "pace.short.tight": "Tight",
         "pace.short.risk": "At risk",
 
         "menubar.style": "Display",
@@ -384,7 +341,6 @@ public enum LedgerL10n {
         "general.percentRemaining": "Remaining",
         "general.percentUsed": "Used",
         "general.currency": "Currency",
-        "general.backgroundNote": "The menu bar and popover read local data only. No database, no server.",
         "general.advanced": "Advanced",
         "general.legacySettings": "Open advanced settings",
         "general.legacyHistory": "Open history & export",
@@ -401,11 +357,6 @@ public enum LedgerL10n {
         "privacy.sampleHint": "Example values only, marked MOCK. They never reach the history or the alerts.",
         "privacy.version": "Version",
 
-        "common.on": "On",
-        "common.off": "Off",
-        "common.close": "Close",
-        "common.copy": "Copy",
-        "common.copied": "Copied",
         "menubar.style.detailed": "Detailed",
         "menubar.style.compact": "Compact",
         "menubar.style.metrics": "Provider metrics",
@@ -416,5 +367,167 @@ public enum LedgerL10n {
         "menubar.trend.sparkline": "Sparkline",
         "menubar.trend.bar": "Bar",
         "menubar.trend.off": "Off",
+    ]
+
+    static let ja: [String: String] = [
+        "board.constrained": "最も厳しい上限",
+        "hero.remaining": "%@の残り",
+        "hero.used": "%@の使用量",
+        "hero.elapsed": "期間の%d%%が経過",
+        "board.history": "使用状況",
+        "board.settings": "設定",
+        "board.refresh": "更新",
+        "board.remaining": "残り",
+        "board.used": "使用済み",
+        "board.tok": "トークン",
+        "board.cache": "キャッシュ",
+        "board.noProviders": "接続されたプロバイダーはまだありません",
+        "board.noProvidersHint": "お使いの AI ツールの記録フォルダを選ぶか API キーを保存すると、上限と使用量がここに表示されます。会話の内容は保存しません。",
+        "board.checking": "使用記録を探しています…",
+        "board.openProviders": "プロバイダー設定を開く",
+        "board.expand": "詳細",
+        "board.collapse": "折りたたむ",
+        "board.noValue": "値なし",
+        "board.unusedHint": "リセットまで%1$@ · 残り %2$d%%。まだ使える余裕があります。",
+        "board.todayTokens": "今日 %@ トークン",
+        "board.failed": "失敗",
+
+        "pace.exhausted": "使い切りました · %@後にリセット",
+        "pace.exhaustedNoReset": "使い切りました",
+        "pace.runsOut": "このペースだと%@後になくなります（推定）",
+        "pace.holds": "リセットまで持ちます（推定）",
+        "reset.in": "%@後にリセット",
+        "reset.anyMoment": "まもなくリセット",
+
+        "count.requests": "リクエスト %@回",
+        "count.tokens": "%@ トークン",
+        "window.balance": "残高",
+        "window.session": "セッション",
+        "window.limit": "上限",
+        "window.credits": "クレジット",
+        "window.context": "コンテキスト",
+        "window.quota": "クォータ",
+        "window.plan": "プラン",
+
+        "source.provider": "プロバイダー報告",
+        "source.local": "ローカル活動",
+        "source.experimental": "実験的な接続",
+        "source.bridge": "ブリッジ",
+        "source.manual": "手動入力",
+        "source.estimate": "推定",
+        "source.sample": "サンプルデータ",
+        "source.none": "値なし",
+        "fresh.fresh": "最新",
+        "fresh.stale": "古い値",
+        "fresh.unavailable": "値なし",
+
+        "tab.usage": "使用状況",
+        "tab.providers": "プロバイダー",
+        "tab.alerts": "通知",
+        "tab.menuBar": "メニューバー",
+        "tab.general": "一般",
+        "tab.privacy": "プライバシー",
+
+        "usage.period.today": "今日",
+        "usage.period.7d": "過去7日間",
+        "usage.period.month": "今月",
+        "usage.tokens": "トークン",
+        "usage.cost": "コスト（推定）",
+        "usage.requests": "リクエスト",
+        "usage.byModel": "モデル別",
+        "usage.byProvider": "プロバイダー別",
+        "usage.empty": "この期間の使用記録はありません。",
+        "usage.input": "入力",
+        "usage.output": "出力",
+        "usage.cache": "キャッシュ",
+        "usage.coverage": "%@から記録しています。",
+        "usage.exportHint": "元のイベントはこの Mac にだけ保存されます。会話の内容やパスは書き出しません。",
+
+        "providers.enabled": "オン",
+        "providers.disabled": "オフ",
+        "providers.apiKeySaved": "保存済み",
+        "providers.save": "保存",
+        "providers.delete": "削除",
+        "providers.chooseFolder": "フォルダを選択…",
+        "providers.clearFolder": "クリア",
+        "providers.check": "接続を確認",
+        "providers.checkAll": "すべて確認",
+        "providers.hint": "各ツールがすでに残している使用量のメタデータだけを取り出します。プロンプトと応答は保存しません。",
+        "providers.keyPlaceholder": "API キーを貼り付け",
+        "providers.folder": "フォルダ",
+
+        "alerts.global": "通知を使う",
+        "alerts.macOS": "macOS の通知",
+        "alerts.permission": "macOS の通知許可",
+        "alerts.permission.request": "許可をリクエスト",
+        "alerts.permission.requestHint": "許可するまで macOS の通知は届きません。",
+        "alerts.permission.granted": "許可済み",
+        "alerts.permission.denied": "拒否",
+        "alerts.permission.deniedHint": "システム設定 → 通知 → TokenPilot で許可できます。",
+        "alerts.telegram": "Telegram",
+        "alerts.discord": "Discord",
+        "alerts.sendTest": "テストを送信",
+        "alerts.telegram.token": "ボットトークン",
+        "alerts.telegram.chatID": "チャット ID",
+        "alerts.telegram.findChatID": "チャット ID を探す",
+        "alerts.discord.webhook": "Webhook URL",
+        "alerts.thresholds": "しきい値",
+        "alerts.reset": "リセット",
+        "alerts.snoozed": "通知を一時停止しています",
+        "alerts.resume": "通知を再開",
+        "alerts.hint": "上限が設定した割合に達したとき、またはリセットされたときに知らせます。同じ期間の同じしきい値は一度だけ送ります。",
+        "alerts.noProviders": "通知の対象になる上限はまだありません。",
+        "alerts.channels": "通知先",
+        "pace.short.risk": "枯渇リスク",
+
+        "menubar.style": "表示形式",
+        "menubar.grouping": "配置",
+        "menubar.primary": "主な表示",
+        "menubar.width": "幅",
+        "menubar.trend": "推移の表示",
+        "menubar.hotkey": "グローバルショートカット",
+        "menubar.hotkey.keys": "キーの組み合わせ",
+        "menubar.preview": "プレビュー",
+        "menubar.showSecondary": "2つ目のプロバイダーを表示",
+        "menubar.metrics": "表示するプロバイダー",
+        "menubar.highestRisk": "最もリスクの高いプロバイダー",
+        "menubar.combined": "まとめる",
+        "menubar.separate": "分ける",
+
+        "general.language": "言語",
+        "general.language.system": "システムのデフォルト",
+        "general.launchAtLogin": "ログイン時に開く",
+        "general.refreshInterval": "更新間隔",
+        "general.refreshIntervalValue": "%d秒",
+        "general.percentDisplay": "割合の表示",
+        "general.percentRemaining": "残り",
+        "general.percentUsed": "使用済み",
+        "general.currency": "通貨",
+        "general.advanced": "詳細",
+        "general.legacySettings": "詳細設定を開く",
+        "general.legacyHistory": "履歴と書き出しを開く",
+        "general.legacyHint": "予算、ステータスラインの導入、実験的な機能、書き出し、ヒートマップは別のウインドウで開きます。",
+
+        "privacy.title": "何を読み、何を送らないか",
+        "privacy.reads": "読み取るもの: 各ツールがすでに残している使用量のメタデータ（トークン数、リクエスト数、時刻、モデル、上限の割合）と、保存している場合に限りローカルの上限履歴。",
+        "privacy.never": "プロンプトと応答の本文は取り出さず、保存もしません。ブラウザの Cookie とほかのアプリのキーチェーン項目は読み取りません。OAuth トークンと認証情報ファイルも、初期設定では読み取りません。",
+        "privacy.optIn": "例外: 同意してオンにした使用量の照会（Claude、Codex、Grok、OpenCode Go、Kiro）は、そのツールが保存したログイントークンまたはキーを読み取ります。そのプロバイダーに使用量やプランを問い合わせるためだけに使い、メモリにだけ保持します。",
+        "privacy.network": "ネットワーク: API キーを保存したプロバイダーの残高と使用量の照会、すべての接続を確認するときのステータスページ、オンにした使用量の照会、Codex の上限ヒント、通知（Telegram、Discord）だけです。初期設定では外部へのリクエストはありません。",
+        "privacy.telemetry": "アカウント、分析、テレメトリはありません。",
+        "privacy.dataFolder": "アプリのデータフォルダを開く",
+        "privacy.sample": "データソース未接続時にサンプルを表示",
+        "privacy.sampleHint": "例の値だけを表示し、MOCK と示します。履歴と通知には入りません。",
+        "privacy.version": "バージョン",
+
+        "menubar.style.detailed": "詳細",
+        "menubar.style.compact": "コンパクト",
+        "menubar.style.metrics": "プロバイダー別",
+        "menubar.style.icon": "アイコンのみ",
+        "menubar.width.full": "全体",
+        "menubar.width.standard": "標準",
+        "menubar.width.narrow": "狭い",
+        "menubar.trend.sparkline": "スパークライン",
+        "menubar.trend.bar": "バー",
+        "menubar.trend.off": "オフ",
     ]
 }
