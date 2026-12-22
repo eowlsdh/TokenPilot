@@ -2497,7 +2497,7 @@ final class TokenMonitorTests: XCTestCase {
         )
         XCTAssertTrue(
             sourceCollapsed.contains("Task { await self.model.refreshAfterPopoverOpen() }"),
-            "Popover onAppear should use refreshAfterPopoverOpen so view lifecycle work stays lightweight."
+            "Opening the popover should use refreshAfterPopoverOpen so it stays lightweight."
         )
 
         let popoverRefreshBody = try XCTUnwrap(

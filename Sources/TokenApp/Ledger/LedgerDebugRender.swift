@@ -36,7 +36,7 @@ enum LedgerDebugRenderer {
             written.append("ledger-board-\(appearance).png")
         }
         for tab in LedgerInspectorTab.allCases {
-            let view = LedgerInspectorView(model: model, initialTab: tab)
+            let view = LedgerInspectorView(model: model, selection: LedgerInspectorSelection(tab))
                 .environment(\.colorScheme, scheme)
                 .environment(\.ledgerHeadless, true)
             if write(view, name: "ledger-\(tab.rawValue)-\(appearance).png", directory: directory) {

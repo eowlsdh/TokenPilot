@@ -31,8 +31,16 @@ struct TokenMonitorApp: App {
     @NSApplicationDelegateAdaptor(TokenPilotAppDelegate.self) private var appDelegate
 
     var body: some Scene {
+        // SwiftUI wants a scene, and this is the only kind that opens nothing at launch. Its own
+        // ⌘, would open it, blank, so the command goes to the Inspector instead.
         Settings {
             EmptyView()
+        }
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { appDelegate.openLedgerInspector(.general) }
+                    .keyboardShortcut(",", modifiers: .command)
+            }
         }
     }
 }
@@ -810,6 +818,7 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
     private var registeredHotKeyPreset: GlobalShortcutPreset?
     private var settingsWindowController: NSWindowController?
     private var ledgerInspectorWindow: NSWindow?
+    private let inspectorSelection = LedgerInspectorSelection()
     private var legacyHistoryWindow: NSWindow?
     private var floatingHUDPanel: NSPanel?
     private static let hotKeySignature: OSType = 0x54504B50
@@ -943,9 +952,7 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
     private func configurePopover() {
         popover.behavior = .transient
         popover.contentSize = NSSize(width: LedgerMetrics.popoverWidth, height: LedgerMetrics.popoverHeight)
-        let root = LedgerRootView(model: model)
-            .onAppear { Task { await self.model.refreshAfterPopoverOpen() } }
-        popover.contentViewController = NSHostingController(rootView: root)
+        popover.contentViewController = NSHostingController(rootView: LedgerRootView(model: model))
     }
 
     private func configureStatusItem() {
@@ -1256,14 +1263,14 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// The v2 Inspector window: usage, providers, alerts, menu bar, general, privacy.
-    private func openLedgerInspector(_ initialTab: LedgerInspectorTab) {
-        let root = LedgerInspectorView(model: model, initialTab: initialTab)
+    func openLedgerInspector(_ tab: LedgerInspectorTab) {
+        inspectorSelection.open(tab)
         if let window = ledgerInspectorWindow {
-            window.contentViewController = NSHostingController(rootView: root)
             NSApp.activate(ignoringOtherApps: true)
             window.makeKeyAndOrderFront(nil)
             return
         }
+        let root = LedgerInspectorView(model: model, selection: inspectorSelection)
         let window = NSWindow(contentViewController: NSHostingController(rootView: root))
         window.title = "TokenPilot"
         window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
@@ -1381,6 +1388,8 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
             NSApp.activate()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
+            // Not `onAppear`: the popover keeps its view, so that only runs the first time.
+            Task { await self.model.refreshAfterPopoverOpen() }
         }
     }
 

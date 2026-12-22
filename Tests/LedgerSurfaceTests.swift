@@ -41,6 +41,28 @@ final class LedgerSurfaceTests: XCTestCase {
         XCTAssertTrue(history.contains("LedgerBanner(model: model)"))
     }
 
+    func testWindowsOpenDeterministically() throws {
+        let app = try source("TokenMonitorApp.swift")
+
+        // `onAppear` runs the first time a popover is shown and never again, so every later opening
+        // skipped the check and showed whatever the last timer had left.
+        XCTAssertTrue(
+            try block("func togglePopover(using button: NSStatusBarButton)", in: app)
+                .contains("Task { await self.model.refreshAfterPopoverOpen() }")
+        )
+        XCTAssertFalse(try block("private func configurePopover()", in: app).contains(".onAppear"))
+
+        // A new content controller resets the window to its smallest size and drops half-typed text.
+        let inspector = try block("func openLedgerInspector(_ tab: LedgerInspectorTab)", in: app)
+        XCTAssertTrue(inspector.contains("inspectorSelection.open(tab)"))
+        XCTAssertEqual(inspector.components(separatedBy: "NSHostingController(").count - 1, 1)
+        XCTAssertFalse(inspector.contains("window.contentViewController ="))
+
+        // Left alone, ⌘, opens the empty `Settings` scene that SwiftUI requires.
+        let scenes = try block("struct TokenMonitorApp: App", in: app)
+        XCTAssertTrue(try block("CommandGroup(replacing: .appSettings)", in: scenes).contains("openLedgerInspector(.general)"))
+    }
+
     /// ⌘R and ⌘, need a button to hang on. An empty one still draws its bezel: a grey pill in the
     /// middle of the board that refreshed when clicked.
     func testShortcutButtonsAreInvisible() throws {

@@ -2,17 +2,30 @@ import SwiftUI
 import AppKit
 import TokenCore
 
+/// Which page the Inspector shows. It lives outside the view so an open window can be sent to a page
+/// without being rebuilt, which would lose its size and anything half typed.
+@MainActor
+final class LedgerInspectorSelection: ObservableObject {
+    @Published var tab: LedgerInspectorTab
+
+    init(_ tab: LedgerInspectorTab = .usage) {
+        self.tab = tab
+    }
+
+    /// `.general` is what every "Settings" button asks for, and it returns to the settings page that
+    /// was open last. The other pages are asked for by name.
+    func open(_ requested: LedgerInspectorTab) {
+        if requested == .general, tab != .usage { return }
+        tab = requested
+    }
+}
+
 /// The separate, resizable window that now owns everything the popover used to cram into tabs:
 /// usage history, provider setup, alerts, menu bar options, general preferences and privacy.
 struct LedgerInspectorView: View {
     @ObservedObject var model: TokenPilotViewModel
-    @State private var tab: LedgerInspectorTab
+    @ObservedObject var selection: LedgerInspectorSelection
     @Environment(\.colorScheme) private var scheme
-
-    init(model: TokenPilotViewModel, initialTab: LedgerInspectorTab = .usage) {
-        self.model = model
-        _tab = State(initialValue: initialTab)
-    }
 
     @Environment(\.ledgerHeadless) private var headless
 
@@ -21,7 +34,7 @@ struct LedgerInspectorView: View {
     @ViewBuilder
     private var page: some View {
         Group {
-            switch tab {
+            switch selection.tab {
             case .usage: LedgerUsagePage(model: model)
             case .providers: LedgerProvidersPage(model: model)
             case .alerts: LedgerAlertsPage(model: model)
@@ -94,9 +107,9 @@ struct LedgerInspectorView: View {
     }
 
     private func sidebarItem(_ item: LedgerInspectorTab) -> some View {
-        let selected = tab == item
+        let selected = selection.tab == item
         return Button {
-            tab = item
+            selection.tab = item
         } label: {
             HStack(spacing: 8) {
                 Rectangle()
