@@ -9,7 +9,7 @@
 
 | ID | 목표 | 작업 | 완료 판정 |
 | --- | --- | --- | --- |
-| M1 | 기준선 초록, 갱신이 멈추지 않음, Claude 페이스 표시, 안내 메시지와 창 동작 복구 | 10 | G1 |
+| M1 | 기준선 초록, 갱신이 멈추지 않음, Claude 페이스 표시, 안내 메시지와 창 동작 복구 | 11 | G1 |
 | M2 | 보드가 사실만 말함(출처·페이스·컨텍스트·오류), 끊긴 버튼·권한·개인정보 문구 | 9 | G2 |
 | M3 | 첫 실행 안내, 디자인대로의 행, 5개 언어, 접근성 | 9 | G3 |
 | M4 | 새 UI 기준 문서와 남은 문구 정리 | 3 | G4 |
@@ -63,7 +63,7 @@
 ### M1-03 차단된 어댑터가 갱신을 붙잡지 못하게 · M
 - **목표**: 어댑터가 취소에 응답하지 않아도 데드라인에 갱신이 끝난다(F3).
 - **파일**: `Sources/TokenCore/Services/TokenPilotServices.swift`, `Tests/RefreshDeadlineTests.swift`
-- **접근**: `refreshAdapterWithDeadline`의 `withTaskGroup`을 비구조화 Task와 한 번만 재개되는 continuation의 경쟁으로 바꾼다. 타이머는 협조 스레드 풀이 막혀도 도는 디스패치 타이머를 쓴다. 바깥 취소는 `withTaskCancellationHandler`로 전달하고, 늦은 결과는 버린다.
+- **접근**: `refreshAdapterWithDeadline`의 `withTaskGroup`을 비구조화 Task와 한 번만 재개되는 continuation의 경쟁으로 바꾼다. 타이머도 Task로 둔다(디스패치 타이머로 바꿔도 재개할 스레드가 없으면 똑같이 못 돌아 이점이 없다. 풀 고갈은 M1-04·05가 막는다). 바깥 취소는 `withTaskCancellationHandler`로 전달하고, 늦은 결과는 버린다.
 - **수용 기준**: T(`RefreshDeadlineTests`)에 `testABlockedSynchronousAdapterDoesNotHoldTheRefresh`를 추가한다. 데드라인 0.3초에 3초 동기 차단 스텁을 넣고 경과 1.5초 미만, `refreshTimeout` 오류 존재, 다른 공급자 스냅샷 존재를 단언한다. 기존 3건도 통과.
 - **선행**: M1-01 · **위험**: 이 작업만 하면 갱신마다 차단 스레드가 쌓인다. M1-04를 바로 이어서 한다. 기존 취소 결과(`refreshCancelled`)의 의미를 유지한다.
 
@@ -116,6 +116,13 @@
 - **수용 기준**: T(`LedgerSurfaceTests/testWindowsOpenDeterministically`)로 세 배선을 단언한다. T(`TokenMonitorTests`) 실패 0.
 - **선행**: M1-08 · **위험**: **확인 필요** — 세 증상은 코드에서 추론했고 실기에서 보지 못했다. 실제 동작은 HG-001로 확인한다.
 
+### M1-11 Inspector에서 저장한 DeepSeek 키의 상태 표시 · S
+- **목표**: 새 설정에서 DeepSeek 키를 저장·삭제하면 표시와 삭제 버튼이 바로 바뀐다.
+- **파일**: `Sources/TokenApp/ViewModels/TokenPilotViewModel.swift`, `Tests/LedgerSurfaceTests.swift`
+- **접근**: M1-03 보안 점검 중 발견했다. Inspector가 부르는 `saveAPIKey(for:)`·`deleteAPIKey(for:)`는 DeepSeek에서 `default: break`라 저장 표시를 갱신하지 않는다. DeepSeek이면 기존 `saveDeepSeekAPIKey()`·`deleteDeepSeekAPIKey()`로 넘긴다.
+- **수용 기준**: T(`LedgerSurfaceTests/testDeepSeekKeysTakeTheirOwnPath`). 두 함수 본문이 DeepSeek을 전용 함수로 넘기는지 단언한다.
+- **선행**: M1-08 · **위험**: 실제 저장은 키체인이 필요해 HG-001 5번에서 확인한다.
+
 ### G1 — M1 완료 판정
 ```bash
 swift build --build-system native -Xswiftc -warnings-as-errors
@@ -131,7 +138,7 @@ D="$(mktemp -d)"; B="$(swift build --build-system native --show-bin-path)/TokenM
 "$B" --render-ledger "$D" && "$B" --render-ledger "$D" --light && ls "$D" | wc -l   # 16
 gitleaks dir . --redact --no-banner                    # 0건
 ```
-모두 exit 0이면 M1은 코드 완료다. 실기 확인(HG-001)은 별도이며, 거기서 나온 버그는 M1-11부터 번호를 붙여 M2보다 먼저 처리한다.
+모두 exit 0이면 M1은 코드 완료다. 실기 확인(HG-001)은 별도이며, 거기서 나온 버그는 M1-12부터 번호를 붙여 M2보다 먼저 처리한다.
 
 ---
 
@@ -309,7 +316,7 @@ HG-010~013은 M1-01에서 `docs/HUMAN_GATES.md`로 옮겼다. 정본은 그 표�
 
 ### HG-001 실기 확인표 (지금 해도 된다)
 
-`make bundle` 뒤 앱을 열어 확인하고, 실패한 번호만 STATUS에 적으면 M1-11부터 작업이 된다.
+`make bundle` 뒤 앱을 열어 확인하고, 실패한 번호만 STATUS에 적으면 M1-12부터 작업이 된다.
 
 1. 팝오버가 열리고 보드 스크롤과 행 펼침이 된다.
 2. 닫았다가 20초 넘게 지나 다시 열면 갱신된다(M1-10).

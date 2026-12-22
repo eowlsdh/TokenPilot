@@ -19,6 +19,21 @@ final class RefreshDeadlineTests: XCTestCase {
         }
     }
 
+    /// Never looks at cancellation, like `SecItemCopyMatching` waiting on a keychain prompt.
+    private struct BlockedRefreshAdapter: ProviderRefreshAdapter {
+        let provider: Provider
+        let seconds: Double
+
+        func refresh(settings: AppSettings, now: Date) async -> ProviderRefreshResult {
+            Self.block(seconds)
+            return ProviderRefreshResult(snapshot: ProviderSnapshot(provider: provider, updatedAt: now), observedAt: now)
+        }
+
+        private static func block(_ seconds: Double) {
+            usleep(useconds_t(seconds * 1_000_000))
+        }
+    }
+
     private struct InstantRefreshAdapter: ProviderRefreshAdapter {
         let provider: Provider
 
@@ -47,6 +62,43 @@ final class RefreshDeadlineTests: XCTestCase {
             result.capacityErrors.contains { $0.provider == .claude && $0.code == "refreshTimeout" },
             "The timed-out provider is reported as an error instead of silently vanishing"
         )
+    }
+
+    /// The case above stops when it is cancelled. A keychain prompt nobody answers does not, and a
+    /// task group waits for every child before it returns, so the deadline alone held the pass open
+    /// for as long as the prompt stayed up.
+    func testABlockedSynchronousAdapterDoesNotHoldTheRefresh() async {
+        let store = UsageStore(
+            refreshAdapters: [
+                BlockedRefreshAdapter(provider: .claude, seconds: 3),
+                InstantRefreshAdapter(provider: .codex)
+            ],
+            adapterDeadlineSeconds: 0.3
+        )
+        let started = Date()
+        let result = await store.refresh(settings: AppSettings())
+        let elapsed = Date().timeIntervalSince(started)
+
+        XCTAssertLessThan(elapsed, 1.5, "a call that ignores cancellation must not outlive the deadline")
+        XCTAssertTrue(result.snapshots.contains { $0.provider == .codex }, "Healthy providers still report")
+        XCTAssertTrue(result.capacityErrors.contains { $0.provider == .claude && $0.code == "refreshTimeout" })
+    }
+
+    /// Cancelling the pass reaches the adapter but must not count as its deadline: "too slow" would be
+    /// a wrong thing to say about a provider nobody waited for.
+    func testCancellingTheRefreshIsNotReportedAsATimeout() async {
+        let store = UsageStore(
+            refreshAdapters: [HangingRefreshAdapter(provider: .claude, delay: 30_000_000_000)],
+            adapterDeadlineSeconds: 10
+        )
+        let refresh = Task { await store.refresh(settings: AppSettings()) }
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        let started = Date()
+        refresh.cancel()
+        let codes = await refresh.value.capacityErrors.map(\.code)
+
+        XCTAssertLessThan(Date().timeIntervalSince(started), 2)
+        XCTAssertEqual(codes, ["refreshCancelled"])
     }
 
     func testBoundedRequestTimeoutNeverInheritsTheSixtySecondDefault() {

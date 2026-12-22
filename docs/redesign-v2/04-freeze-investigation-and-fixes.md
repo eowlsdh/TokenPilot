@@ -55,7 +55,9 @@ DeepSeek 잔액, MiniMax, ProviderStatus 등). `URLRequest(url:)`의 기본 타�
    - `bounded(_:)`로 `URLRequest` 기본 60초를 10초로 낮춘다.
    - `URLSession.shared`를 쓰던 9개 클라이언트를 모두 이 세션으로 교체.
 2. **어댑터별 20초 데드라인** (`UsageStore.refresh`)
-   - 어댑터 task와 타이머 task를 경쟁시켜, 20초가 지나면 `cancelAll()` 후 `.timedOut`으로 기록.
+   - 어댑터 task와 타이머 task를 경쟁시켜, 20초가 지나면 어댑터에 취소를 요청하고 끝나기를
+     기다리지 않은 채 `.timedOut`으로 기록한다. 처음에는 `withTaskGroup`이라 취소에 응답하지 않는
+     호출(키체인 승인 대기)을 끝까지 기다렸다. 2026-12-22 M1-03에서 비구조화 task로 바꿨다.
    - 해당 provider는 `refreshTimeout` capacity error로 보고되고, 나머지 provider는 정상 반환.
    - 테스트용으로 `adapterDeadlineSeconds`를 주입할 수 있게 했다(기본 20초).
 3. **파일 감시 refresh 하한 15초** — `WakeRefreshGate.shouldRefresh(..., minimumInterval: 15)`로

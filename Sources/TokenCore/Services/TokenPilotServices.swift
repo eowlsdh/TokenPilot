@@ -1520,6 +1520,24 @@ public final class UsageStore: @unchecked Sendable {
         case refreshed(ProviderRefreshResult, cancelledAfterwards: Bool)
     }
 
+    /// Hands the first outcome to the waiting refresh and drops the rest. A continuation may be
+    /// resumed only once, and an adapter that missed its deadline can still answer later.
+    private final class AdapterRace: Sendable {
+        private let waiting: OSAllocatedUnfairLock<CheckedContinuation<ProviderAdapterOutcome, Never>?>
+
+        init(_ continuation: CheckedContinuation<ProviderAdapterOutcome, Never>) {
+            waiting = OSAllocatedUnfairLock(initialState: continuation)
+        }
+
+        func finish(_ outcome: ProviderAdapterOutcome) {
+            let continuation = waiting.withLock { waiting in
+                defer { waiting = nil }
+                return waiting
+            }
+            continuation?.resume(returning: outcome)
+        }
+    }
+
     /// Upper bound for one provider adapter inside a refresh pass. A provider that has not answered
     /// by then is cancelled and reported as an error; the rest of the pass still finishes.
     /// Without it the task group waited for every member: one adapter whose network request did
@@ -1717,27 +1735,42 @@ public final class UsageStore: @unchecked Sendable {
         )
     }
 
-    /// Runs one adapter against a wall-clock deadline. Returns `.timedOut` when the deadline wins,
-    /// and cancels the losing task so a slow URLSession request or subprocess stops instead of
-    /// lingering for the rest of the pass.
+    /// Runs one adapter against a wall-clock deadline. Returns `.timedOut` when the deadline wins and
+    /// asks the losing adapter to stop, so a slow URLSession request or subprocess does not linger.
+    ///
+    /// Asking is all that can be done: `SecItemCopyMatching` waiting on a keychain prompt never looks
+    /// at cancellation. The two sides are therefore unstructured tasks. A task group would wait for
+    /// the blocked one before returning, and the deadline would bound nothing.
     private func refreshAdapterWithDeadline(
         _ adapter: any ProviderRefreshAdapter,
         settings: AppSettings,
         now: Date
     ) async -> ProviderAdapterOutcome {
         let timeoutNanoseconds = UInt64(adapterDeadlineSeconds * 1_000_000_000)
-        return await withTaskGroup(of: ProviderAdapterOutcome?.self) { group in
-            group.addTask {
-                let result = await adapter.refresh(settings: settings, now: now)
-                return .refreshed(result, cancelledAfterwards: Task.isCancelled)
+        let work = Task { () -> ProviderAdapterOutcome in
+            let result = await adapter.refresh(settings: settings, now: now)
+            return .refreshed(result, cancelledAfterwards: Task.isCancelled)
+        }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let race = AdapterRace(continuation)
+                let deadline = Task {
+                    do {
+                        try await Task.sleep(nanoseconds: timeoutNanoseconds)
+                    } catch {
+                        return
+                    }
+                    race.finish(.timedOut)
+                    work.cancel()
+                }
+                Task {
+                    race.finish(await work.value)
+                    deadline.cancel()
+                }
             }
-            group.addTask {
-                try? await Task.sleep(nanoseconds: timeoutNanoseconds)
-                return nil
-            }
-            let first = await group.next() ?? nil
-            group.cancelAll()
-            return first ?? .timedOut
+        } onCancel: {
+            // The deadline keeps running, so a cancelled pass is still bounded by it.
+            work.cancel()
         }
     }
 
