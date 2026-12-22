@@ -9,11 +9,13 @@
 >
 > TokenPilot は OpenAI、Anthropic、Google、DeepSeek、xAI、opencode、AWS/Kiro と提携しておらず、公式認証製品でもありません。
 
-**動作要件: macOS 15.0 以降**（macOS 26+ ではネイティブ Liquid Glass に対応）。
+**動作要件: macOS 15.0 以降**。
 
 [English](README.md) · [한국어](README.ko.md) · [简体中文](README.zh-CN.md)
 
-![TokenPilot Ledger ボードのダーク/ライト画面とプロバイダー Inspector](docs/assets/readme-screenshot.png)
+![TokenPilot Ledger ボードのダーク/ライト画面と Inspector のプロバイダーページ、サンプルデータ](docs/assets/readme-screenshot.png)
+
+<sub>実際のアカウントではなくサンプルデータです。アプリの日本語は機械翻訳で、ネイティブによる確認は受けていません。</sub>
 
 ---
 
@@ -40,7 +42,7 @@ brew install --cask eowlsdh/tap/tokenpilot
 
 TokenPilot は全プロバイダーを集めるダッシュボードではなく、狭く明確なツールです。
 
-- **構造としてローカル優先。** 既定では各ツールがすでに書き出す使用量メタデータと、ユーザーが明示的に有効化した公式 API だけを読みます。ブラウザ Cookie は読みません。プロンプト本文・レスポンス本文は抽出・保存・表示・エクスポートしません。別途、既定 OFF の実験的 OAuth プローブだけが、明示的な同意後にプロバイダーの認証情報ファイルを読みます。
+- **構造としてローカル優先。** 既定では各ツールがすでに書き出す使用量メタデータと、ユーザーが明示的に有効化した公式 API だけを読みます。ブラウザ Cookie は読みません。プロンプト本文・レスポンス本文は抽出・保存・表示・エクスポートしません。既定 OFF の[使用量の照会](docs/PRIVACY.md#opt-in-usage-lookups)だけが、明示的な同意後に、そのツールが保存したトークンまたはキーを読みます。
 - **ラベルを混ぜない。** プロバイダーが報告したクォータ、ローカル活動、手動入力、推定値は別物として表示します。ローカル活動を公式の残量として提示しません。
 - **プロバイダー数より検証済みの範囲。** ここにある 12 個のアダプターはテストで end-to-end に検証している範囲です。CodexBar は 100 以上のプロバイダーと macOS 14+ に対応し、ccusage と codeburn は成熟したクロスプラットフォーム CLI です。網羅性や Windows/Linux を優先するなら、それらを使ってください。
 
@@ -51,15 +53,17 @@ TokenPilot のニッチは、それらが一緒には提供しない組み合わ
 ## 主な画面と CLI
 
 - **Menu bar**: 選択した AI ごとの残りパーセントを 2 段の `NSStatusItem`（個別項目 / 統合項目）で表示。
-- **Ledger ボード (v2)**: タブを廃止した 1 列のポップオーバー。最上部に「いま最も厳しい上限」ヒーロー（残り %・リセットまで・経過時間ティック・枯渇予測(推定)）、プロバイダー一覧（行をクリックで全ウィンドウ・出典ラベル・今日の使用量・上限履歴スパークラインを展開）、今日のトークン/コスト。履歴・設定は別ウィンドウの Inspector に移しました。
-- **旧画面**: 予算・ヒートマップ・書き出し・シェアカード・statusline インストールなどは Inspector → 一般 → 「上級」からそのまま開けます。
+- **Ledger ボード**: タブのない 1 列のポップオーバー。最上部に最も厳しい上限（残り %、リセットまでの時間、期間の経過、リセットまで持つかどうか（推定））、その下にプロバイダーが 1 行ずつ並び、最も厳しい期間を 2 つ横に表示します。行をクリックすると、ほかの期間、出典、今日の使用量、上限の履歴が開きます。
+- **Inspector ウインドウ**: 使用状況、プロバイダー、通知、メニューバー、一般、プライバシー。
+- **フローティング HUD**: 常に手前に表示する小さなパネル。メニューバー項目を右クリックして表示します。
+- **詳細ウインドウ**: 予算、statusline の導入、実験的な機能、書き出し、ヒートマップ、シェアカードは Inspector → 一般 →「詳細」から別ウインドウで開きます。
 - **CLI**: `tokenpilot summary`、`tokenpilot statusline`、`tokenpilot blocks --watch`、`tokenpilot export --format json|csv`。
 
 ---
 
 ## Provider 対応とプライバシー境界
 
-TokenPilot は **使用量メタデータ** のみを扱い、プロンプト本文・レスポンス本文は抽出・保存・表示・エクスポートせず、ブラウザ Cookie と任意の Keychain 項目は読みません。Provider auth 素材は既定では収集せず、唯一の例外は既定 OFF の EXPERIMENTAL/UNOFFICIAL Grok OAuth 週間機能です。
+TokenPilot は **使用量メタデータ** のみを扱い、プロンプト本文・レスポンス本文は抽出・保存・表示・エクスポートせず、ブラウザ Cookie と任意の Keychain 項目は読みません。Provider auth 素材は既定では読みません。例外は、同意してオンにする Claude、Codex、Grok、OpenCode Go、Kiro の使用量の照会です。そのツールが保存したトークンまたはキーをそのプロバイダーにだけ送り、メモリにだけ保持します。項目ごとの内容は [docs/PRIVACY.md](docs/PRIVACY.md#opt-in-usage-lookups) にあります。
 
 - **Claude Code**: Statusline JSON とローカル JSONL fallback。
 - **Codex**: 明示的 ON の Limit Hints Connector、手動 `/status` 推定、ローカル JSONL。

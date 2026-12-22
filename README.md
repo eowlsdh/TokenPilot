@@ -10,11 +10,13 @@
 >
 > TokenPilot is not affiliated with OpenAI, Anthropic, Google, DeepSeek, xAI, opencode, or AWS/Kiro. The TokenPilot name and logo belong to this project; the MIT licence does not grant permission to use the name.
 
-**Requires macOS 15.0 or later.** Native Liquid Glass is used on macOS 26+. Earlier macOS versions are not supported.
+**Requires macOS 15.0 or later.** Earlier macOS versions are not supported.
 
 [한국어 README](README.ko.md) · [日本語 README](README.ja.md) · [简体中文 README](README.zh-CN.md)
 
-![TokenPilot Ledger board in dark and light, and the Providers inspector](docs/assets/readme-screenshot.png)
+![TokenPilot's Ledger board in dark and light, and the Providers page of the Inspector, with sample data](docs/assets/readme-screenshot.png)
+
+<sub>Sample data, not a real account.</sub>
 
 ---
 
@@ -55,13 +57,13 @@ This installs both **`TokenPilot.app`** and the bundled **`tokenpilot`** CLI (`t
 
 ## Why TokenPilot?
 
-AI coding assistants hide quotas in different places. TokenPilot brings them into a native macOS menu bar strip (`CODEX 77% · CLAUDE 42%`), an at-a-glance Bento popover, an always-on-top Floating HUD (`⌘⇧M`), a `⌘K` command palette, and a terminal CLI — **with zero third-party packages and zero browser-cookie scraping**.
+AI coding assistants hide quotas in different places. TokenPilot brings them into a native macOS menu bar strip (`CODEX 77% · CLAUDE 42%`), a one-column popover that puts the tightest limit first, an Inspector window for usage and settings, an always-on-top Floating HUD, and a terminal CLI — **with zero third-party packages and zero browser-cookie scraping**.
 
 ### Scope, not a scoreboard
 
 TokenPilot is deliberately narrower than an all-provider dashboard:
 
-- **Local-first by construction.** By default it reads only usage metadata the tools already write, plus official APIs you explicitly enable. It never reads browser cookies and never extracts, stores, displays, logs, or exports prompt or response text; the separate default-off experimental OAuth probes can read a provider credential file only after explicit consent.
+- **Local-first by construction.** By default it reads only usage metadata the tools already write, plus official APIs you explicitly enable. It never reads browser cookies and never extracts, stores, displays, logs, or exports prompt or response text; the default-off [usage lookups](docs/PRIVACY.md#opt-in-usage-lookups) can read a token or key that a provider's own tool saved, only after explicit consent.
 - **Honest labels.** Provider-reported quota, local activity, manual values, and estimates are shown as different things. Local activity is never presented as official remaining quota.
 - **Tested surface over raw provider count.** The 12 adapters here are covered end to end by the test suite. CodexBar covers 100+ providers and macOS 14+; ccusage and codeburn are mature cross-platform CLIs. If breadth or Windows/Linux is your priority, use them.
 
@@ -74,9 +76,10 @@ TokenPilot's niche is the combination they do not offer: a native, zero-cookie m
 | Surface | What it gives you |
 |---|---|
 | **Menu bar** | Two-row `NSStatusItem` provider/percentage blocks — keep providers as **Separate items** or combine into one **Combined item**, with configurable width (`Full` / `Standard` / `Narrow`) and mini trend bar. |
-| **Popover — Ledger board** | One column, no tabs. A "most constrained right now" hero (remaining %, reset countdown, elapsed-time tick, projected-empty estimate), the provider ledger (click a row to expand every window, its source label, today's tokens and the limit-history sparkline), and today's token / cost strip. |
-| **Inspector window** | Usage (period, models, providers), Providers (toggles, source folders, API keys, connection check), Alerts (channels, thresholds), Menu Bar (style, grouping, width, trend, shortcut), General, Privacy. |
-| **Floating HUD / legacy screens** | Still available. `Inspector → General → Advanced` opens the classic settings and history/export screens (budget, heatmap, share card, statusline installer, experimental options) until they are ported to Ledger. |
+| **Popover — Ledger board** | One column, no tabs. The tightest limit on top (percentage left, reset, how much of the window has passed, and an estimate of whether it lasts), then one row per provider with its two tightest windows side by side, and today's tokens and cost. Click a row for its other windows, the source label, today's tokens and the limit history. |
+| **Inspector window** | Usage (period, models, providers), Providers (on/off, source folders, API keys, connection check), Alerts (channels, thresholds), Menu Bar (style, grouping, width, trend, shortcut), General, Privacy. |
+| **Floating HUD** | A small always-on-top panel. Right-click the menu bar item → **Show Floating HUD**. |
+| **Advanced windows** | `Inspector → General → Advanced` opens the full settings and the history window: budget, statusline installer, experimental options, export, heatmap and share card. |
 
 ---
 
@@ -111,7 +114,7 @@ tokenpilot export --format csv --period today --out usage.csv
 
 ## Supported Providers & Trust Boundaries
 
-TokenPilot reads **usage metadata** from local files and explicitly configured sources. It does **not** read browser cookies, and it never extracts, stores, displays, logs, or exports prompt or response text. Provider auth material is not collected by default; the only exception is the separate default-off EXPERIMENTAL/UNOFFICIAL Grok OAuth weekly feature described below.
+TokenPilot reads **usage metadata** from local files and explicitly configured sources. It does **not** read browser cookies, and it never extracts, stores, displays, logs, or exports prompt or response text. Provider auth material is not read by default. The exceptions are the opt-in usage lookups for Claude, Codex, Grok, OpenCode Go and Kiro: each is off until you give explicit consent, sends the token or key that provider's own tool saved only to that provider, and keeps it in memory. What each one reads is listed in [docs/PRIVACY.md](docs/PRIVACY.md#opt-in-usage-lookups).
 
 | Provider | Data Source | Trust Level |
 |---|---|---|
@@ -130,7 +133,7 @@ TokenPilot reads **usage metadata** from local files and explicitly configured s
 
 The Gemini-facing provider slot defaults to **Antigravity CLI**:
 
-1. Open **Settings → Setup Guide → Connect Antigravity CLI**.
+1. Open **Inspector → General → Open advanced settings**, then **Settings → Setup Guide → Connect Antigravity CLI**.
 2. Run the generated bridge script once; it registers Antigravity's `statusLine` command.
 3. Restart or re-open Antigravity CLI, run any prompt, then verify:
    ```text
@@ -147,7 +150,7 @@ A **separate** default-off **EXPERIMENTAL / UNOFFICIAL** OAuth weekly feature ma
 
 ### Provider diagnostics
 
-First-run setup is centered in **Settings → Provider Diagnostics**, showing per-provider status, confidence, last-checked time, and next action without exposing raw paths, prompts, responses, or secrets.
+**Inspector → Providers** turns providers on and off, picks their folders, and checks the connection. The full settings window has the details in **Settings → Provider Diagnostics**: per-provider status, confidence, last-checked time, and next action, without exposing raw paths, prompts, responses, or secrets.
 
 ---
 
@@ -157,7 +160,7 @@ TokenPilot is positioned as a **local-first AI coding usage meter for the macOS 
 
 - **No cloud dashboard**: usage stays on-device.
 - **No account required**: no TokenPilot account or provider login flow.
-- **No provider token collection**: secrets (DeepSeek balance / MiniMax / Z.ai / OpenRouter / Telegram / Discord) are stored in TokenPilot's Keychain only when explicitly configured and are never shown or exported. Grok local context never reads auth material.
+- **No provider token collection**: secrets (DeepSeek balance / MiniMax / Z.ai / OpenRouter / Telegram / Discord) are stored in TokenPilot's Keychain only when explicitly configured and are never shown or exported. Opt-in usage lookups hold a tool's saved token in memory only. Grok local context never reads auth material.
 - **Honest confidence labels**: official, local, manual, estimated, experimental, and limit-hint sources are visibly distinct.
 - **Release artifacts**: `make bundle` produces `build/TokenPilot.app` and `build/TokenPilot.zip`.
 
@@ -174,7 +177,7 @@ Release copy must stay evidence-bound: do not claim notarization, App Store avai
 | User-entered Codex / DeepSeek values | Exported secrets or webhooks |
 | User-saved Keychain API keys (`TokenPilot` item) | Other apps' Keychain items |
 | Grok numeric local context (`~/.grok/sessions/**/signals.json`) | Grok prompts/responses or `auth.json` on local-context path |
-| Read-only local DBs (`opencode.db`, Kiro sessions) | Persisted Grok OAuth tokens (experimental path is memory-only after consent) |
+| Read-only local DBs (`opencode.db`, Kiro sessions) | Persisted OAuth tokens (opt-in usage lookups are memory-only after consent) |
 
 See [docs/PRIVACY.md](docs/PRIVACY.md) and [SECURITY.md](SECURITY.md) for full details.
 
@@ -184,7 +187,7 @@ See [docs/PRIVACY.md](docs/PRIVACY.md) and [SECURITY.md](SECURITY.md) for full d
 
 ```text
 Sources/
-├── TokenApp/      # SwiftUI views (Bento Overview, History charts, Settings, Floating HUD, ⌘K Palette, Share Card)
+├── TokenApp/      # SwiftUI app (Ledger board and Inspector, advanced settings and history windows, Floating HUD)
 └── TokenCore/     # Adapters, aggregation, forecasts, Keychain, CLI, redaction, 5-locale localization
 Tests/             # Unit, integration, UI-contract, contrast, Liquid Glass, and security-posture suites
 Packaging/         # Homebrew Cask template & release automation scripts
@@ -205,6 +208,8 @@ make verify         # strict build + tests + release app bundle smoke
 | 日本語 | ✅ Supported |
 | 简体中文 | ✅ Supported |
 | 繁體中文 | ✅ Supported |
+
+Japanese and Chinese are machine-translated and have not been reviewed by a native speaker. Corrections are welcome.
 
 ## Contributing & License
 

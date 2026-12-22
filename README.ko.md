@@ -9,13 +9,15 @@
 >
 > TokenPilot은 OpenAI, Anthropic, Google, DeepSeek, xAI, opencode, AWS/Kiro와 제휴하거나 공식 인증을 받은 제품이 아닙니다. TokenPilot 이름과 로고는 이 프로젝트의 것이며 MIT 라이선스는 이름의 사용을 허락하지 않습니다.
 
-- **요구 사양**: **macOS 15.0 이상** (macOS 26+ 네이티브 Liquid Glass 지원)
+- **요구 사양**: **macOS 15.0 이상**
 - **앱 / CLI 타깃**: `TokenPilot.app` / `TokenMonitor` (`tokenpilot` CLI)
 - **번들 산출물**: `build/TokenPilot.app`, `build/TokenPilot.zip`
 
 [English](README.md) · [日本語](README.ja.md) · [简体中文](README.zh-CN.md)
 
-![TokenPilot Ledger 보드 다크/라이트 화면과 공급자 Inspector](docs/assets/readme-screenshot.png)
+![TokenPilot Ledger 보드의 다크·라이트 화면과 Inspector의 공급자 페이지, 샘플 데이터](docs/assets/readme-screenshot.png)
+
+<sub>실제 계정이 아닌 샘플 데이터입니다. 앱은 한국어를 지원합니다.</sub>
 
 ---
 
@@ -54,7 +56,7 @@ brew install --cask eowlsdh/tap/tokenpilot
 
 TokenPilot은 모든 provider를 모으는 대시보드가 아니라, 좁고 명확한 도구입니다.
 
-- **구조적으로 로컬 우선.** 기본적으로 각 도구가 이미 남기는 사용량 메타데이터와, 사용자가 명시적으로 켠 공식 API만 읽습니다. 브라우저 쿠키는 읽지 않으며, 프롬프트/응답 본문은 추출·저장·표시·내보내기하지 않습니다. 별도로 기본 OFF인 실험적 OAuth 프로브만 명시적 동의 후 provider 자격 증명 파일을 읽습니다.
+- **구조적으로 로컬 우선.** 기본적으로 각 도구가 이미 남기는 사용량 메타데이터와, 사용자가 명시적으로 켠 공식 API만 읽습니다. 브라우저 쿠키는 읽지 않으며, 프롬프트/응답 본문은 추출·저장·표시·내보내기하지 않습니다. 기본 OFF인 [사용량 조회](docs/PRIVACY.md#opt-in-usage-lookups)만 명시적 동의 후 해당 도구가 저장한 토큰이나 키를 읽습니다.
 - **라벨을 섞지 않음.** provider가 보고한 한도, 로컬 활동, 수동 입력, 추정치는 서로 다른 것으로 표시됩니다. 로컬 활동을 공식 잔여 한도처럼 보여주지 않습니다.
 - **provider 수보다 검증된 표면.** 여기 있는 12개 어댑터는 테스트가 끝까지 검증하는 범위입니다. CodexBar는 100개 이상의 provider와 macOS 14+를 지원하고, ccusage와 codeburn은 성숙한 크로스 플랫폼 CLI입니다. 범위나 Windows/Linux가 우선이면 그쪽이 맞습니다.
 
@@ -64,17 +66,18 @@ TokenPilot의 틈새는 그들이 함께 제공하지 않는 조합입니다. �
 
 ## 주요 화면 및 기능
 
-- **팝오버 = Ledger 보드 하나**: 탭을 없앴습니다. 맨 위 "지금 가장 빡빡한 한도" 히어로(남은 %, 리셋 카운트다운, 창 경과 시간 눈금, 이대로면 소진 시각(추정)) + 공급자 목록(행을 누르면 모든 창·출처 라벨·오늘 사용량·한도 이력 스파크라인으로 펼침) + 오늘 토큰·비용 스트립. ⌘R 새로고침, ⌘, 설정.
+- **팝오버 = Ledger 보드 하나**: 탭이 없습니다. 맨 위에 가장 빡빡한 한도(남은 %, 리셋까지 남은 시간, 창이 지난 정도, 이대로 버티는지(추정))가 있고, 아래에 공급자가 한 줄씩 나옵니다. 가장 빡빡한 창 두 개를 나란히 보여 주고, 행을 누르면 나머지 창·출처·오늘 사용량·한도 이력이 펼쳐집니다. 맨 아래는 오늘 토큰과 비용입니다. ⌘R 새로고침, ⌘, 설정.
 - **Inspector 창(분리)**: 사용량(기간·모델·공급자별), 공급자(켜기, 소스 폴더, API 키, 연결 확인), 알림(채널·임계값), 메뉴바(표시 방식·배치·너비·추세·단축키), 일반, 개인정보.
 - **메뉴바 2단 지표**: 선택된 AI의 이름과 남은 퍼센트를 개별 `NSStatusItem` 또는 통합 항목으로 배치하고, 너비(`전체/표준/좁게`)·미니 잔여 바를 고를 수 있습니다.
-- **고급 화면**: 아직 Ledger로 옮기지 않은 예산·히트맵·내보내기·공유 카드·상태줄 설치·실험 기능은 Inspector → 일반 → "고급"에서 기존 화면 그대로 열립니다.
+- **플로팅 HUD**: 항상 위에 떠 있는 작은 패널입니다. 메뉴바 항목을 우클릭해 켭니다.
+- **고급 창**: 예산, 상태줄 설치, 실험 기능, 내보내기, 히트맵, 공유 카드는 Inspector → 일반 → "고급"에서 별도 창으로 열립니다.
 - **단일 바이너리 CLI**: `TokenPilot summary`, `TokenPilot statusline`, `TokenPilot blocks --watch`, `TokenPilot stats|report|audit|export`.
 
 ---
 
 ## Provider 지원 및 신뢰 경계
 
-TokenPilot은 사용량 **메타데이터** 중심으로 동작합니다. 프롬프트/응답 본문은 추출·저장·표시·내보내기하지 않고, 브라우저 쿠키와 임의 Keychain 항목은 읽지 않습니다. Provider auth 자료는 기본적으로 수집하지 않으며, 유일한 예외는 기본 OFF 상태인 EXPERIMENTAL/UNOFFICIAL Grok OAuth 주간 기능입니다.
+TokenPilot은 사용량 **메타데이터** 중심으로 동작합니다. 프롬프트/응답 본문은 추출·저장·표시·내보내기하지 않고, 브라우저 쿠키와 임의 Keychain 항목은 읽지 않습니다. Provider auth 자료는 기본적으로 읽지 않습니다. 예외는 직접 동의하고 켜는 Claude·Codex·Grok·OpenCode Go·Kiro 사용량 조회입니다. 해당 도구가 저장한 토큰이나 키를 그 provider에게만 보내고 메모리에만 둡니다. 항목별로 무엇을 읽는지는 [docs/PRIVACY.md](docs/PRIVACY.md#opt-in-usage-lookups)에 있습니다.
 
 - **Claude Code**: statusline JSON + 로컬 프로젝트 JSONL fallback (5시간/주간 rate limit, 컨텍스트, 토큰/비용).
 - **Codex**: opt-in `codex app-server` 한도 힌트 → 수동 `/status` 스냅샷 → 로컬 활동 JSONL(`EXPERIMENTAL`, official web quota 아님).
@@ -88,7 +91,7 @@ TokenPilot은 사용량 **메타데이터** 중심으로 동작합니다. 프롬
 ## Privacy / Security 경계
 
 - **읽거나 보관하지 않음**: 브라우저 쿠키, 프롬프트/응답 본문(추출·저장·표시·내보내기 없음), 타 앱 Keychain 항목, 로컬 context 경로에서의 `auth.json`, Codex auth 파일.
-- **외부 전송**: 기본값 없음. 사용자가 켠 DeepSeek/MiniMax/Z.ai/OpenRouter 공식 API 및 Telegram/Discord 알림만 전송하며, `export`/`statusline`에는 경로·시크릿·웹훅이 절대 포함되지 않습니다. 상세 내용은 [docs/PRIVACY.md](docs/PRIVACY.md)와 [SECURITY.md](SECURITY.md) 참고.
+- **외부 전송**: 기본값 없음. 사용자가 켠 DeepSeek/MiniMax/Z.ai/OpenRouter 공식 API, 동의형 사용량 조회, Codex 한도 힌트, 연결을 모두 확인할 때의 상태 페이지, Telegram/Discord 알림만 전송하며, `export`/`statusline`에는 경로·시크릿·웹훅이 절대 포함되지 않습니다. 상세 내용은 [docs/PRIVACY.md](docs/PRIVACY.md)와 [SECURITY.md](SECURITY.md) 참고.
 
 ---
 

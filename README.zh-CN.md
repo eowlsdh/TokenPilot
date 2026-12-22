@@ -9,11 +9,13 @@
 >
 > TokenPilot 不隶属于 OpenAI、Anthropic、Google、DeepSeek、xAI、opencode 或 AWS/Kiro，也不是官方认证产品。
 
-**系统要求：macOS 15.0 或更高版本**（macOS 26+ 支持原生 Liquid Glass）。
+**系统要求：macOS 15.0 或更高版本**。
 
 [English](README.md) · [한국어](README.ko.md) · [日本語](README.ja.md)
 
-![TokenPilot Ledger 面板深色/浅色界面与供应商 Inspector](docs/assets/readme-screenshot.png)
+![TokenPilot Ledger 面板的深色与浅色界面，以及 Inspector 的提供方页面，示例数据](docs/assets/readme-screenshot.png)
+
+<sub>图中是示例数据，不是真实账户。应用的中文为机器翻译，尚未经母语者校对。</sub>
 
 ---
 
@@ -40,7 +42,7 @@ brew install --cask eowlsdh/tap/tokenpilot
 
 TokenPilot 不是汇集所有 provider 的仪表盘，而是一个范围明确的小工具。
 
-- **结构上本地优先。** 默认只读取各工具已经写出的用量元数据，以及用户显式启用的官方 API。不读取浏览器 Cookie；prompt/response 正文不会被提取、存储、显示或导出；只有单独默认关闭的实验性 OAuth 探针在获得明确同意后，才会读取 provider 凭据文件。
+- **结构上本地优先。** 默认只读取各工具已经写出的用量元数据，以及用户显式启用的官方 API。不读取浏览器 Cookie；prompt/response 正文不会被提取、存储、显示或导出；只有默认关闭的[用量查询](docs/PRIVACY.md#opt-in-usage-lookups)在获得明确同意后，才会读取对应工具保存的令牌或密钥。
 - **不混用标签。** provider 上报的配额、本地活动、手动输入和估算值分别显示。不会把本地活动当作官方剩余额度。
 - **重验证范围，不重 provider 数量。** 这里的 12 个适配器都经过端到端测试。CodexBar 支持 100+ provider 和 macOS 14+；ccusage 与 codeburn 是成熟的跨平台 CLI。如果你优先考虑覆盖范围或 Windows/Linux，请用它们。
 
@@ -51,15 +53,17 @@ TokenPilot 的定位是它们没有同时提供的组合：一个原生、zero-c
 ## 核心界面与功能
 
 - **菜单栏双行指标**：在菜单栏以独立或合并形式显示剩余百分比，支持宽度档位与迷你趋势条。
-- **Ledger 面板 (v2)**：去掉标签页的单列弹窗。顶部「当前最紧张的限额」主卡（剩余 %、重置倒计时、窗口经过时间刻度、预计耗尽时间(估算)），提供方列表（点击行展开全部窗口、来源标签、今日用量与限额历史迷你折线），以及今日 token/费用条。历史与设置移至独立 Inspector 窗口。
-- **旧版界面**：预算、热力图、导出、分享卡片、statusline 安装等仍可在 Inspector → 通用 → 「高级」中打开。
+- **Ledger 面板**：没有标签页的单列弹窗。顶部是最紧张的限额（剩余 %、距重置的时间、周期已过多少、能否撑到重置（估计）），下面每个提供方一行，并排显示最紧张的两个周期。点击一行可展开其他周期、来源、今日用量和限额历史。底部是今天的令牌数和费用。
+- **Inspector 窗口**：用量、提供方、提醒、菜单栏、通用、隐私。
+- **悬浮 HUD**：始终置顶的小面板，右键点击菜单栏项目即可打开。
+- **高级窗口**：预算、statusline 安装、实验功能、导出、热力图和分享卡片可在 Inspector → 通用 →「高级」中以单独窗口打开。
 - **命令行工具**：`tokenpilot summary`、`tokenpilot statusline`、`tokenpilot blocks --watch`、`tokenpilot export --format json|csv`。
 
 ---
 
 ## 支持的 Provider 与隐私边界
 
-TokenPilot 仅处理 **用量元数据**，不会提取、存储、显示或导出 prompt/response 正文，也不会读取浏览器 Cookie 或任意 Keychain 项。默认不收集 Provider 认证材料；唯一例外是默认关闭的 EXPERIMENTAL/UNOFFICIAL Grok OAuth 周用量功能。
+TokenPilot 仅处理 **用量元数据**，不会提取、存储、显示或导出 prompt/response 正文，也不会读取浏览器 Cookie 或任意 Keychain 项。默认不读取 Provider 认证材料。例外是经你同意后开启的 Claude、Codex、Grok、OpenCode Go、Kiro 用量查询：只把对应工具保存的令牌或密钥发送给该 provider，并且只保留在内存中。每一项读取的内容见 [docs/PRIVACY.md](docs/PRIVACY.md#opt-in-usage-lookups)。
 
 - **Claude Code**：Statusline JSON + 本地项目 JSONL。
 - **Codex**：显式开启的 Limit Hints Connector、手动 `/status` 估算、本地 JSONL。
