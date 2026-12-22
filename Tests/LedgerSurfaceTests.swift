@@ -249,6 +249,15 @@ final class LedgerSurfaceTests: XCTestCase {
         XCTAssertFalse(popover.contains("popover.contentSize ="), "a fixed size would win over the content")
     }
 
+    func testPanelsHaveNoHardcodedEnglish() throws {
+        let panels = try source("Ledger/LedgerInspectorPanels.swift")
+        for text in ["Test", "Bot token", "Chat ID", "Find chat ID", "Webhook URL", "Shortcut"] {
+            XCTAssertFalse(panels.contains("\"\(text)\""), text)
+        }
+        let bars = try block("struct LedgerDailyBars", in: try source("Ledger/LedgerInspector.swift"))
+        XCTAssertTrue(bars.contains("LocalizedDateLabels.weekday(englishAbbreviation: bar.dayLabel, language: language)"))
+    }
+
     func testProvidersAreOneTable() throws {
         let panels = try source("Ledger/LedgerInspectorPanels.swift")
         let page = try block("struct LedgerProvidersPage", in: panels)

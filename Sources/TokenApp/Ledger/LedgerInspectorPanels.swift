@@ -188,13 +188,13 @@ struct LedgerAlertsPage: View {
                 LedgerFormSection(title: "Telegram") {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack(spacing: 6) {
-                            LedgerTextField(placeholder: "Bot token", text: $model.telegramTokenInput, secure: true)
+                            LedgerTextField(placeholder: LedgerL10n.text("alerts.telegram.token", language), text: $model.telegramTokenInput, secure: true)
                             LedgerButton(title: LedgerL10n.text("providers.save", language)) { model.saveTelegramToken() }
-                            LedgerButton(title: "Test") { Task { await model.sendTelegramTest() } }
+                            LedgerButton(title: LedgerL10n.text("alerts.sendTest", language)) { Task { await model.sendTelegramTest() } }
                         }
                         HStack(spacing: 6) {
                             LedgerTextField(
-                                placeholder: "Chat ID",
+                                placeholder: LedgerL10n.text("alerts.telegram.chatID", language),
                                 text: Binding(
                                     get: { model.settings.telegram.chatID },
                                     set: { newValue in
@@ -205,7 +205,7 @@ struct LedgerAlertsPage: View {
                                 ),
                                 monospaced: true
                             )
-                            LedgerTextLink(title: "Find chat ID") { Task { await model.findTelegramChatID() } }
+                            LedgerTextLink(title: LedgerL10n.text("alerts.telegram.findChatID", language)) { Task { await model.findTelegramChatID() } }
                         }
                     }
                 }
@@ -214,9 +214,9 @@ struct LedgerAlertsPage: View {
             if model.settings.discordNotificationsEnabled {
                 LedgerFormSection(title: "Discord") {
                     HStack(spacing: 6) {
-                        LedgerTextField(placeholder: "Webhook URL", text: $model.discordWebhookInput, secure: true)
+                        LedgerTextField(placeholder: LedgerL10n.text("alerts.discord.webhook", language), text: $model.discordWebhookInput, secure: true)
                         LedgerButton(title: LedgerL10n.text("providers.save", language)) { model.saveDiscordWebhook() }
-                        LedgerButton(title: "Test") { Task { await model.sendDiscordTest() } }
+                        LedgerButton(title: LedgerL10n.text("alerts.sendTest", language)) { Task { await model.sendDiscordTest() } }
                     }
                 }
             }
@@ -450,7 +450,7 @@ struct LedgerMenuBarPage: View {
                     }
                     if model.settings.menuBarHotkeyEnabled {
                         LedgerDivider()
-                        LedgerFormRow(title: "Shortcut") {
+                        LedgerFormRow(title: LedgerL10n.text("menubar.hotkey.keys", language)) {
                             LedgerMenuPicker(
                                 options: GlobalShortcutPreset.allCases.map { ($0, $0.displayLabel) },
                                 selection: model.settings.menuBarHotkeyPreset

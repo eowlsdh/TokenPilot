@@ -377,7 +377,7 @@ struct LedgerDailyBars: View {
                         Rectangle()
                             .fill(bar.tokens > 0 ? LedgerPalette.meter(scheme) : LedgerPalette.border(scheme))
                             .frame(width: 28, height: max(1, CGFloat(Double(bar.tokens) / Double(maxTokens)) * 84))
-                        Text(bar.dayLabel)
+                        Text(LocalizedDateLabels.weekday(englishAbbreviation: bar.dayLabel, language: language))
                             .font(LedgerType.label(11, .regular))
                             .foregroundStyle(LedgerPalette.textMuted(scheme))
                             .lineLimit(1)

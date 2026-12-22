@@ -198,7 +198,7 @@ public struct LedgerBoard: Sendable {
         var windowsByProvider: [Provider: [LedgerWindow]] = [:]
         for (index, assessment) in assessments.enumerated() {
             let presentation = presentationByIndex[index]
-            let window = makeWindow(assessment: assessment, presentation: presentation, percentDisplay: percentDisplay, now: now)
+            let window = makeWindow(assessment: assessment, presentation: presentation, percentDisplay: percentDisplay, language: language, now: now)
             windowsByProvider[assessment.observation.seriesID.provider, default: []].append(window)
         }
 
@@ -254,6 +254,7 @@ public struct LedgerBoard: Sendable {
         assessment: CapacityAssessment,
         presentation: CapacityPresentation?,
         percentDisplay: CapacityPercentDisplay,
+        language: TokenPilotLanguage,
         now: Date
     ) -> LedgerWindow {
         let observation = assessment.observation
@@ -277,7 +278,7 @@ public struct LedgerBoard: Sendable {
             id: assessment.transitionKey,
             provider: series.provider,
             providerWindowID: series.providerWindowID,
-            label: windowLabel(series),
+            label: windowLabel(series, language),
             seriesUnit: series.unit,
             kind: series.kind,
             usedPercent: used,
@@ -292,7 +293,7 @@ public struct LedgerBoard: Sendable {
             pace: pace,
             valueText: series.kind == .context && series.unit == .percent
                 ? remaining.map { "\(percentDisplay.shown(remaining: $0, used: used))%" }
-                : valueText(presentation: presentation, series: series)
+                : valueText(presentation: presentation, series: series, language: language)
         )
     }
 
@@ -323,7 +324,7 @@ public struct LedgerBoard: Sendable {
         }
     }
 
-    static func windowLabel(_ series: CapacitySeriesID) -> String {
+    private static func windowLabel(_ series: CapacitySeriesID, _ language: TokenPilotLanguage) -> String {
         if let minutes = series.durationMinutes {
             if minutes == 300 { return "5h" }
             if minutes == 10_080 { return "7d" }
@@ -333,24 +334,32 @@ public struct LedgerBoard: Sendable {
             if minutes % 60 == 0 { return "\(minutes / 60)h" }
             return "\(minutes)m"
         }
-        switch series.providerWindowID {
+        return windowName(series.providerWindowID, language)
+    }
+
+    static func windowName(_ providerWindowID: String, _ language: TokenPilotLanguage) -> String {
+        switch providerWindowID {
         case "five-hour": return "5h"
         case "seven-day": return "7d"
         case "daily-requests": return "24h"
-        case "balance": return "Balance"
-        case "session-cost": return "Session"
-        case "rate-limit", "zai-tokens-limit", "usage-limits": return "Limit"
-        case "credits-used", "openrouter-credits": return "Credits"
-        case "context", "context-percent": return "Context"
-        case "jetbrains-quota": return "Quota"
-        case "minimax-token-plan": return "Plan"
+        case "balance": return LedgerL10n.text("window.balance", language)
+        case "session-cost": return LedgerL10n.text("window.session", language)
+        case "rate-limit", "zai-tokens-limit", "usage-limits": return LedgerL10n.text("window.limit", language)
+        case "credits-used", "openrouter-credits": return LedgerL10n.text("window.credits", language)
+        case "context", "context-percent": return LedgerL10n.text("window.context", language)
+        case "jetbrains-quota": return LedgerL10n.text("window.quota", language)
+        case "minimax-token-plan": return LedgerL10n.text("window.plan", language)
         case "opencode-go-rolling": return "5h"
         case "opencode-go-monthly": return "30d"
-        default: return series.providerWindowID
+        default: return providerWindowID
         }
     }
 
-    private static func valueText(presentation: CapacityPresentation?, series: CapacitySeriesID) -> String? {
+    static func countText(_ count: String, _ key: String, _ language: TokenPilotLanguage) -> String {
+        LedgerL10n.format(key, language, Int(count).map(TokenPilotFormatters.compactNumber) ?? count)
+    }
+
+    private static func valueText(presentation: CapacityPresentation?, series: CapacitySeriesID, language: TokenPilotLanguage) -> String? {
         guard let data = presentation?.data else { return nil }
         switch series.unit {
         case .currency:
@@ -361,14 +370,11 @@ public struct LedgerBoard: Sendable {
             }
             return "\(currency.uppercased()) \(amount)"
         case .requestCount:
-            guard let count = data["count"] else { return nil }
-            return count
+            return data["count"].map { countText($0, "count.requests", language) }
         case .tokens:
-            guard let tokens = data["tokens"] else { return nil }
-            return tokens
+            return data["tokens"].map { countText($0, "count.tokens", language) }
         case .credits:
-            guard let credits = data["credits"] else { return nil }
-            return credits
+            return data["credits"]
         case .percent:
             return nil
         }

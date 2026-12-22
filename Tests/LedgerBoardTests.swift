@@ -93,6 +93,38 @@ final class LedgerBoardTests: XCTestCase {
         )
     }
 
+    // MARK: - Wording
+
+    /// "잔액" is a word in Korean; "5h" is a unit and stays one.
+    func testWindowLabelsAreLocalized() throws {
+        let named = [
+            "balance": "Balance", "session-cost": "Session", "rate-limit": "Limit", "zai-tokens-limit": "Limit", "usage-limits": "Limit",
+            "credits-used": "Credits", "openrouter-credits": "Credits", "context": "Context", "context-percent": "Context",
+            "jetbrains-quota": "Quota", "minimax-token-plan": "Plan"
+        ]
+        for (id, english) in named {
+            XCTAssertEqual(LedgerBoard.windowName(id, .en), english)
+            let korean = LedgerBoard.windowName(id, .ko)
+            XCTAssertNil(korean.rangeOfCharacter(from: CharacterSet(charactersIn: "a"..."z").union(CharacterSet(charactersIn: "A"..."Z"))), korean)
+        }
+        for id in ["five-hour", "seven-day", "daily-requests", "opencode-go-rolling", "opencode-go-monthly"] {
+            XCTAssertEqual(LedgerBoard.windowName(id, .ko), LedgerBoard.windowName(id, .en))
+        }
+
+        let kiro = ProviderSnapshot(provider: .kiro, updatedAt: now, confidence: .medium, dataSource: .localLog, contextWindowUsedPercent: 95)
+        let context = CapacityObservationFactory.observations(from: kiro, settings: AppSettings(), observedAt: now)
+            .map { CapacityAssessmentService().assess($0, now: now) }
+        XCTAssertEqual(board(context, enabled: [.kiro], language: .ko).providers.first?.valueWindows.first?.label, "컨텍스트")
+        XCTAssertFalse(LedgerSource.providerReported.label(.ko).contains("provider"))
+    }
+
+    /// A bare "1980" or "210" says nothing about what was counted.
+    func testCountsCarryTheirUnit() {
+        XCTAssertEqual(LedgerBoard.countText("210", "count.requests", .ko), "요청 210회")
+        XCTAssertEqual(LedgerBoard.countText("1980", "count.tokens", .en), "\(TokenPilotFormatters.compactNumber(1980)) tokens")
+        XCTAssertEqual(LedgerBoard.countText("?", "count.tokens", .en), "? tokens")
+    }
+
     // MARK: - First run
 
     /// Every adapter answers, even with nothing to report, so an empty list never happens. What tells a
@@ -381,7 +413,7 @@ final class LedgerBoardTests: XCTestCase {
             LedgerRowCaption(warning: "stale", text: "5h · Resets in 2h")
         )
         let error = CapacityRefreshError(provider: .claude, category: .sourceUnavailable, code: "test", redactedMessage: "unavailable")
-        XCTAssertEqual(caption([], errors: [error]), LedgerRowCaption(warning: nil, text: "failed · unavailable"))
+        XCTAssertEqual(caption([], errors: [error]), LedgerRowCaption(warning: nil, text: "Failed · unavailable"))
     }
 
     func testErrorsAreShownInTheUsersLanguage() {
