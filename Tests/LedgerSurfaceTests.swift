@@ -220,7 +220,7 @@ final class LedgerSurfaceTests: XCTestCase {
         for (name, file, native) in [
             ("struct LedgerSwitch: View", tokens, ".toggleStyle(.switch)"),
             ("struct LedgerMenuPicker<Value: Hashable>: View", tokens, ".pickerStyle(.menu)"),
-            ("struct LedgerButton: View", tokens, ".tokenPilotGlassButton()"),
+            ("struct LedgerButton: View", tokens, "Button(title, action: action)\n                .keyboardShortcut("),
             ("struct LedgerTextField: View", tokens, ".textFieldStyle(.roundedBorder)"),
             ("struct LedgerChoiceRow: View", inspector, ".pickerStyle(.segmented)")
         ] {
@@ -232,6 +232,21 @@ final class LedgerSurfaceTests: XCTestCase {
 
         // The PNGs no longer show what ships, so the Inspector can also be drawn in a real window.
         XCTAssertTrue(try source("TokenMonitorApp.swift").contains("TOKENPILOT_DEBUG_INSPECTOR_TAB"))
+    }
+
+    /// With one or two providers the fixed 600-point popover was half empty.
+    func testThePopoverFitsItsContent() throws {
+        let board = try source("Ledger/LedgerBoardView.swift")
+        let root = try block("struct LedgerRootView", in: board)
+        XCTAssertTrue(root.contains("maxHeight: headless ? nil : LedgerMetrics.popoverHeight"))
+        XCTAssertFalse(root.contains("height: LedgerMetrics.popoverHeight"), "600 is the most it grows to, not what it always is")
+        let content = try block("private var content: some View", in: board)
+        XCTAssertTrue(content.contains("ViewThatFits(in: .vertical)"), "short content is laid out as is, long content scrolls")
+        XCTAssertFalse(try block("private var emptyState: some View", in: board).contains("Spacer()"))
+
+        let popover = try block("private func configurePopover()", in: try source("TokenMonitorApp.swift"))
+        XCTAssertTrue(popover.contains("sizingOptions = [.preferredContentSize]"))
+        XCTAssertFalse(popover.contains("popover.contentSize ="), "a fixed size would win over the content")
     }
 
     func testProvidersAreOneTable() throws {

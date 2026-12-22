@@ -497,10 +497,10 @@ struct LedgerButton: View {
                 .font(LedgerType.label(12, .medium))
                 .foregroundStyle(LedgerPalette.text(scheme))
                 .ledgerPlate(scheme)
-        } else if isPrimary {
-            Button(title, action: action).tokenPilotProminentGlassButton(tint: .accentColor)
         } else {
-            Button(title, action: action).tokenPilotGlassButton()
+            // No style: the system draws a push button, and the default one in the accent colour.
+            Button(title, action: action)
+                .keyboardShortcut(isPrimary ? .defaultAction : nil)
         }
     }
 }

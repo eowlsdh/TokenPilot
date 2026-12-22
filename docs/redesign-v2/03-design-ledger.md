@@ -41,7 +41,7 @@ LLM Wiki `design/Design Master`, `design/tokens`, `design/decisions`, `design/co
 ## 4. Layout Archetype
 
 - **Status Strip + Evidence Ledger** (위키 `design/components`의 권장 archetype). 카드 그리드가 아니다.
-- 팝오버는 420×600 고정, 세로 단일 흐름. 카드 안에 카드를 넣지 않는다. 구획은 헤어라인으로 나눈다.
+- 팝오버는 폭 420, 높이는 내용만큼(최대 600, 넘으면 표만 스크롤), 세로 단일 흐름. 카드 안에 카드를 넣지 않는다. 구획은 헤어라인으로 나눈다.
 - Hero는 오직 하나. "지금 가장 빡빡한 한도"만 크게 보여준다. 나머지는 조용한 목록.
 - Inspector는 사이드바 184px + 본문 스크롤. 본문은 폼/표/막대 차트이며 카드를 쓰지 않는다. 구획은 제목과 헤어라인으로
   나누고, 라벨과 컨트롤이 멀어지지 않게 본문 폭을 600으로 제한한다. 제목이 그 아래 한 줄을 되풀이하면 제목을 뺀다.

@@ -64,7 +64,9 @@ struct LedgerRootView: View {
             LedgerDivider()
             footer
         }
-        .frame(width: LedgerMetrics.popoverWidth, height: growsToFit ? nil : LedgerMetrics.popoverHeight)
+        .frame(width: LedgerMetrics.popoverWidth)
+        // The popover takes its height from here. A render cannot scroll, so it shows everything.
+        .frame(maxHeight: headless ? nil : LedgerMetrics.popoverHeight, alignment: .top)
         .background(LedgerPalette.background(scheme))
         .environment(\.tokenPilotLanguage, language)
         .overlay { hiddenShortcuts }
@@ -121,27 +123,21 @@ struct LedgerRootView: View {
 
     @Environment(\.ledgerHeadless) private var headless
 
-    /// A render cannot scroll, so with rows open it grows to show all of them.
-    private var growsToFit: Bool { headless && !expanded.isEmpty }
-
     @ViewBuilder
     private var content: some View {
         let board = self.board
         if board.isEmpty && !model.isRefreshing {
             emptyState
-        } else if growsToFit {
-            boardBody(board)
         } else if headless {
-            GeometryReader { geo in
-                boardBody(board)
-                    .frame(width: geo.size.width, height: geo.size.height, alignment: .top)
-                    .clipped()
-            }
+            boardBody(board)
         } else {
-            ScrollView {
+            ViewThatFits(in: .vertical) {
                 boardBody(board)
+                ScrollView {
+                    boardBody(board)
+                }
+                .scrollIndicators(.never)
             }
-            .scrollIndicators(.never)
         }
     }
 
@@ -160,7 +156,6 @@ struct LedgerRootView: View {
 
     private var emptyState: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Spacer()
             Text(LedgerL10n.text("board.noProviders", language))
                 .font(LedgerType.title(14, .semibold))
                 .foregroundStyle(LedgerPalette.text(scheme))
@@ -172,9 +167,9 @@ struct LedgerRootView: View {
                 model.onOpenLedgerInspector?(.providers)
             }
             .padding(.top, 4)
-            Spacer()
         }
-        .padding(20)
+        .padding(.horizontal, LedgerMetrics.gutter)
+        .padding(.vertical, 20)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 

@@ -963,8 +963,10 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
 
     private func configurePopover() {
         popover.behavior = .transient
-        popover.contentSize = NSSize(width: LedgerMetrics.popoverWidth, height: LedgerMetrics.popoverHeight)
-        popover.contentViewController = NSHostingController(rootView: LedgerRootView(model: model))
+        // The board says how tall it is, up to its own maximum, and the popover follows.
+        let host = NSHostingController(rootView: LedgerRootView(model: model))
+        host.sizingOptions = [.preferredContentSize]
+        popover.contentViewController = host
     }
 
     private func configureStatusItem() {
