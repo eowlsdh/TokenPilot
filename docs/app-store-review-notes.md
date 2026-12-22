@@ -8,9 +8,10 @@ TokenPilot is a menu bar utility that shows how much of your AI coding assistant
 reads usage metadata that those tools already write on this Mac.
 
 **Why the app asks you to choose folders.** The app is sandboxed, so it can only read folders you
-select. On first run, Settings → Source Health lists each assistant with a "Choose Folder" button.
-Selecting a folder grants read-only access to it, and nothing outside those folders is ever read. The
-app works with zero, one, or several folders granted — each assistant is optional.
+select. On first run the popover says that no provider is connected yet and links to **Inspector →
+Providers**, where each assistant has a "Choose folder…" link. Selecting a folder grants read-only
+access to it, and the app reads no other folder of yours. It works with zero, one, or several folders
+granted — each assistant is optional.
 
 **Typical folders a tester would grant** (all created by the assistants themselves, not by us):
 
@@ -24,18 +25,27 @@ app works with zero, one, or several folders granted — each assistant is optio
 | Grok | `~/.grok/sessions` |
 | JetBrains AI Assistant | `~/Library/Application Support/JetBrains` |
 
-**To see the app do something without installing an assistant:** Settings → Privacy → "Preview
-sample data when no source is connected" fills the UI with clearly labeled MOCK values.
+**To see the app do something without installing an assistant:** click the menu bar item, then
+**Settings** at the bottom right of the popover → **Privacy** → turn on "Preview sample data when no
+source is connected". The popover fills with example values and shows a MOCK label.
 
 **What is read:** token counts, request counts, timestamps, model names, and the quota percentages
-the assistants publish. **What is never read:** prompts, responses, transcripts as text, API keys,
-OAuth tokens, cookies, or credential files. Credential files are excluded by name before any file is
-opened.
+the assistants publish. Prompts and responses are never extracted, stored, or sent. Browser cookies
+and other apps' Keychain items are never read. OAuth tokens and credential files are not read by
+default.
 
-**Network use** is limited to the provider APIs the user explicitly enables with their own API key
-(DeepSeek balance, MiniMax, Z.ai, OpenRouter, opencode usage), plus optional Telegram or Discord
-alerts the user configures. Nothing is sent anywhere by default, and the app has no account, no
-analytics, and no telemetry.
+**Optional usage lookups.** For Claude, Codex, Grok, OpenCode Go, and Kiro the user can turn on a
+usage lookup. Each is off until the user gives explicit consent. While it is on, the app reads the
+sign-in token or key that the assistant's own tool saved on this Mac, sends it only to that
+provider to ask for usage or the plan, and keeps it in memory; it is never stored, logged, or
+exported. The Grok weekly lookup does not run in a sandboxed build. The full list of what each lookup
+reads is in our privacy policy under "Opt-in usage lookups".
+
+**Network use.** Nothing is sent anywhere by default. The app makes a request only for: balance and
+usage at providers whose API key the user saved (DeepSeek, MiniMax, Z.ai, OpenRouter); provider status
+pages when the user checks all connections; the optional usage lookups above; Codex limit hints, if
+turned on; and Telegram or Discord alerts the user configures. The app has no account, no analytics,
+and no telemetry.
 
 ## App Privacy answers
 
@@ -54,31 +64,39 @@ analytics, and no telemetry.
 
 ## Pre-submission checklist
 
-Verified 2026-08-21 against the current build. Split by what a machine can settle and what
-needs a person in front of the screen.
+Split by what a machine can settle and what needs a person in front of the screen. A tick means it
+was checked on 2026-12-22 on the `redesign/ledger-v2` branch; run everything again for the build you
+submit.
 
 **Settled and re-checkable by running the commands:**
 
-- [x] Sandbox configuration builds at the current floor:
+- [ ] Sandbox configuration builds at the current floor (last checked 2026-08-21, before the new
+      popover and Inspector):
       `TOKENPILOT_ENTITLEMENTS="$PWD/Resources/TokenPilot-AppStore.entitlements" ./build.sh`
       — app-sandbox, user-selected read-only, and network client all present in the signed bundle.
-- [x] `swift build -Xswiftc -warnings-as-errors` clean; `swift test` 768 passing; `gitleaks` clean
-      on history, worktree, and staged diff.
-- [x] Bundle metadata: version 1.0.0 (1), `LSMinimumSystemVersion` 26.0, `LSUIElement`,
-      `com.tokenpilot.macos`, privacy manifest, icon, and string catalog all present, signed with a
-      real Team ID.
+- [x] `make build-strict` and `make test` exit 0; `gitleaks` clean on history, worktree, and staged
+      diff.
+- [x] Bundle metadata: version 1.0.0 (1), `LSMinimumSystemVersion` 15.0, `LSUIElement`,
+      `com.tokenpilot.macos`, privacy manifest, icon, and string catalog all present.
+- [ ] The build you submit is signed with the real Team ID.
 - [x] Version and OS floor each have exactly one source (`project.yml`); tests pin that `build.sh`
       reads rather than restates them, and that SwiftPM and Xcode agree.
-- [x] Listing copy drafted and length-checked in `docs/app-store-listing.md`; every claim checked
-      against the code (twelve providers, five languages).
-- [x] All four READMEs state the macOS 26 requirement.
+- [x] Listing copy drafted in `docs/app-store-listing.md`; the privacy, network and screen claims were
+      checked against the code (twelve providers, five languages).
+- [x] All four READMEs state the macOS 15 requirement.
 
 **Needs a person — cannot be done headlessly:**
 
 - [ ] **Screenshots.** Five shots specified in `docs/app-store-listing.md`. The popover has to be
       opened by hand and screen capture needs permission this environment does not have.
-- [ ] **Grant one folder in the sandboxed build** and confirm the provider leaves the
-      "Choose the … folder to grant access" state. Needs the open panel.
+- [ ] **Grant one folder in the sandboxed build** (Inspector → Providers → "Choose folder…") and confirm
+      the provider's values appear on the board. Needs the open panel, and has not been confirmed yet.
+- [ ] **Decide whether the optional usage lookups ship in the App Store build.** They use another
+      tool's saved sign-in token, which a reviewer may question. Apart from Grok weekly, how they
+      behave in the sandbox has not been checked. If they are removed, delete their paragraph above
+      and the matching sentences in the listing.
+- [ ] **Have a native speaker read the Japanese and Chinese copy**, in the app and in the listing. It
+      is machine-translated.
 - [ ] **Icon Composer.** The icon is still a legacy `.appiconset` / `.icns`. It renders correctly on
       macOS 26 but does not get the layered treatment, and producing a `.icon` needs the GUI tool.
       Cosmetic, not blocking.

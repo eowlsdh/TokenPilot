@@ -20,7 +20,7 @@ TokenPilot is a local-first macOS menu bar utility for monitoring AI coding-tool
 Initial release candidate includes:
 
 - Compact menu bar glance for supported provider usage pressure.
-- Overview cards for Claude Code, Codex, and Antigravity CLI / legacy Gemini CLI usage signals.
+- One popover board with the tightest limit first and a row for each provider.
 - History view with local usage summaries.
 - Settings for data sources, alerts, language, and privacy.
 - Optional sample preview data, off by default.
@@ -47,7 +47,7 @@ Known limitations:
 - [ ] `make bundle`
 - [ ] manual bundle resource smoke
 - [ ] launch smoke with isolated HOME
-- [ ] menu bar numbers, Overview rows, and Settings privacy copy checked manually
+- [ ] menu bar numbers, popover rows, and the Inspector's privacy copy checked manually
 - [ ] screenshots contain no private paths/secrets
 - [ ] privacy/security docs and release notes match final behavior
 - [ ] signing/notarization/TestFlight only after explicit approval
