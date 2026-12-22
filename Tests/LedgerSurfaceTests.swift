@@ -143,6 +143,7 @@ final class LedgerSurfaceTests: XCTestCase {
         XCTAssertTrue(try block("func openProviderDiagnostics()", in: model).contains("openLegacySettings()"))
 
         let action = try block("private func performAction(for item: CapacityDisplayItem)", in: source("Views/HistoryScreen.swift"))
+        XCTAssertTrue(action.contains("case .openProviderDiagnostics, .reviewSource:\n            model.openProviderDiagnostics()"))
         XCTAssertTrue(action.contains("model.openLegacySettings()"))
         XCTAssertFalse(action.contains("selectedScreen"))
 

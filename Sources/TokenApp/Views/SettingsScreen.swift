@@ -45,6 +45,7 @@ struct SettingsScreen: View {
     var isStandaloneWindow: Bool = false
     var selectedCategory: SettingsWindowCategory? = nil
     @State private var scrollPosition = ScrollPosition(edge: .top)
+    @State private var revealCount = 0
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tokenPilotSemanticPalette) private var palette
 
@@ -100,6 +101,7 @@ struct SettingsScreen: View {
     private func showPendingCard() -> Bool {
         guard selectedCategory == nil || selectedCategory == .sources, let card = model.pendingSettingsCard else { return false }
         model.pendingSettingsCard = nil
+        revealCount += 1
         scrollPosition.scrollTo(id: card, anchor: .top)
         return true
     }
@@ -534,6 +536,8 @@ struct SettingsScreen: View {
         return VStack(alignment: .leading, spacing: TokenPilotDesign.sectionSpacing) {
             sourceHealthDisclosure
             providerDiagnosticsDisclosure
+                // A card reads its remembered state once, so one the user had closed stayed closed.
+                .id(revealCount)
                 .id("diagnostics")
             ForEach(enabledProviders) { provider in
                 providerSetupCard(for: provider)

@@ -496,9 +496,12 @@ struct CurrentCapacitySignalCard: View {
     }
 
     private func performAction(for item: CapacityDisplayItem) {
-        if item.assessment.actionKey == .refreshProvider {
+        switch item.assessment.actionKey {
+        case .refreshProvider:
             Task { await model.refresh() }
-        } else {
+        case .openProviderDiagnostics, .reviewSource:
+            model.openProviderDiagnostics()
+        case .waitForReset, .reviewExperimentalConnector, .enterManualValue, .reviewBalance:
             model.openLegacySettings()
         }
     }

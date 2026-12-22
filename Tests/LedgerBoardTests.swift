@@ -327,6 +327,8 @@ final class LedgerBoardTests: XCTestCase {
         let document = try String(contentsOf: root.appendingPathComponent("docs/PRIVACY.md"), encoding: .utf8)
         let section = try XCTUnwrap(document.components(separatedBy: "\n## ").first { $0.hasPrefix("Opt-in usage lookups") })
         for word in tools + ["explicit consent", "off by default"] { XCTAssertTrue(section.contains(word), word) }
+        // The Kiro request also carries an account identifier, which is more than "a token".
+        XCTAssertTrue(section.contains("profile ARN"))
         XCTAssertFalse(document.contains("The only intentional exception"))
     }
 

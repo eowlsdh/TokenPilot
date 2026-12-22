@@ -16,15 +16,15 @@ External notifications are optional and off by default.
 
 ## Opt-in usage lookups
 
-These are off by default. Each needs its own explicit consent in Settings and can be turned off there. While one is on, TokenPilot reads the sign-in token or plan key that the provider's own tool saved on this Mac, uses it only for that provider's usage request, and keeps it in memory. The token or key is never logged, stored, diagnosed, or exported, and refresh tokens are not used.
+These are off by default. Each needs its own explicit consent in Settings and can be turned off there. While one is on, TokenPilot reads the items listed here, which the provider's own tool saved on this Mac, sends them only to that provider for the purpose listed, and keeps them in memory. Tokens and keys are never logged, stored, diagnosed, or exported, and refresh tokens are not used.
 
 | Provider | What is read | What it is used for |
 |---|---|---|
 | Claude (EXPERIMENTAL/UNOFFICIAL) | Access token saved by Claude Code | Five-hour and weekly usage |
 | Codex (EXPERIMENTAL/UNOFFICIAL) | Access token saved by the Codex CLI | Usage limits |
 | Grok (EXPERIMENTAL/UNOFFICIAL) | Access token saved by Grok, and its expiry for weekly usage | Plan label and weekly usage, with separate consent for each |
-| OpenCode Go | Plan API key, or the older account access token, saved by opencode | Plan usage |
-| Kiro | Bearer token saved by the Kiro CLI | Usage limits |
+| OpenCode Go | Up to five plan API keys (Go or Zen) saved by opencode, or the older account access token and its expiry | Plan usage; saved keys are tried in turn until one works |
+| Kiro | Bearer token, its expiry, and the profile ARN (an account identifier) saved by the Kiro CLI | Usage limits; the token and the profile ARN are sent with the request |
 
 ## Data TokenPilot Should Not Collect
 
