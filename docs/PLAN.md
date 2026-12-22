@@ -11,7 +11,7 @@
 | --- | --- | --- | --- |
 | M1 | 기준선 초록, 갱신이 멈추지 않음, Claude 페이스 표시, 안내 메시지와 창 동작 복구 | 12 | G1 |
 | M2 | 보드가 사실만 말함(출처·페이스·컨텍스트·오류), 끊긴 버튼·권한·개인정보 문구 | 9 | G2 |
-| M3 | 첫 실행 안내, 디자인대로의 행, 5개 언어, 접근성 | 9 | G3 |
+| M3 | 디자인 정리, 첫 실행 안내, 5개 언어, 접근성 | 14 | G3 |
 | M4 | 새 UI 기준 문서와 남은 문구 정리 | 3 | G4 |
 
 ## 조사에서 확인한 사실 (2026-12-22, 작업의 근거)
@@ -222,6 +222,9 @@ G1 명령 전부 통과에 더해 T(`LedgerBoardTests`), T(`LedgerSurfaceTests`)
 
 ## M3 — 사용자 가치·번역·접근성
 
+실행 순서: M3-10 → 02 → 03 → 11 → 12 → 13 → 14 → 01 → 04 → 05 → 06 → 07 → 08 → 09. 화면 모양과 문구를 먼저 확정하고 번역한다.
+기준은 새 스타일이 아니라 `docs/redesign-v2/03-design-ledger.md`다. 지금 화면이 브리프에서 벗어난 부분을 되돌린다.
+
 ### M3-01 첫 실행 안내 · M
 - **목표**: 연결된 데이터가 없으면 "값 없음" 행 대신 안내 카드와 공급자 설정 버튼을 보인다(디자인 3절).
 - **파일**: `LedgerBoard.swift`, `LedgerBoardView.swift`, `LedgerText.swift`, `Tests/LedgerBoardTests.swift`
@@ -229,12 +232,12 @@ G1 명령 전부 통과에 더해 T(`LedgerBoardTests`), T(`LedgerSurfaceTests`)
 - **수용 기준**: T(`LedgerBoardTests/testNeedsSetupOnlyWithoutAnyRealValue`). 빈 스냅샷만 → true, 오늘 토큰 1건 → false, 오류만 → false. `--scenario empty` 렌더 exit 0.
 - **선행**: M2-04 · **위험**: 오류를 첫 실행으로 오인해 숨기지 않는다.
 
-### M3-02 접힌 행에 두 창을 한 줄로 · M
-- **목표**: 펼치지 않아도 공급자별 5h와 7d를 함께 읽는다(디자인의 46px 행).
-- **파일**: `LedgerBoard.swift`, `LedgerBoardView.swift`, `LedgerTokens.swift`, `Tests/LedgerBoardTests.swift`
-- **접근**: 접힌 행에 보일 창(가장 빡빡한 창과 다음 창)을 TokenCore에서 고르고, 행 높이를 토큰으로 고정한다. 아이콘은 행 가운데로 맞춘다.
-- **수용 기준**: T(`LedgerBoardTests/testCollapsedRowPicksTwoWindows`). 창 3개→2개, 1개→1개, 컨텍스트 창 제외. T(`LedgerSurfaceTests/testCollapsedRowUsesTheHeightToken`).
-- **선행**: M2-03 · **위험**: 긴 언어에서 잘릴 수 있다. ko·en 렌더로 보조 확인한다.
+### M3-02 접힌 행을 표의 한 줄로 · M
+- **목표**: 펼치지 않아도 공급자별 두 창을 함께 읽는다. 카드가 아니라 헤어라인으로 나뉜 표다(브리프 4절의 46px 행).
+- **파일**: `LedgerBoard.swift`, `LedgerBoardView.swift`, `LedgerTokens.swift`, 테스트 2종
+- **접근**: 접힌 행에 보일 창(가장 빡빡한 창과 다음 창)을 TokenCore에서 고르고, 창마다 폭이 같은 칸에 이름·값·가는 바를 넣어 열을 맞춘다. 이름 아래 보조 줄에 리셋 시각을 두고, 빨리 소진 중일 때만 그 줄이 경고 문구로 바뀐다. "여유" 칩은 없앤다.
+- **수용 기준**: T(`LedgerBoardTests/testCollapsedRowPicksTwoWindows`). 창 3개→2개, 1개→1개, 컨텍스트 창 제외. T(`LedgerSurfaceTests/testTheProviderListIsATable`)로 행 높이 토큰을 쓰고 목록이 `LedgerPanel` 안에 없는지 단언한다.
+- **선행**: M3-10 · **위험**: 긴 언어에서 잘릴 수 있다. ko·en 렌더로 보조 확인한다.
 
 ### M3-03 오늘 스트립을 스크롤 밖에 고정 · S
 - **목표**: 공급자가 많아도 오늘 토큰·비용이 항상 보인다.
@@ -285,6 +288,41 @@ G1 명령 전부 통과에 더해 T(`LedgerBoardTests`), T(`LedgerSurfaceTests`)
 - **수용 기준**: T(`LedgerSurfaceTests/testLedgerHonoursReduceMotionAndContrast`).
 - **선행**: M3-08 · **위험**: 기본 대비의 색은 바꾸지 않는다.
 
+### M3-10 색과 숫자 글꼴을 브리프대로 · S
+- **목표**: 정상일 때는 색이 없다. 색은 위험·오래됨에만 쓴다(사용자 요청 2026-12-22: "AI가 만든 것 같지 않게").
+- **파일**: `LedgerTokens.swift`, `LedgerBoardView.swift`, `LedgerInspector.swift`, `LedgerInspectorPanels.swift`, `Tests/LedgerSurfaceTests.swift`, `docs/redesign-v2/03-design-ledger.md`
+- **접근**: `risk(.normal)`이 하늘색을 돌려줘 정상 숫자·바·칩이 모두 파랗던 것이 가장 큰 원인이다. 본문색으로 바꾼다. 남색 배경은 무채색으로, 선택 표시는 사용자의 macOS 강조색으로 바꾼다. 숫자는 SF Mono 대신 시스템 글꼴의 고정폭 숫자를 쓴다.
+- **수용 기준**: T(`LedgerSurfaceTests/testHealthyWindowsHaveNoColour`), T(`LedgerSurfaceTests/testPaletteIsNeutralAndReadable`)로 회색 토큰이 무채색이고 본문·보조·흐린 글자의 대비가 4.5:1 이상인지 색상값으로 계산한다.
+- **선행**: 없음 · **위험**: 경고·위험 색은 유지한다.
+
+### M3-11 히어로를 카드 틀에서 눈금으로 · M
+- **목표**: "작은 라벨 + 큰 숫자 + 바" 카드 대신, 창의 시간 단위가 보이는 눈금으로 남은 양을 보인다.
+- **파일**: `LedgerBoard.swift`, `LedgerBoardView.swift`, `LedgerTokens.swift`, `LedgerText.swift`, 테스트 2종
+- **접근**: 테두리 카드와 숫자 위 라벨을 없애고 숫자·창 이름·리셋을 한 줄 구성으로 놓는다. 바는 창 길이만큼 나눈다(5시간=5칸, 7일=7칸, 24시간=6시간씩 4칸, 30일=나누지 않음). 칸 수는 TokenCore가 정한다. 푸터의 범례는 눈금 옆 설명으로 옮기고, 헤더의 앱 로고와 중복된 설정 버튼을 뺀다. "남은 %"일 때 눈금 방향(HG-010)은 바꾸지 않는다.
+- **수용 기준**: T(`LedgerBoardTests/testRulerDivisionsFollowTheWindow`), T(`LedgerSurfaceTests/testTheHeroIsNotACard`).
+- **선행**: M3-02 · **위험**: 가장 빡빡한 한도라는 뜻이 사라지지 않게 문구와 VoiceOver 라벨에 남긴다.
+
+### M3-12 Inspector를 카드 묶음에서 폼과 표로 · M
+- **목표**: 설정 화면이 macOS 설정처럼 읽힌다. 같은 모양의 카드 12개를 없앤다.
+- **파일**: `LedgerInspector.swift`, `LedgerInspectorPanels.swift`, `LedgerTokens.swift`, `LedgerText.swift`, `Tests/LedgerSurfaceTests.swift`
+- **접근**: 구획은 테두리 상자 대신 제목과 헤어라인으로 나누고, 폼 폭을 제한해 라벨과 스위치를 가깝게 둔다. 공급자는 표 하나로 만들고 꺼진 공급자는 아래에 접힌 줄로 모은다. 제목과 똑같은 행 라벨(주 표시, 전역 단축키)을 정리한다. 사이드바의 왼쪽 색 막대와 앱 로고를 뺀다. 일별 막대는 폭을 제한한다.
+- **수용 기준**: T(`LedgerSurfaceTests/testTheInspectorIsAFormNotCards`), T(`LedgerSurfaceTests/testProvidersAreOneTable`).
+- **선행**: M3-10 · **위험**: 기존 동작(키 저장·폴더 선택·연결 확인)이 모두 남아야 한다.
+
+### M3-13 스위치와 선택 컨트롤을 macOS 것으로 · S
+- **목표**: 직접 그린 스위치·분할 버튼 대신 시스템 컨트롤을 쓴다.
+- **파일**: `LedgerTokens.swift`, `LedgerInspector.swift`, `LedgerDebugRender.swift` 또는 `TokenMonitorApp.swift`, `Tests/LedgerSurfaceTests.swift`
+- **접근**: 헤드리스 렌더에서만 그린 모양을 쓰고 앱에서는 `Toggle(.switch)`와 `Picker(.segmented)`를 쓴다. 헤드리스 PNG가 실제 모습과 달라지므로, 실제 창으로 Inspector를 그리는 디버그 화면 값을 추가한다.
+- **수용 기준**: T(`LedgerSurfaceTests/testControlsAreNativeOutsideHeadlessRenders`). 픽스처로 실제 창 PNG 생성 exit 0.
+- **선행**: M3-12 · **위험**: 스위치의 접근성 라벨은 M3-08에서 필수로 바꾼다.
+
+### M3-14 앱 아이콘 다시 그리기 · S
+- **목표**: 그라디언트 게이지와 네 갈래 반짝이를 없애고 제품의 핵심(칸으로 나뉜 눈금과 지금 위치)을 단순한 모양으로 그린다.
+- **파일**: `Scripts/generate-app-icons.swift`, `Resources/Assets.xcassets/AppIcon.appiconset/`, `Resources/TokenPilot.icns`, `Sources/TokenApp/Resources/TokenPilotMark.png`
+- **접근**: 코드로 그린다. 16px에서도 읽히도록 작은 크기는 칸 수를 줄인다. 따로 되돌릴 수 있게 이 작업만 커밋한다.
+- **수용 기준**: 스크립트 exit 0, 아이콘 10개 크기 일치, 번들의 icns 존재, 16·32·128·512px를 눈으로 확인. 채택 여부는 HG-014.
+- **선행**: M3-11 · **위험**: 이미 배포된 아이콘과 달라진다.
+
 ### G3 — M3 완료 판정
 G2 전부 통과에 더해, 언어 5종(ko·en·ja·zh-Hans·zh-Hant) 각각 `--render-ledger <dir> --language <코드>` exit 0에 파일 8개.
 
@@ -295,7 +333,7 @@ G2 전부 통과에 더해, 언어 5종(ko·en·ja·zh-Hans·zh-Hant) 각각 `--
 ### M4-01 README와 저장소 지침을 새 UI로 · S
 - **목표**: 공개 문서가 없는 화면을 소개하지 않는다.
 - **파일**: `README.md`(필요하면 ko·ja·zh-CN), `AGENTS.md`, `Sources/TokenApp/AGENTS.md`
-- **접근**: README의 "Bento popover", "Bento Overview", "⌘K command palette" 소개를 Ledger 보드·Inspector로 바꾼다. 지침 두 곳의 화면 표와 코드 맵에 `Ledger/`를 넣는다. M2-02에서 문구가 바뀌므로 `docs/assets`의 Ledger 이미지도 합성 픽스처로 다시 렌더하고 `Scripts/generate-readme-assets.py`로 합친다(Pillow가 없으면 설치하지 않고 STATUS에 남긴다). README 4종의 "유일한 예외는 Grok OAuth 주간 기능" 문장도 `docs/PRIVACY.md`의 "Opt-in usage lookups" 목록과 맞춘다(M2-09에서 발견).
+- **접근**: README의 "Bento popover", "Bento Overview", "⌘K command palette" 소개를 Ledger 보드·Inspector로 바꾼다. 지침 두 곳의 화면 표와 코드 맵에 `Ledger/`를 넣는다. M2-02에서 문구가 바뀌므로 `docs/assets`의 Ledger 이미지도 합성 픽스처로 다시 렌더하고 `Scripts/generate-readme-assets.py`로 합친다(Pillow가 없으면 설치하지 않고 STATUS에 남긴다). README 4종의 "유일한 예외는 Grok OAuth 주간 기능" 문장도 `docs/PRIVACY.md`의 "Opt-in usage lookups" 목록과 맞춘다(M2-09에서 발견). M3에서 화면과 아이콘이 바뀌므로 `docs/assets/`의 이미지를 모두 새 렌더로 다시 만든다.
 - **수용 기준**: `rg -n "Bento|⌘K" README*.md` 결과 없음(HG-011에서 복원을 택하면 ⌘K는 유지). `rg -c "Ledger" AGENTS.md Sources/TokenApp/AGENTS.md` 두 파일 모두 1 이상. T(`TokenMonitorTests`) 실패 0.
 - **선행**: M3 · **위험**: README 문구를 고정한 테스트가 있으면 같은 강도로 옮긴다.
 

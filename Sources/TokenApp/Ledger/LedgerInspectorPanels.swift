@@ -94,7 +94,7 @@ private struct LedgerProviderCard: View {
                     } else {
                         HStack(spacing: 8) {
                             if let folder = model.grantedSourceFolderName(provider) {
-                                LedgerChip(text: "\(LedgerL10n.text("providers.folder", language)): \(folder)", tone: LedgerPalette.accent(scheme))
+                                LedgerChip(text: "\(LedgerL10n.text("providers.folder", language)): \(folder)")
                                 LedgerTextLink(title: LedgerL10n.text("providers.clearFolder", language)) {
                                     model.clearProviderSourceFolder(provider)
                                 }
@@ -286,16 +286,16 @@ struct LedgerAlertsPage: View {
         Button(action: action) {
             Text(title)
                 .font(LedgerType.number(10.5, active ? .semibold : .regular))
-                .foregroundStyle(active ? LedgerPalette.accent(scheme) : LedgerPalette.textMuted(scheme))
+                .foregroundStyle(active ? LedgerPalette.background(scheme) : LedgerPalette.textMuted(scheme))
                 .padding(.horizontal, 7)
                 .padding(.vertical, 3)
                 .background(
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .fill(active ? LedgerPalette.accent(scheme).opacity(0.14) : LedgerPalette.surfaceRaised(scheme))
+                        .fill(active ? LedgerPalette.text(scheme) : Color.clear)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        .stroke(active ? LedgerPalette.accent(scheme).opacity(0.55) : LedgerPalette.border(scheme), lineWidth: LedgerMetrics.hairline)
+                        .stroke(active ? Color.clear : LedgerPalette.border(scheme), lineWidth: LedgerMetrics.hairline)
                 )
         }
         .buttonStyle(.plain)

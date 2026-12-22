@@ -4,8 +4,9 @@ import TokenCore
 
 // Ledger design tokens for the v2 popover and Inspector.
 // Source of truth for the visual language: docs/redesign-v2/03-design-ledger.md.
-// The short version: opaque surfaces, 1px hairlines, 6/8px radii, monospaced digits,
-// no gradients, no glass, colour only where a number is actually at risk.
+// The short version: opaque neutral surfaces, 1px hairlines, 6/8px radii, fixed-width digits,
+// no gradients, no glass, colour only where a number is actually at risk. Selection uses the
+// accent colour the user chose in macOS.
 
 enum LedgerMetrics {
     static let popoverWidth: CGFloat = 420
@@ -31,54 +32,61 @@ extension Color {
 
 enum LedgerPalette {
     static func background(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0x0B0F14) : Color(ledgerHex: 0xF5F7FA)
+        scheme == .dark ? Color(ledgerHex: 0x1C1C1E) : Color(ledgerHex: 0xFFFFFF)
     }
     static func surface(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0x111820) : Color(ledgerHex: 0xFFFFFF)
+        scheme == .dark ? Color(ledgerHex: 0x242426) : Color(ledgerHex: 0xF4F4F5)
     }
     static func surfaceRaised(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0x16202A) : Color(ledgerHex: 0xEDF2F7)
+        scheme == .dark ? Color(ledgerHex: 0x303033) : Color(ledgerHex: 0xE9E9EB)
     }
     static func border(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0x263241) : Color(ledgerHex: 0xD8E0E9)
+        scheme == .dark ? Color(ledgerHex: 0x39393C) : Color(ledgerHex: 0xDCDCDF)
     }
     static func borderStrong(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0x3A4D63) : Color(ledgerHex: 0xB8C4D2)
+        scheme == .dark ? Color(ledgerHex: 0x59595D) : Color(ledgerHex: 0xB9B9BD)
     }
     static func text(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0xE5EDF5) : Color(ledgerHex: 0x0F1720)
+        scheme == .dark ? Color(ledgerHex: 0xF0F0F1) : Color(ledgerHex: 0x19191A)
     }
     static func textMuted(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0x8FA1B3) : Color(ledgerHex: 0x556373)
+        scheme == .dark ? Color(ledgerHex: 0xABABAF) : Color(ledgerHex: 0x56565A)
     }
     static func textFaint(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0x647789) : Color(ledgerHex: 0x7E8B99)
+        scheme == .dark ? Color(ledgerHex: 0x929296) : Color(ledgerHex: 0x6B6B6F)
     }
-    static func accent(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0x6EA8FF) : Color(ledgerHex: 0x1F6FEB)
+    /// A quota bar that is doing fine: ink, a step back from the number beside it.
+    static func meter(_ scheme: ColorScheme) -> Color {
+        scheme == .dark ? Color(ledgerHex: 0xC4C4C8) : Color(ledgerHex: 0x46464A)
     }
     static func ok(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0x35C26B) : Color(ledgerHex: 0x15803D)
+        scheme == .dark ? Color(ledgerHex: 0x3CC46F) : Color(ledgerHex: 0x147A3A)
     }
     static func warning(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0xF0A93B) : Color(ledgerHex: 0xB45309)
+        scheme == .dark ? Color(ledgerHex: 0xF0A93B) : Color(ledgerHex: 0xA04A08)
     }
     static func danger(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0xF05D5E) : Color(ledgerHex: 0xB91C1C)
+        scheme == .dark ? Color(ledgerHex: 0xFF6B66) : Color(ledgerHex: 0xB91C1C)
     }
     static func fill(_ scheme: ColorScheme) -> Color {
         scheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.05)
     }
 
-    /// The colour a quota bar and its number are allowed to wear.
-    /// Healthy windows stay in the quiet accent; amber and red are reserved for actual risk.
+    /// The colour a quota number is allowed to wear. A healthy one wears none, so amber and red are
+    /// the only things on the board that call for attention.
     static func risk(_ risk: CapacityRisk, _ scheme: ColorScheme) -> Color {
         switch risk {
         case .critical: return danger(scheme)
         case .warning: return warning(scheme)
-        case .stale: return textFaint(scheme)
-        case .unavailable: return textFaint(scheme)
-        case .informational, .normal: return accent(scheme)
+        case .stale, .unavailable: return textFaint(scheme)
+        case .informational, .normal: return text(scheme)
+        }
+    }
+
+    static func bar(_ risk: CapacityRisk, _ scheme: ColorScheme) -> Color {
+        switch risk {
+        case .critical, .warning, .stale, .unavailable: return self.risk(risk, scheme)
+        case .informational, .normal: return meter(scheme)
         }
     }
 }
@@ -90,9 +98,9 @@ enum LedgerType {
     static func title(_ size: CGFloat = 13, _ weight: Font.Weight = .semibold) -> Font {
         .system(size: size, weight: weight)
     }
-    /// Numbers only. SF Mono keeps columns aligned and stops a percentage from breathing.
+    /// Fixed-width digits keep columns aligned and stop a percentage from breathing.
     static func number(_ size: CGFloat, _ weight: Font.Weight = .semibold) -> Font {
-        .system(size: size, weight: weight, design: .monospaced)
+        .system(size: size, weight: weight).monospacedDigit()
     }
 }
 
@@ -335,10 +343,10 @@ struct LedgerSwitch: View {
         } label: {
             ZStack(alignment: isOn ? .trailing : .leading) {
                 Capsule()
-                    .fill(isOn ? LedgerPalette.accent(scheme) : LedgerPalette.border(scheme))
+                    .fill(isOn ? Color.accentColor : LedgerPalette.borderStrong(scheme))
                     .frame(width: 30, height: 17)
                 Circle()
-                    .fill(isOn ? LedgerPalette.background(scheme) : LedgerPalette.textMuted(scheme))
+                    .fill(Color.white)
                     .frame(width: 13, height: 13)
                     .padding(2)
             }

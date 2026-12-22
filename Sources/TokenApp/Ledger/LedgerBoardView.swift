@@ -305,7 +305,7 @@ struct LedgerHeroCard: View {
                     Spacer(minLength: 0)
                     LedgerChip(
                         text: window.source.label(language),
-                        tone: window.source == .providerReported ? LedgerPalette.accent(scheme) : LedgerPalette.textMuted(scheme)
+                        tone: LedgerPalette.textMuted(scheme)
                     )
                     if window.freshness == .stale {
                         LedgerChip(text: LedgerL10n.text("fresh.stale", language), tone: LedgerPalette.warning(scheme))
@@ -343,7 +343,7 @@ struct LedgerHeroCard: View {
                 LedgerBar(
                     fraction: window.fillFraction(model.settings.capacityPercentDisplay),
                     elapsedFraction: window.elapsedFraction(now: now),
-                    color: LedgerPalette.risk(window.risk, scheme),
+                    color: LedgerPalette.bar(window.risk, scheme),
                     height: 6
                 )
 
@@ -443,7 +443,7 @@ struct LedgerProviderRow: View {
                 LedgerBar(
                     fraction: worst.fillFraction(percentDisplay),
                     elapsedFraction: worst.elapsedFraction(now: now),
-                    color: LedgerPalette.risk(worst.risk, scheme)
+                    color: LedgerPalette.bar(worst.risk, scheme)
                 )
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     if let reset = worst.resetText(language: language, now: now) {
@@ -587,7 +587,7 @@ struct LedgerWindowDetailRow: View {
                 LedgerBar(
                     fraction: window.fillFraction(model.settings.capacityPercentDisplay),
                     elapsedFraction: window.elapsedFraction(now: now),
-                    color: LedgerPalette.risk(window.risk, scheme)
+                    color: LedgerPalette.bar(window.risk, scheme)
                 )
             }
             if detail.showsPace, let sentence = window.paceSentence(language: language, now: now) {
@@ -629,7 +629,7 @@ struct LedgerSparkline: View {
                         path.addLine(to: point)
                     }
                 }
-                .stroke(LedgerPalette.accent(scheme), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
+                .stroke(LedgerPalette.meter(scheme), style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             }
         }
         .accessibilityHidden(true)

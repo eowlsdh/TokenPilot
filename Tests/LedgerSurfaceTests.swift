@@ -174,4 +174,50 @@ final class LedgerSurfaceTests: XCTestCase {
             }
         }
     }
+
+    /// Every healthy number, bar and switch was the same sky blue, so nothing on the board stood out.
+    func testHealthyWindowsHaveNoColour() throws {
+        let tokens = try source("Ledger/LedgerTokens.swift")
+        let palette = try block("enum LedgerPalette", in: tokens)
+        XCTAssertTrue(try block("static func risk(_ risk: CapacityRisk", in: palette).contains("case .informational, .normal: return text(scheme)"))
+        XCTAssertTrue(try block("static func bar(_ risk: CapacityRisk", in: palette).contains("case .informational, .normal: return meter(scheme)"))
+        XCTAssertFalse(palette.contains("static func accent("), "selection follows the accent colour the user chose in macOS")
+
+        // SF Mono on every figure reads as a costume; the system face has fixed-width digits of its own.
+        XCTAssertFalse(tokens.contains("design: .monospaced"))
+        XCTAssertTrue(try block("static func number(", in: tokens).contains(".monospacedDigit()"))
+    }
+
+    func testPaletteIsNeutralAndReadable() throws {
+        let palette = try block("enum LedgerPalette", in: source("Ledger/LedgerTokens.swift"))
+        func colours(_ name: String) throws -> [[Double]] {
+            let body = try block("static func \(name)(_ scheme: ColorScheme)", in: palette)
+            let values = body.components(separatedBy: "ledgerHex: 0x").dropFirst().compactMap { UInt32($0.prefix(6), radix: 16) }
+            XCTAssertEqual(values.count, 2, "\(name): one dark and one light value")
+            return values.map { hex in [16, 8, 0].map { Double((hex >> $0) & 0xFF) } }
+        }
+        func luminance(_ rgb: [Double]) -> Double {
+            zip(rgb, [0.2126, 0.7152, 0.0722]).reduce(0) { sum, part in
+                let channel = part.0 / 255
+                return sum + part.1 * (channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4))
+            }
+        }
+        func contrast(_ a: [Double], _ b: [Double]) -> Double {
+            let (light, dark) = (max(luminance(a), luminance(b)), min(luminance(a), luminance(b)))
+            return (light + 0.05) / (dark + 0.05)
+        }
+
+        for name in ["background", "surface", "surfaceRaised", "border", "borderStrong", "text", "textMuted", "textFaint", "meter"] {
+            for rgb in try colours(name) {
+                XCTAssertLessThanOrEqual((rgb.max() ?? 0) - (rgb.min() ?? 0), 4, "\(name) is tinted")
+            }
+        }
+        for ground in ["background", "surface"] {
+            for name in ["text", "textMuted", "textFaint", "ok", "warning", "danger"] {
+                for (ink, paper) in zip(try colours(name), try colours(ground)) {
+                    XCTAssertGreaterThanOrEqual(contrast(ink, paper), 4.5, "\(name) on \(ground)")
+                }
+            }
+        }
+    }
 }

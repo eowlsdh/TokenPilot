@@ -113,7 +113,7 @@ struct LedgerInspectorView: View {
         } label: {
             HStack(spacing: 8) {
                 Rectangle()
-                    .fill(selected ? LedgerPalette.accent(scheme) : Color.clear)
+                    .fill(selected ? Color.accentColor : Color.clear)
                     .frame(width: 2, height: 16)
                 Image(systemName: item.systemImage)
                     .font(.system(size: 12, weight: .medium))
@@ -318,7 +318,7 @@ struct LedgerUsagePage: View {
                                 tokens: share.tokens,
                                 percent: share.tokenPercent,
                                 cost: share.estimatedCostUSD.map { model.formattedCost($0) },
-                                color: LedgerPalette.accent(scheme)
+                                color: LedgerPalette.meter(scheme)
                             )
                         }
                     }
@@ -333,7 +333,7 @@ struct LedgerUsagePage: View {
                                     tokens: share.tokens,
                                     percent: share.percent,
                                     cost: nil,
-                                    color: LedgerPalette.accent(scheme)
+                                    color: LedgerPalette.meter(scheme)
                                 )
                             }
                         }
@@ -388,7 +388,7 @@ struct LedgerDailyBars: View {
                         VStack(spacing: 4) {
                             Spacer(minLength: 0)
                             RoundedRectangle(cornerRadius: 2, style: .continuous)
-                                .fill(bar.tokens > 0 ? LedgerPalette.accent(scheme).opacity(0.85) : LedgerPalette.border(scheme).opacity(0.6))
+                                .fill(bar.tokens > 0 ? LedgerPalette.meter(scheme) : LedgerPalette.border(scheme).opacity(0.6))
                                 .frame(height: max(2, CGFloat(Double(bar.tokens) / Double(maxTokens)) * 76))
                             Text(bar.dayLabel)
                                 .font(LedgerType.label(9.5))
