@@ -1342,20 +1342,27 @@ final class TokenPilotViewModel: ObservableObject {
                 // the board fresh without turning every log line into a refresh + re-render storm.
                 // Everything written before the floor shares the one pass that runs at it.
                 guard self.sourceChangeTask == nil else { return }
-                let delay = WakeRefreshGate.delay(
-                    lastRefreshFinishedAt: self.lastRefreshFinishedAt,
-                    now: Date(),
-                    isRefreshing: self.refreshPasses.isRunning,
-                    minimumInterval: 15
-                )
                 self.sourceChangeTask = Task { [weak self] in
-                    try? await Task.sleep(for: .seconds(delay))
-                    guard !Task.isCancelled, let self else { return }
+                    // Asked again after each wait, because another pass may have finished meanwhile.
+                    while let delay = self?.sourceChangeDelay, delay > 0 {
+                        try? await Task.sleep(for: .seconds(delay))
+                        guard !Task.isCancelled else { return }
+                    }
+                    guard let self else { return }
                     self.sourceChangeTask = nil
                     await self.refresh(reason: .automaticTimer)
                 }
             }
         }
+    }
+
+    private var sourceChangeDelay: TimeInterval {
+        WakeRefreshGate.delay(
+            lastRefreshFinishedAt: lastRefreshFinishedAt,
+            now: Date(),
+            isRefreshing: refreshPasses.isRunning,
+            minimumInterval: 15
+        )
     }
 
     func refreshAfterPopoverOpen() async {

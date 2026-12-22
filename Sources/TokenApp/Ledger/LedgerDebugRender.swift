@@ -109,8 +109,9 @@ enum LedgerDebugRenderer {
             guard let fixture = fixture(scenario, language) else { continue }
             let existing = Set(model.snapshots.map(\.provider))
             model.snapshots.append(contentsOf: fixture.snapshots.filter { !existing.contains($0.provider) })
-            model.capacityAssessments.append(contentsOf: fixture.capacityAssessments)
-            model.capacityPresentations.append(contentsOf: fixture.capacityAssessments.map { CapacityPresentationMapper().map($0) })
+            let added = fixture.capacityAssessments.filter { !existing.contains($0.observation.seriesID.provider) }
+            model.capacityAssessments.append(contentsOf: added)
+            model.capacityPresentations.append(contentsOf: added.map { CapacityPresentationMapper().map($0) })
         }
         return model
     }

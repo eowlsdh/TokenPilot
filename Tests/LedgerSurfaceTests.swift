@@ -345,6 +345,12 @@ final class LedgerSurfaceTests: XCTestCase {
         XCTAssertTrue(line.contains("display.shown("), "the line runs the same way as the number above it")
     }
 
+    /// Waiting once and then refreshing could land seconds after a pass that finished during the wait.
+    func testAChangedSourceAsksAgainAfterEachWait() throws {
+        let watcher = try block("private func armSourceFileWatcher()", in: try source("ViewModels/TokenPilotViewModel.swift"))
+        XCTAssertTrue(watcher.contains("while let delay = self?.sourceChangeDelay, delay > 0"))
+    }
+
     /// A stored interval the picker does not list leaves the control blank.
     func testBothSettingsScreensOfferTheSameRefreshIntervals() throws {
         let legacy = try source("Views/SettingsScreen.swift")

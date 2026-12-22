@@ -683,6 +683,11 @@ final class LedgerBoardTests: XCTestCase {
             let text = try XCTUnwrap(table[key], key, line: line)
             XCTAssertFalse(text.trimmingCharacters(in: .whitespaces).isEmpty, key, line: line)
             XCTAssertEqual(arguments(text), arguments(english), key, line: line)
+            // Numbered and unnumbered arguments in one string are undefined to printf.
+            let numbered = specifier.matches(in: text, range: NSRange(text.startIndex..., in: text))
+                .filter { Range($0.range(at: 2), in: text).map { text[$0] != "%" } ?? false }
+                .map { $0.range(at: 1).location != NSNotFound }
+            XCTAssertLessThanOrEqual(Set(numbered).count, 1, key, line: line)
             XCTAssertEqual(LedgerL10n.text(key, language), text, key, line: line)
         }
     }

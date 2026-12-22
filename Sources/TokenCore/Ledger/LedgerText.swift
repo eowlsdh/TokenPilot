@@ -11,7 +11,7 @@ public enum LedgerL10n {
             let code = Locale.preferredLanguages.first ?? "en"
             if code.hasPrefix("ko") { return .ko }
             if code.hasPrefix("ja") { return .ja }
-            if code.hasPrefix("zh-Hant") || code.hasPrefix("zh-HK") || code.hasPrefix("zh-TW") { return .zhHant }
+            if ["zh-Hant", "zh-HK", "zh-TW", "zh-MO"].contains(where: code.hasPrefix) { return .zhHant }
             if code.hasPrefix("zh") { return .zhHans }
             return .en
         default:
@@ -57,7 +57,7 @@ public enum LedgerL10n {
         "board.expand": "자세히",
         "board.collapse": "접기",
         "board.noValue": "값 없음",
-        "board.unusedHint": "리셋 %@ 전 · %2$d%% 남음. 쓸 수 있는 여유가 있습니다.",
+        "board.unusedHint": "리셋 %1$@ 전 · %2$d%% 남음. 쓸 수 있는 여유가 있습니다.",
         "board.todayTokens": "오늘 %@ 토큰",
         "board.failed": "실패",
 
@@ -228,7 +228,7 @@ public enum LedgerL10n {
         "board.expand": "Details",
         "board.collapse": "Collapse",
         "board.noValue": "No value",
-        "board.unusedHint": "Resets in %@ · %2$d%% unused. Some of it is still there to use.",
+        "board.unusedHint": "Resets in %1$@ · %2$d%% unused. Some of it is still there to use.",
         "board.todayTokens": "%@ tokens today",
         "board.failed": "Failed",
 
