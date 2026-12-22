@@ -258,6 +258,30 @@ final class LedgerSurfaceTests: XCTestCase {
         XCTAssertTrue(bars.contains("LocalizedDateLabels.weekday(englishAbbreviation: bar.dayLabel, language: language)"))
     }
 
+    /// A switch whose label is empty is announced as "switch, on" and nothing else.
+    func testSwitchesRequireALabel() throws {
+        let tokens = try source("Ledger/LedgerTokens.swift")
+        let inspector = try source("Ledger/LedgerInspector.swift")
+        for (name, file, control) in [("LedgerSwitch", tokens, "Toggle(label,"), ("LedgerMenuPicker", tokens, "Picker(label,"), ("LedgerChoiceRow", inspector, "Picker(label,")] {
+            let view = try block("struct \(name)", in: file)
+            XCTAssertTrue(view.contains("    let label: String\n"), "\(name) must not have a default label")
+            XCTAssertTrue(view.contains(control), name)
+        }
+        for path in ["LedgerTokens", "LedgerInspector", "LedgerInspectorPanels", "LedgerBoardView"] {
+            let file = try source("Ledger/\(path).swift")
+            for unlabelled in ["help ?? \"\"", "Toggle(\"\"", "Picker(\"\"", "label: \"\""] {
+                XCTAssertFalse(file.contains(unlabelled), "\(path): \(unlabelled)")
+            }
+        }
+
+        // The hero and the closed row are one stop each, and TokenCore writes what they say.
+        let board = try source("Ledger/LedgerBoardView.swift")
+        XCTAssertTrue(try block("struct LedgerHero", in: board).contains(".accessibilityLabel(window.accessibilityLabel("))
+        XCTAssertTrue(try block("struct LedgerProviderRow", in: board).contains(".accessibilityLabel(provider.accessibilityLabel("))
+        let chip = try block("private func thresholdChip", in: try source("Ledger/LedgerInspectorPanels.swift"))
+        XCTAssertTrue(chip.contains(".accessibilityAddTraits(active ? .isSelected : [])"), "a chosen threshold differs only by its fill")
+    }
+
     func testInspectorExposesSampleDataAndCoverage() throws {
         let inspector = try source("Ledger/LedgerInspector.swift")
         let privacy = try block("struct LedgerPrivacyPage", in: inspector)

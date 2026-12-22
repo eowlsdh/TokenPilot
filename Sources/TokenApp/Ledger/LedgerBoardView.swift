@@ -335,7 +335,8 @@ struct LedgerHero: View {
         .padding(.horizontal, LedgerMetrics.gutter)
         .padding(.top, 14)
         .padding(.bottom, 16)
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(window.accessibilityLabel(name: model.providerDisplayName(window.provider), display: display, language: language, now: now))
     }
 }
 
@@ -366,8 +367,8 @@ struct LedgerProviderRow: View {
             .background(hovered ? LedgerPalette.fill(scheme).opacity(0.5) : Color.clear)
             .onHover { hovered = $0 }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel(accessibilityLine)
-            .accessibilityValue(isExpanded ? LedgerL10n.text("board.collapse", language) : LedgerL10n.text("board.expand", language))
+            .accessibilityLabel(provider.accessibilityLabel(name: model.providerDisplayName(provider.provider), display: percentDisplay, language: language, now: now))
+            .accessibilityHint(LedgerL10n.text(isExpanded ? "board.collapse" : "board.expand", language))
 
             if isExpanded {
                 detail
@@ -375,15 +376,6 @@ struct LedgerProviderRow: View {
                     .transition(.opacity)
             }
         }
-    }
-
-    private var accessibilityLine: String {
-        guard let worst = provider.worst else {
-            return model.providerDisplayName(provider.provider)
-        }
-        let shown = worst.shownPercent(percentDisplay) ?? 0
-        let unit = LedgerL10n.text(percentDisplay == .used ? "board.used" : "board.remaining", language)
-        return "\(model.providerDisplayName(provider.provider)), \(worst.label), \(shown)% \(unit)"
     }
 
     private var row: some View {

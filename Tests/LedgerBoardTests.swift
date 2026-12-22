@@ -561,6 +561,39 @@ final class LedgerBoardTests: XCTestCase {
         XCTAssertEqual(reported.nominalDurationMinutes, 42, "a length the provider reported is kept")
     }
 
+    // MARK: - VoiceOver
+
+    func testRowAccessibilityLabelIncludesReset() throws {
+        let short = try assessment(.claude, window: "five-hour", durationMinutes: 300, used: 58, resetInHours: 0.86)
+        let long = try assessment(.claude, window: "seven-day", durationMinutes: 10_080, used: 24, resetInHours: 26)
+        func label(_ language: TokenPilotLanguage) throws -> String {
+            let row = try XCTUnwrap(board([short, long], enabled: [.claude], language: language).providers.first)
+            return row.accessibilityLabel(name: "Claude Code", display: .remaining, language: language, now: now)
+        }
+        // "5h" and "51m" are read out as letters, so they are spelled out here.
+        XCTAssertEqual(try label(.en), "Claude Code, 5 hours 42% left, Resets in 51 minutes, 7 days 76% left, Resets in 1 day, provider reported")
+        XCTAssertEqual(try label(.ko), "Claude Code, 5시간 42% 남음, 51분 뒤 리셋, 7일 76% 남음, 1일 뒤 리셋, 공급자 보고")
+        for language in [TokenPilotLanguage.ja, .zhHans, .zhHant] {
+            let spoken = try label(language)
+            XCTAssertNil(spoken.range(of: "[0-9][hdm]\\b", options: .regularExpression), spoken)
+        }
+
+        let old = try assessment(.claude, window: "five-hour", durationMinutes: 300, used: 58, resetInHours: 0.86, ageSeconds: 3_600)
+        let stale = try XCTUnwrap(board([old], enabled: [.claude]).providers.first)
+        XCTAssertTrue(stale.accessibilityLabel(name: "Claude Code", display: .used, language: .en, now: now).hasPrefix("Claude Code, stale, 5 hours 58% used"))
+        let blank = ProviderSnapshot(provider: .claude, updatedAt: now)
+        let empty = try XCTUnwrap(board([], snapshots: [blank], enabled: [.claude]).providers.first)
+        XCTAssertEqual(empty.accessibilityLabel(name: "Claude Code", display: .remaining, language: .en, now: now), "Claude Code, No value")
+    }
+
+    func testHeroAccessibilityLabelStartsWithWhatItIsAbout() {
+        let hero = window("5h", remaining: 18, resetInHours: 2, durationMinutes: 300, emptyInHours: 1)
+        XCTAssertEqual(
+            hero.accessibilityLabel(name: "Codex", display: .remaining, language: .en, now: now),
+            "tightest limit, Codex 5 hours 18% left, Resets in 2 hours, provider reported, At this pace, empty in 1 hour (est.), 60% of the time gone"
+        )
+    }
+
     // MARK: - Copy
 
     func testKoreanAndEnglishCoverTheSameKeys() {

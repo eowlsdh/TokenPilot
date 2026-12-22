@@ -364,8 +364,9 @@ struct LedgerMark: View {
 struct LedgerSwitch: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.ledgerHeadless) private var headless
+    /// Read by VoiceOver; the visible name is the row's title.
+    let label: String
     let isOn: Bool
-    var help: String? = nil
     let onChange: (Bool) -> Void
 
     var body: some View {
@@ -380,11 +381,10 @@ struct LedgerSwitch: View {
                     .padding(2)
             }
         } else {
-            Toggle(help ?? "", isOn: Binding(get: { isOn }, set: { onChange($0) }))
+            Toggle(label, isOn: Binding(get: { isOn }, set: { onChange($0) }))
                 .toggleStyle(.switch)
                 .controlSize(.mini)
                 .labelsHidden()
-                .help(help ?? "")
         }
     }
 }
@@ -393,6 +393,7 @@ struct LedgerSwitch: View {
 struct LedgerMenuPicker<Value: Hashable>: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.ledgerHeadless) private var headless
+    let label: String
     let options: [(value: Value, label: String)]
     let selection: Value
     let onSelect: (Value) -> Void
@@ -401,7 +402,7 @@ struct LedgerMenuPicker<Value: Hashable>: View {
         if headless {
             plate
         } else {
-            Picker("", selection: Binding(get: { selection }, set: { onSelect($0) })) {
+            Picker(label, selection: Binding(get: { selection }, set: { onSelect($0) })) {
                 ForEach(options, id: \.value) { option in
                     Text(option.label).tag(option.value)
                 }

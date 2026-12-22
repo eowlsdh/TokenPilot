@@ -79,7 +79,7 @@ private struct LedgerProviderSetupRow: View {
                             Task { await model.checkConnection(provider) }
                         }
                     }
-                    LedgerSwitch(isOn: enabled, help: "\(model.providerDisplayName(provider)) \(LedgerL10n.text(enabled ? "providers.enabled" : "providers.disabled", language))") { newValue in
+                    LedgerSwitch(label: model.providerDisplayName(provider), isOn: enabled) { newValue in
                         model.setProvider(provider, isEnabled: newValue)
                     }
                 }
@@ -89,6 +89,9 @@ private struct LedgerProviderSetupRow: View {
             }
         }
         .padding(.vertical, enabled ? 9 : 7)
+        // Every row has the same "Check connection"; the group says whose it is.
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(model.providerDisplayName(provider))
     }
 
     @ViewBuilder
@@ -156,25 +159,17 @@ struct LedgerAlertsPage: View {
 
             LedgerFormSection(title: LedgerL10n.text("alerts.channels", language)) {
                 VStack(spacing: 2) {
-                    LedgerFormRow(title: LedgerL10n.text("alerts.global", language)) {
-                        settingToggle(\.globalNotificationsEnabled)
-                    }
+                    settingRow(LedgerL10n.text("alerts.global", language), \.globalNotificationsEnabled)
                     LedgerDivider()
-                    LedgerFormRow(title: LedgerL10n.text("alerts.macOS", language)) {
-                        settingToggle(\.macOSNotificationsEnabled)
-                    }
+                    settingRow(LedgerL10n.text("alerts.macOS", language), \.macOSNotificationsEnabled)
                     if model.settings.globalNotificationsEnabled && model.settings.macOSNotificationsEnabled {
                         LedgerDivider()
                         permissionRow
                     }
                     LedgerDivider()
-                    LedgerFormRow(title: LedgerL10n.text("alerts.telegram", language)) {
-                        settingToggle(\.telegramNotificationsEnabled)
-                    }
+                    settingRow(LedgerL10n.text("alerts.telegram", language), \.telegramNotificationsEnabled)
                     LedgerDivider()
-                    LedgerFormRow(title: LedgerL10n.text("alerts.discord", language)) {
-                        settingToggle(\.discordNotificationsEnabled)
-                    }
+                    settingRow(LedgerL10n.text("alerts.discord", language), \.discordNotificationsEnabled)
                     if model.isAlertsSnoozed {
                         LedgerDivider()
                         LedgerFormRow(title: LedgerL10n.text("alerts.snoozed", language)) {
@@ -263,11 +258,13 @@ struct LedgerAlertsPage: View {
         }
     }
 
-    private func settingToggle(_ keyPath: WritableKeyPath<AppSettings, Bool>) -> some View {
-        LedgerSwitch(isOn: model.settings[keyPath: keyPath]) { newValue in
-            var next = model.settings
-            next[keyPath: keyPath] = newValue
-            model.settings = next
+    private func settingRow(_ title: String, _ keyPath: WritableKeyPath<AppSettings, Bool>) -> some View {
+        LedgerFormRow(title: title) {
+            LedgerSwitch(label: title, isOn: model.settings[keyPath: keyPath]) { newValue in
+                var next = model.settings
+                next[keyPath: keyPath] = newValue
+                model.settings = next
+            }
         }
     }
 
@@ -300,6 +297,8 @@ struct LedgerAlertsPage: View {
             }
         }
         .padding(.vertical, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(model.capacityAlertRowTitle(row))
     }
 
     private func thresholdChip(title: String, active: Bool, action: @escaping () -> Void) -> some View {
@@ -319,6 +318,7 @@ struct LedgerAlertsPage: View {
                 )
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
     }
 }
 
@@ -372,7 +372,7 @@ struct LedgerMenuBarPage: View {
 
             LedgerFormSection(title: LedgerL10n.text("menubar.style", language)) {
                 VStack(spacing: 2) {
-                    LedgerChoiceRow(options: styles.map(\.1), selectedIndex: indexOfStyle()) { index in
+                    LedgerChoiceRow(label: LedgerL10n.text("menubar.style", language), options: styles.map(\.1), selectedIndex: indexOfStyle()) { index in
                         model.setMenuBarDisplayStyle(styles[index].0)
                     }
                     .padding(.vertical, 4)
@@ -380,6 +380,7 @@ struct LedgerMenuBarPage: View {
                     LedgerDivider()
                     LedgerFormRow(title: LedgerL10n.text("menubar.grouping", language)) {
                         LedgerChoiceRow(
+                            label: LedgerL10n.text("menubar.grouping", language),
                             options: [LedgerL10n.text("menubar.combined", language), LedgerL10n.text("menubar.separate", language)],
                             selectedIndex: model.settings.menuBarProviderGrouping == .separate ? 1 : 0,
                             width: 190
@@ -389,13 +390,13 @@ struct LedgerMenuBarPage: View {
                     }
                     LedgerDivider()
                     LedgerFormRow(title: LedgerL10n.text("menubar.width", language)) {
-                        LedgerChoiceRow(options: widths.map(\.1), selectedIndex: widths.firstIndex { $0.0 == model.settings.menuBarWidthLimit } ?? 1, width: 220) { index in
+                        LedgerChoiceRow(label: LedgerL10n.text("menubar.width", language), options: widths.map(\.1), selectedIndex: widths.firstIndex { $0.0 == model.settings.menuBarWidthLimit } ?? 1, width: 220) { index in
                             model.setMenuBarWidthLimit(widths[index].0)
                         }
                     }
                     LedgerDivider()
                     LedgerFormRow(title: LedgerL10n.text("menubar.trend", language)) {
-                        LedgerChoiceRow(options: trends.map(\.1), selectedIndex: trends.firstIndex { $0.0 == model.settings.menuBarTrendStyle } ?? 0, width: 220) { index in
+                        LedgerChoiceRow(label: LedgerL10n.text("menubar.trend", language), options: trends.map(\.1), selectedIndex: trends.firstIndex { $0.0 == model.settings.menuBarTrendStyle } ?? 0, width: 220) { index in
                             model.setMenuBarTrendStyle(trends[index].0)
                         }
                     }
@@ -406,6 +407,7 @@ struct LedgerMenuBarPage: View {
                 VStack(spacing: 2) {
                     LedgerFormRow(title: LedgerL10n.text("menubar.primary", language)) {
                         LedgerMenuPicker(
+                            label: LedgerL10n.text("menubar.primary", language),
                             options: [(Optional<Provider>.none, LedgerL10n.text("menubar.highestRisk", language))] +
                                 enabledProviders.map { (Optional($0), model.providerDisplayName($0)) },
                             selection: model.settings.menuBarDisplayTarget
@@ -416,12 +418,13 @@ struct LedgerMenuBarPage: View {
                         HStack(spacing: 12) {
                             if model.settings.menuBarShowsSecondaryProvider {
                                 LedgerMenuPicker(
+                                    label: LedgerL10n.text("menubar.showSecondary", language),
                                     options: [(Optional<Provider>.none, "—")] +
                                         enabledProviders.filter { $0 != model.settings.menuBarDisplayTarget }.map { (Optional($0), model.providerDisplayName($0)) },
                                     selection: model.settings.menuBarSecondaryDisplayTarget
                                 ) { model.setMenuBarSecondaryDisplayTarget($0) }
                             }
-                            LedgerSwitch(isOn: model.settings.menuBarShowsSecondaryProvider) { model.setMenuBarShowsSecondaryProvider($0) }
+                            LedgerSwitch(label: LedgerL10n.text("menubar.showSecondary", language), isOn: model.settings.menuBarShowsSecondaryProvider) { model.setMenuBarShowsSecondaryProvider($0) }
                         }
                     }
                 }
@@ -431,7 +434,7 @@ struct LedgerMenuBarPage: View {
                 VStack(spacing: 2) {
                     ForEach(enabledProviders) { provider in
                         LedgerFormRow(title: model.providerDisplayName(provider)) {
-                            LedgerSwitch(isOn: model.settings.menuBarMetricProviders.contains(provider)) {
+                            LedgerSwitch(label: model.providerDisplayName(provider), isOn: model.settings.menuBarMetricProviders.contains(provider)) {
                                 model.setMenuBarMetricProvider(provider, isVisible: $0)
                             }
                         }
@@ -442,7 +445,7 @@ struct LedgerMenuBarPage: View {
             LedgerFormSection {
                 VStack(spacing: 2) {
                     LedgerFormRow(title: LedgerL10n.text("menubar.hotkey", language)) {
-                        LedgerSwitch(isOn: model.settings.menuBarHotkeyEnabled) { newValue in
+                        LedgerSwitch(label: LedgerL10n.text("menubar.hotkey", language), isOn: model.settings.menuBarHotkeyEnabled) { newValue in
                             var next = model.settings
                             next.menuBarHotkeyEnabled = newValue
                             model.settings = next
@@ -452,6 +455,7 @@ struct LedgerMenuBarPage: View {
                         LedgerDivider()
                         LedgerFormRow(title: LedgerL10n.text("menubar.hotkey.keys", language)) {
                             LedgerMenuPicker(
+                                label: LedgerL10n.text("menubar.hotkey.keys", language),
                                 options: GlobalShortcutPreset.allCases.map { ($0, $0.displayLabel) },
                                 selection: model.settings.menuBarHotkeyPreset
                             ) { newValue in

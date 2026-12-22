@@ -125,6 +125,29 @@ public struct LedgerProvider: Identifiable, Sendable {
         )
     }
 
+    /// What VoiceOver reads for the closed row: the name, then what each column says in words.
+    public func accessibilityLabel(name: String, display: CapacityPercentDisplay, language: TokenPilotLanguage, now: Date) -> String {
+        let caption = rowCaption(language: language, now: now)
+        var parts = [name, caption.warning]
+        if let worst {
+            for window in rowWindows {
+                parts.append(window.spokenValue(display, language))
+                parts.append(window.resetText(language: language, now: now, spoken: true))
+            }
+            parts.append(worst.source.label(language))
+        } else {
+            if let value = valueWindows.first, let text = value.valueText {
+                parts.append("\(value.label) \(text)")
+            } else if let tokens = snapshot?.todayTokens, tokens > 0 {
+                parts.append(LedgerL10n.format("board.todayTokens", language, TokenPilotFormatters.compactNumber(tokens)))
+            } else {
+                parts.append(LedgerL10n.text("board.noValue", language))
+            }
+            parts.append(caption.text)
+        }
+        return parts.compactMap { $0 }.joined(separator: ", ")
+    }
+
     /// What the opened row adds for each percentage window, tightest first. The hero already gives the
     /// projection for `binding`, so that window does not repeat it.
     public func details(binding: LedgerWindow?, now: Date) -> [LedgerWindowDetail] {
@@ -493,17 +516,17 @@ extension LedgerWindow {
 
     /// One sentence under the bar. Every projection carries the word "estimated" through the
     /// "(est.)" suffix, so a burn-rate guess is never read as provider-reported quota.
-    public func paceSentence(language: TokenPilotLanguage, now: Date) -> String? {
+    public func paceSentence(language: TokenPilotLanguage, now: Date, spoken: Bool = false) -> String? {
         if let remainingPercent, remainingPercent == 0 {
             if let resetAt {
-                let left = TokenPilotFormatters.compactRemainingTime(until: resetAt, now: now, language: language)
+                let left = Self.timeLeft(until: resetAt, now: now, language: language, spoken: spoken)
                 return LedgerL10n.format("pace.exhausted", language, left)
             }
             return LedgerL10n.text("pace.exhaustedNoReset", language)
         }
         guard let pace else { return nil }
         if let resetAt = resetAt, pace.exhaustsBeforeReset(resetAt: resetAt) {
-            let eta = TokenPilotFormatters.compactRemainingTime(until: pace.estimatedExhaustionAt, now: now, language: language)
+            let eta = Self.timeLeft(until: pace.estimatedExhaustionAt, now: now, language: language, spoken: spoken)
             return LedgerL10n.format("pace.runsOut", language, eta)
         }
         return LedgerL10n.text("pace.holds", language)
@@ -524,10 +547,49 @@ extension LedgerWindow {
         return .holds
     }
 
-    public func resetText(language: TokenPilotLanguage, now: Date) -> String? {
+    public func resetText(language: TokenPilotLanguage, now: Date, spoken: Bool = false) -> String? {
         guard let resetAt else { return nil }
         guard resetAt > now else { return LedgerL10n.text("reset.anyMoment", language) }
-        return LedgerL10n.format("reset.in", language, TokenPilotFormatters.compactRemainingTime(until: resetAt, now: now, language: language))
+        return LedgerL10n.format("reset.in", language, Self.timeLeft(until: resetAt, now: now, language: language, spoken: spoken))
+    }
+
+    // MARK: VoiceOver
+
+    /// Everything the hero shows, as one sentence that starts with what it is about.
+    public func accessibilityLabel(name: String, display: CapacityPercentDisplay, language: TokenPilotLanguage, now: Date) -> String {
+        [
+            LedgerL10n.text("board.constrained", language),
+            "\(name) \(spokenValue(display, language))",
+            freshness == .stale ? LedgerL10n.text("fresh.stale", language) : nil,
+            resetText(language: language, now: now, spoken: true),
+            source.label(language),
+            paceSentence(language: language, now: now, spoken: true),
+            elapsedFraction(now: now).map { LedgerL10n.format("hero.elapsed", language, Int(($0 * 100).rounded())) }
+        ].compactMap { $0 }.joined(separator: ", ")
+    }
+
+    /// "5 hours 42% left".
+    func spokenValue(_ display: CapacityPercentDisplay, _ language: TokenPilotLanguage) -> String {
+        let unit = LedgerL10n.text(display == .used ? "board.used" : "board.remaining", language)
+        return "\(Self.spelledOut(label, language)) \(shownPercent(display) ?? 0)% \(unit)"
+    }
+
+    private static func timeLeft(until date: Date, now: Date, language: TokenPilotLanguage, spoken: Bool) -> String {
+        let compact = TokenPilotFormatters.compactRemainingTime(until: date, now: now, language: language)
+        return spoken ? spelledOut(compact, language) : compact
+    }
+
+    /// "5h", "7d" and "24m" are read out as letters. Anything else is already words.
+    private static func spelledOut(_ compact: String, _ language: TokenPilotLanguage) -> String {
+        let units: [Character: (unit: NSCalendar.Unit, seconds: TimeInterval)] = ["d": (.day, 86_400), "h": (.hour, 3_600), "m": (.minute, 60)]
+        guard let last = compact.last, let unit = units[last], let count = Int(compact.dropLast()) else { return compact }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.locale = LocalizedDateLabels.locale(for: LedgerL10n.effective(language))
+        let formatter = DateComponentsFormatter()
+        formatter.calendar = calendar
+        formatter.unitsStyle = .full
+        formatter.allowedUnits = unit.unit
+        return formatter.string(from: TimeInterval(count) * unit.seconds) ?? compact
     }
 }
 

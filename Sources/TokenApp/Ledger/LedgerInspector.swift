@@ -196,6 +196,7 @@ struct LedgerFormRow<Content: View>: View {
 struct LedgerChoiceRow: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(\.ledgerHeadless) private var headless
+    let label: String
     let options: [String]
     let selectedIndex: Int
     var width: CGFloat? = nil
@@ -204,8 +205,8 @@ struct LedgerChoiceRow: View {
     var body: some View {
         if headless {
             HStack(spacing: 0) {
-                ForEach(Array(options.enumerated()), id: \.offset) { index, label in
-                    Text(label)
+                ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+                    Text(option)
                         .font(LedgerType.label(12, .regular))
                         .foregroundStyle(LedgerPalette.text(scheme))
                         .frame(maxWidth: .infinity)
@@ -223,9 +224,9 @@ struct LedgerChoiceRow: View {
             )
             .frame(width: width)
         } else {
-            Picker("", selection: Binding(get: { selectedIndex }, set: { onSelect($0) })) {
-                ForEach(Array(options.enumerated()), id: \.offset) { index, label in
-                    Text(label).tag(index)
+            Picker(label, selection: Binding(get: { selectedIndex }, set: { onSelect($0) })) {
+                ForEach(Array(options.enumerated()), id: \.offset) { index, option in
+                    Text(option).tag(index)
                 }
             }
             .pickerStyle(.segmented)
@@ -268,6 +269,7 @@ struct LedgerUsagePage: View {
             )
 
             LedgerChoiceRow(
+                label: LedgerL10n.text("tab.usage", language),
                 options: [
                     LedgerL10n.text("usage.period.today", language),
                     LedgerL10n.text("usage.period.7d", language),
@@ -466,6 +468,7 @@ struct LedgerGeneralPage: View {
                 VStack(spacing: 2) {
                     LedgerFormRow(title: LedgerL10n.text("general.language", language)) {
                         LedgerMenuPicker(
+                            label: LedgerL10n.text("general.language", language),
                             options: TokenPilotLanguage.allCases.map { lang in
                                 (lang, lang == .system ? LedgerL10n.text("general.language.system", language) : lang.displayName)
                             },
@@ -478,13 +481,14 @@ struct LedgerGeneralPage: View {
                     }
                     LedgerDivider()
                     LedgerFormRow(title: LedgerL10n.text("general.launchAtLogin", language)) {
-                        LedgerSwitch(isOn: model.settings.launchAtLogin, help: LedgerL10n.text("general.launchAtLogin", language)) {
+                        LedgerSwitch(label: LedgerL10n.text("general.launchAtLogin", language), isOn: model.settings.launchAtLogin) {
                             model.setLaunchAtLogin($0)
                         }
                     }
                     LedgerDivider()
                     LedgerFormRow(title: LedgerL10n.text("general.refreshInterval", language)) {
                         LedgerMenuPicker(
+                            label: LedgerL10n.text("general.refreshInterval", language),
                             options: [30, 60, 120, 300, 900].map { seconds in
                                 (seconds, LedgerL10n.format("general.refreshIntervalValue", language, seconds))
                             },
@@ -498,6 +502,7 @@ struct LedgerGeneralPage: View {
                     LedgerDivider()
                     LedgerFormRow(title: LedgerL10n.text("general.percentDisplay", language)) {
                         LedgerChoiceRow(
+                            label: LedgerL10n.text("general.percentDisplay", language),
                             options: [
                                 LedgerL10n.text("general.percentRemaining", language),
                                 LedgerL10n.text("general.percentUsed", language)
@@ -513,6 +518,7 @@ struct LedgerGeneralPage: View {
                     LedgerDivider()
                     LedgerFormRow(title: LedgerL10n.text("general.currency", language)) {
                         LedgerMenuPicker(
+                            label: LedgerL10n.text("general.currency", language),
                             options: DisplayCurrency.allCases.map { ($0, $0.pickerLabel) },
                             selection: model.settings.displayCurrency
                         ) { newValue in
@@ -572,7 +578,7 @@ struct LedgerPrivacyPage: View {
             LedgerFormSection {
                 VStack(spacing: 2) {
                     LedgerFormRow(title: LedgerL10n.text("privacy.sample", language), detail: LedgerL10n.text("privacy.sampleHint", language)) {
-                        LedgerSwitch(isOn: model.settings.showMockDataWhenDisconnected, help: LedgerL10n.text("privacy.sample", language)) { newValue in
+                        LedgerSwitch(label: LedgerL10n.text("privacy.sample", language), isOn: model.settings.showMockDataWhenDisconnected) { newValue in
                             var next = model.settings
                             next.showMockDataWhenDisconnected = newValue
                             model.settings = next
