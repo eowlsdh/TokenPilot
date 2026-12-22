@@ -499,7 +499,7 @@ struct CurrentCapacitySignalCard: View {
         if item.assessment.actionKey == .refreshProvider {
             Task { await model.refresh() }
         } else {
-            model.selectedScreen = .settings
+            model.openLegacySettings()
         }
     }
 }

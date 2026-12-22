@@ -132,4 +132,21 @@ final class LedgerSurfaceTests: XCTestCase {
         XCTAssertFalse(row.contains("percentWindows.dropFirst()"))
         XCTAssertFalse(row.contains("worst.unusedHint"))
     }
+
+    /// History lives in its own window now, where changing the popover's old tab shows nothing.
+    func testHistoryActionsOpenAWindow() throws {
+        let model = try source("ViewModels/TokenPilotViewModel.swift")
+        let open = try block("func openLegacySettings()", in: model)
+        XCTAssertTrue(open.contains("selectedScreen = .settings"))
+        XCTAssertTrue(open.contains("onOpenLegacySettings?()"))
+        XCTAssertTrue(try block("func openProviderDiagnostics()", in: model).contains("openLegacySettings()"))
+
+        let action = try block("private func performAction(for item: CapacityDisplayItem)", in: source("Views/HistoryScreen.swift"))
+        XCTAssertTrue(action.contains("model.openLegacySettings()"))
+        XCTAssertFalse(action.contains("selectedScreen"))
+
+        // The settings window outlives being closed, so it has to notice a request while it exists.
+        XCTAssertTrue(try source("Views/Settings/SettingsSidebarWindow.swift").contains(".onChange(of: model.pendingSettingsCard, initial: true)"))
+        XCTAssertTrue(try source("Views/SettingsScreen.swift").contains(".onChange(of: model.pendingSettingsCard) { showPendingCard() }"))
+    }
 }

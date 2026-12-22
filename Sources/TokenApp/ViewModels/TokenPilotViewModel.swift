@@ -61,7 +61,13 @@ final class TokenPilotViewModel: ObservableObject {
     func openProviderDiagnostics() {
         settingsCardExpansion["diagnostics"] = true
         pendingSettingsCard = "diagnostics"
+        openLegacySettings()
+    }
+
+    /// Settings is a tab in the old popover and a window everywhere else.
+    func openLegacySettings() {
         selectedScreen = .settings
+        onOpenLegacySettings?()
     }
 
     /// The first stored event, when it falls after the start of the selected History period.

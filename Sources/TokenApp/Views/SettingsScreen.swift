@@ -87,13 +87,21 @@ struct SettingsScreen: View {
         }
         .onAppear {
             model.refreshStoredCredentialPresence()
-            if let card = model.pendingSettingsCard {
-                model.pendingSettingsCard = nil
-                scrollPosition.scrollTo(id: card, anchor: .top)
-            } else if selectedCategory == nil && model.settingsScrollOffset > 0 {
+            if !showPendingCard(), selectedCategory == nil && model.settingsScrollOffset > 0 {
                 scrollPosition.scrollTo(y: model.settingsScrollOffset)
             }
         }
+        .onChange(of: model.pendingSettingsCard) { showPendingCard() }
+        .onChange(of: selectedCategory) { showPendingCard() }
+    }
+
+    /// Cards are in the source category. Any other page would use the request up without showing it.
+    @discardableResult
+    private func showPendingCard() -> Bool {
+        guard selectedCategory == nil || selectedCategory == .sources, let card = model.pendingSettingsCard else { return false }
+        model.pendingSettingsCard = nil
+        scrollPosition.scrollTo(id: card, anchor: .top)
+        return true
     }
 
     @ViewBuilder
