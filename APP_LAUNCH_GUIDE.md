@@ -1,7 +1,7 @@
 # TokenPilot 앱 실행 가이드
 
 **상태**: macOS 메뉴바 유틸리티 앱 번들 `build/TokenPilot.app` 기준 가이드  
-**업데이트**: 2026-05-20 KST
+**업데이트**: 2026-12-22 KST
 
 ---
 
@@ -57,14 +57,12 @@ swift build
 
 - Dock 아이콘이 없어야 합니다. (`LSUIElement=true`)
 - 화면 우측 상단 메뉴바에 TokenPilot 항목이 1개 나타나야 합니다.
-- 메뉴바 label은 짧은 5시간/주간 남은 비율을 우선 표시합니다.
+- 메뉴바 label은 짧은 창의 남은 비율과 리셋까지 남은 시간을 표시합니다. 모양은 Inspector → 메뉴바에서 바꿉니다.
 
 예시:
 
 ```text
-5h 64% · W 56%
-5h 12% · W 38%
-5h 64% · W 56% 추정
+5h 42%·51m · 7d 76%·1d
 ```
 
 `MOCK`, `STALE`, `manual`, `est.` 같은 상태는 데이터 출처가 불확실할 때 보조 맥락으로 표시됩니다.
@@ -75,11 +73,9 @@ swift build
 
 메뉴바 항목을 클릭하면 팝오버가 열립니다.
 
-주요 탭:
-
-1. **Overview** — 오늘 토큰, 위험도, provider 카드, Daily Challenge, 알림 상태
-2. **History** — Today / Last 7 days / This month, 7일 차트, provider share, JSON/CSV export
-3. **Settings** — Data Sources, Notifications, Telegram, Discord, Language, Setup Guide, Privacy
+1. **팝오버** — 가장 빡빡한 한도, 공급자별 한 줄, 오늘 토큰·비용. 행을 누르면 나머지 창과 출처가 펼쳐집니다. ⌘R 새로고침.
+2. **Inspector 창** — 팝오버 아래의 `사용량`이나 `설정`, 또는 ⌘,로 엽니다. 사용량, 공급자, 알림, 메뉴바, 일반, 개인정보 페이지가 있습니다.
+3. **고급 창** — Inspector → 일반 → 고급에서 엽니다. 예산, 상태줄 설치, 실험 기능, JSON/CSV 내보내기, 히트맵이 있습니다.
 
 ---
 
@@ -100,7 +96,8 @@ swift build
 
 - 기본은 manual/estimated + local activity beta입니다.
 - local JSONL은 official web quota가 아니며 `EXPERIMENTAL`, `not web quota`, `est.` 맥락으로 표시됩니다.
-- Codex Limit Hints Connector는 사용자가 명시적으로 켠 경우에만 로컬 `codex app-server`에 `account/rateLimits/read`를 요청합니다. TokenPilot은 Codex access token을 직접 읽거나 저장하지 않습니다.
+- Codex Limit Hints Connector는 사용자가 명시적으로 켠 경우에만 로컬 `codex app-server`에 `account/rateLimits/read`를 요청합니다. 이 커넥터는 Codex access token을 읽거나 저장하지 않습니다.
+- 별도의 동의형 사용량 조회를 켜면 Codex CLI가 저장한 토큰을 읽습니다. 범위는 `docs/PRIVACY.md`의 "Opt-in usage lookups"에 있습니다.
 - token 값은 표시/저장/export/log 하지 않습니다.
 
 ---
@@ -112,10 +109,14 @@ swift build
 - 외부 네트워크 요청 없음
 - browser cookies 읽지 않음
 - TokenPilot 외부 Keychain item 읽지 않음
-- prompt/response transcript 본문 표시 목적 수집 없음
+- prompt/response 본문을 꺼내거나 저장하지 않음
+- OAuth 토큰과 자격 증명 파일 읽지 않음
 
 사용자가 직접 켠 경우에만 발생하는 외부 동작:
 
+- 저장한 API 키로 하는 잔액·사용량 조회(DeepSeek, MiniMax, Z.ai, OpenRouter)
+- 모두 확인을 누를 때의 provider 상태 페이지 조회
+- 동의형 사용량 조회(Claude, Codex, Grok, OpenCode Go, Kiro)
 - Codex Limit Hints Connector: ChatGPT 비공식 한도 힌트 조회
 - Telegram/Discord: 사용자가 저장한 credential로 test/alert message 전송
 
@@ -153,7 +154,8 @@ true
 
 ### 데이터가 비어 있음
 
-- Settings → Data Sources에서 `Check Connection` 또는 `Auto-detect sources`를 실행합니다.
+- Inspector → 공급자에서 `연결 확인`이나 `모두 확인`을 누르고, 필요하면 `폴더 선택…`으로 기록 폴더를 지정합니다.
+- 화면만 보고 싶으면 Inspector → 개인정보에서 샘플 보기를 켭니다. `MOCK` 표시가 함께 나옵니다.
 - Codex 값은 official quota가 아니라면 manual/estimated/local activity로 표시되는 것이 정상입니다.
 - 실제 Telegram/Discord test send는 credential을 저장하고 사용자가 버튼을 눌렀을 때만 수행됩니다.
 
@@ -164,8 +166,8 @@ true
 앱 실행 후 다음 공개 표면을 직접 확인합니다.
 
 - 메뉴바 label이 `5h`/weekly 남은 숫자를 짧게 표시하는지
-- Overview의 hero/provider row가 같은 source 상태를 일관되게 보여주는지
-- Settings Privacy 영역이 local-first, opt-in connector, credential handling 경계를 과장 없이 설명하는지
+- 팝오버 맨 위의 한도와 공급자 행이 같은 값과 출처를 보여주는지
+- Inspector → 개인정보가 읽는 것, 동의형 조회, 네트워크 사용을 과장 없이 설명하는지
 
 ---
 

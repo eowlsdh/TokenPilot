@@ -151,6 +151,18 @@ public struct ProviderDataSource: Codable, Equatable, Identifiable, Sendable {
 }
 
 public extension ProviderDataSource {
+    /// The check finds a saved key without reading it. When the last refresh was refused that key, the
+    /// provider is not connected, and only the refresh knows it.
+    func reflecting(_ errors: [CapacityRefreshError]) -> ProviderDataSource {
+        guard status == .connected,
+              errors.contains(where: { $0.provider == provider && $0.isKeychainReadFailure }) else { return self }
+        var source = self
+        source.status = .permissionDenied
+        source.confidence = .low
+        source.statusMessage = "API key could not be read"
+        return source
+    }
+
     func connectionDiagnostic() -> ProviderConnectionDiagnostic {
         ProviderConnectionDiagnostic(
             provider: provider,
@@ -162,14 +174,19 @@ public extension ProviderDataSource {
         )
     }
 
+    /// These read a saved key, not a folder or a pasted status.
+    private var readsSavedKey: Bool { [.deepseek, .minimax, .zai, .openrouter].contains(provider) }
+
     private var nextAction: ProviderConnectionNextAction {
         switch status {
         case .connected:
             return .refreshWhenStale
         case .notFound:
-            if provider == .deepseek || provider == .xai { return .enterAPIKey }
+            if readsSavedKey || provider == .xai { return .enterAPIKey }
             return provider == .codex ? .pasteCodexStatus : .chooseLocalSource
         case .permissionDenied:
+            // Checking again is what brings the Keychain prompt back.
+            if readsSavedKey { return .refreshWhenStale }
             return .grantFileAccess
         case .noUsableData:
             return .verifyTelemetry
@@ -180,7 +197,7 @@ public extension ProviderDataSource {
         case .disabled:
             return .enableProvider
         case .manual:
-            return provider == .deepseek || provider == .xai ? .enterAPIKey : .pasteCodexStatus
+            return readsSavedKey || provider == .xai ? .enterAPIKey : .pasteCodexStatus
         case .estimated:
             return .reviewManualEstimate
         }
@@ -194,6 +211,7 @@ public extension ProviderDataSource {
             if provider == .xai { return "xAI management API is not configured. No local files are scanned." }
             return "No readable source was found in the configured/default locations."
         case .permissionDenied:
+            if readsSavedKey { return "The saved API key could not be read from Keychain. Check the connection to try again." }
             return "A candidate source exists but macOS did not allow TokenPilot to read it."
         case .noUsableData:
             return "A source was found, but it did not contain usable usage metadata."
@@ -206,6 +224,7 @@ public extension ProviderDataSource {
         case .manual:
             if provider == .deepseek { return "DeepSeek is waiting for an API key saved in TokenPilot Keychain or manual balance fallback." }
             if provider == .xai { return "xAI management API is waiting for a key saved in TokenPilot Keychain and explicit provider enablement." }
+            if readsSavedKey { return "API key required" }
             return "Codex is waiting for pasted /status output or manual estimates."
         case .estimated:
             return "TokenPilot is using manual or unofficial estimate data."

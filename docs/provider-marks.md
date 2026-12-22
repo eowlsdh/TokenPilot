@@ -27,7 +27,7 @@ DeepSeek).
 | Antigravity CLI | `ProviderMark-gemini.png` | antigravity.google logo | on white |
 
 Brand colours are the ones Simple Icons records for each brand. `TokenPilotMark.png` is the app
-icon (`Resources/TokenPilot.icns`) at 128 px, for the popover header.
+icon (`Resources/TokenPilot.icns`) at 256 px, for the header of the older screens.
 
 ## Licence and trademarks
 

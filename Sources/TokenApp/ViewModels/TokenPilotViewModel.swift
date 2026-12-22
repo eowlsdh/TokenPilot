@@ -61,7 +61,13 @@ final class TokenPilotViewModel: ObservableObject {
     func openProviderDiagnostics() {
         settingsCardExpansion["diagnostics"] = true
         pendingSettingsCard = "diagnostics"
+        openLegacySettings()
+    }
+
+    /// Settings is a tab in the old popover and a window everywhere else.
+    func openLegacySettings() {
         selectedScreen = .settings
+        onOpenLegacySettings?()
     }
 
     /// The first stored event, when it falls after the start of the selected History period.
@@ -78,6 +84,10 @@ final class TokenPilotViewModel: ObservableObject {
     @Published var limitHistorySamples: [ProviderLimitSample] = []
     @Published var overviewUsage = AggregatedUsage(period: .today)
     @Published var historyUsage = AggregatedUsage(period: .today)
+    /// The same for the Ledger, which has no provider filter and must not follow the History window's.
+    @Published var ledgerUsage = AggregatedUsage(period: .today)
+    /// The last seven days of every provider's limits, whatever period History shows.
+    @Published var ledgerLimitSamples: [ProviderLimitSample] = []
     @Published var isRefreshing = false
     @Published var dataSourceMode: DataSourceMode = .disconnected
     @Published var connectionStatus: [Provider: String] = [:]
@@ -94,6 +104,15 @@ final class TokenPilotViewModel: ObservableObject {
     @Published private(set) var bridgeStateRevision: Int = 0
     var onOpenSettingsWindow: (() -> Void)?
     var onToggleFloatingHUD: (() -> Void)?
+    /// Opens the Ledger Inspector window on a given pane (popover links, context menu).
+    var onOpenLedgerInspector: ((LedgerInspectorTab) -> Void)?
+    /// Escape hatch to the pre-Ledger screens that have not been ported yet
+    /// (export, heatmap, budget, statusline installer, experimental options).
+    var onOpenLegacySettings: (() -> Void)?
+    var onOpenLegacyHistory: (() -> Void)?
+
+    /// Read-only clock for the Ledger board's countdowns; same tick the menu bar uses.
+    var menuBarNowForLedger: Date { menuBarNow }
     @Published var capacityAssessments: [CapacityAssessment] = []
     @Published var capacityPresentations: [CapacityPresentation] = []
     @Published var capacityEvidenceRecords: [CapacityEvidenceRecord] = []
@@ -183,11 +202,11 @@ final class TokenPilotViewModel: ObservableObject {
     private let settingsSaveDebounceNanoseconds: UInt64 = 350_000_000
     private let settingsRefreshDebounceNanoseconds: UInt64 = 450_000_000
     private var timer: Timer?
-    private var refreshInProgress = false
-    private var refreshQueued = false
+    private let refreshPasses = RefreshCoalescer()
     private var lastRefreshFinishedAt: Date?
     private var settingsSaveTask: Task<Void, Never>?
     private var settingsRefreshTask: Task<Void, Never>?
+    private var sourceChangeTask: Task<Void, Never>?
     private var experimentalShutdownTask: Task<Void, Never>?
 #if DEBUG
     private let debugFixtureMode: Bool
@@ -257,6 +276,8 @@ final class TokenPilotViewModel: ObservableObject {
         limitHistorySamples = fixture.limitHistorySamples
         overviewUsage = aggregationService.aggregate(snapshots: fixture.historySnapshots, period: .today)
         historyUsage = aggregationService.aggregate(snapshots: fixture.historySnapshots, period: selectedHistoryPeriod)
+        ledgerUsage = historyUsage
+        ledgerLimitSamples = fixture.limitHistorySamples
         isRefreshing = false
         dataSourceMode = fixture.dataSourceMode
         dataSources = fixture.dataSources
@@ -279,8 +300,6 @@ final class TokenPilotViewModel: ObservableObject {
         hasSavedTelegramToken = fixture.hasSavedTelegramToken
         hasSavedDiscordWebhook = fixture.hasSavedDiscordWebhook
         hasSavedDeepSeekAPIKey = fixture.hasSavedDeepSeekAPIKey
-        refreshInProgress = false
-        refreshQueued = false
         lastRefreshFinishedAt = fixture.referenceDate
         stopAutoRefresh()
     }
@@ -313,7 +332,7 @@ final class TokenPilotViewModel: ObservableObject {
 
         Task {
             let present = await Task.detached(priority: .utility) {
-                accounts.map { ((try? keychain.readSecret(account: $0)) ?? nil) != nil }
+                accounts.map { (try? keychain.containsSecret(account: $0)) ?? false }
             }.value
 
             publishIfChanged(present[0], to: \.hasSavedTelegramToken)
@@ -1306,6 +1325,8 @@ final class TokenPilotViewModel: ObservableObject {
         timer?.invalidate()
         timer = nil
         sourceFileWatcher.stop()
+        sourceChangeTask?.cancel()
+        sourceChangeTask = nil
     }
 
     private func armSourceFileWatcher() {
@@ -1315,18 +1336,47 @@ final class TokenPilotViewModel: ObservableObject {
         let directories = LocalSourceFileWatcher.defaultWatchedDirectories(settings: settings)
         sourceFileWatcher.start(directories: directories) { [weak self] in
             Task { @MainActor [weak self] in
-                await self?.refresh(reason: .automaticTimer)
+                guard let self else { return }
+                // Agents write logs continuously while they work. Each relevant event used to start
+                // a full pass every 3 seconds (the watcher's own cooldown); a 15-second floor keeps
+                // the board fresh without turning every log line into a refresh + re-render storm.
+                // Everything written before the floor shares the one pass that runs at it.
+                guard self.sourceChangeTask == nil else { return }
+                self.sourceChangeTask = Task { [weak self] in
+                    // Asked again after each wait, because another pass may have finished meanwhile.
+                    while let delay = self?.sourceChangeDelay, delay > 0 {
+                        try? await Task.sleep(for: .seconds(delay))
+                        guard !Task.isCancelled else { return }
+                    }
+                    guard let self else { return }
+                    self.sourceChangeTask = nil
+                    await self.refresh(reason: .automaticTimer)
+                }
             }
         }
+    }
+
+    private var sourceChangeDelay: TimeInterval {
+        WakeRefreshGate.delay(
+            lastRefreshFinishedAt: lastRefreshFinishedAt,
+            now: Date(),
+            isRefreshing: refreshPasses.isRunning,
+            minimumInterval: 15
+        )
     }
 
     func refreshAfterPopoverOpen() async {
 #if DEBUG
         guard !debugFixtureMode else { return }
 #endif
-        // MenuBarExtra can rebuild content during Settings ↔ Overview navigation.
-        // Keep this lifecycle hook lightweight; app-level timer/init/manual actions own provider refreshes.
+        // MenuBarExtra can rebuild content during Settings ↔ Overview navigation, so this hook
+        // stays cheap: it only reads the clock, and refreshes when the last completed pass is old
+        // enough to matter (20s) instead of showing yesterday's percentage until the next tick.
         menuBarNow = Date()
+        if !refreshPasses.isRunning,
+           WakeRefreshGate.shouldRefresh(lastRefreshFinishedAt: lastRefreshFinishedAt, now: menuBarNow, minimumInterval: 20) {
+            await refresh(reason: .manual)
+        }
         if reviewPromptService.shouldRequestReview(
             appVersion: currentAppVersion,
             hasConnectedData: hasHealthyConnectedUsageData,
@@ -1430,7 +1480,8 @@ final class TokenPilotViewModel: ObservableObject {
     }
 
     private func checkBudgetAlerts() async {
-        guard settings.globalNotificationsEnabled,
+        guard dataSourceMode != .mock,
+              settings.globalNotificationsEnabled,
               settings.macOSNotificationsEnabled,
               !settings.isAlertsSnoozed(at: Date()),
               settings.budget.hasAnyBudget else {
@@ -1472,7 +1523,8 @@ final class TokenPilotViewModel: ObservableObject {
     }
 
     private func checkMilestoneNotifications() async {
-        guard settings.globalNotificationsEnabled,
+        guard dataSourceMode != .mock,
+              settings.globalNotificationsEnabled,
               settings.macOSNotificationsEnabled,
               !settings.isAlertsSnoozed(at: Date()) else {
             return
@@ -1513,7 +1565,7 @@ final class TokenPilotViewModel: ObservableObject {
     }
 
     private func shouldRunDataRefresh(at now: Date) -> Bool {
-        guard !refreshInProgress else { return false }
+        guard !refreshPasses.isRunning else { return false }
         guard let lastRefreshFinishedAt else { return true }
         // Half a tick of slack. A tick lands a fraction under the deadline — the refresh's own
         // duration is enough — so a strict `>=` pushed every interval to the *next* tick: the
@@ -1559,7 +1611,8 @@ final class TokenPilotViewModel: ObservableObject {
         }
     }
 
-    func refresh(reason: RefreshReason = .manual) async {
+    /// Pass `waiting` when the result is about to be reported; see `RefreshCoalescer`.
+    func refresh(reason: RefreshReason = .manual, waiting: Bool = false) async {
 #if DEBUG
         guard !debugFixtureMode else {
             isRefreshing = false
@@ -1569,31 +1622,23 @@ final class TokenPilotViewModel: ObservableObject {
         if reason == .manual {
             menuBarNow = Date()
         }
-        if refreshInProgress {
-            refreshQueued = true
-            return
-        }
-
-        refreshInProgress = true
-        isRefreshing = true
-        defer {
-            refreshInProgress = false
+        await refreshPasses.run(waiting: waiting) { [self] in
+            isRefreshing = true
+            await performRefreshPass(reason: reason)
             isRefreshing = false
             let now = Date()
             menuBarNow = now
-            lastRefreshFinishedAt = now
+            if !Task.isCancelled { lastRefreshFinishedAt = now }
         }
-
-        repeat {
-            refreshQueued = false
-            await performRefreshPass(reason: reason)
-        } while refreshQueued
     }
 
     private func performRefreshPass(reason: RefreshReason) async {
         let settingsAtStart = settings
         let intent = usageRefreshIntent(for: reason)
         let result = await usageStore.refresh(settings: settingsAtStart, intent: intent)
+        // Cancelled to make way for the next settings refresh. What came back is mostly "cancelled", and
+        // showing it would blank the board until that one lands.
+        guard !Task.isCancelled else { return }
 
         snapshots = result.snapshots
         // Presentation-only: never merge into snapshots/capacity/history/export/alerts.
@@ -1886,11 +1931,15 @@ final class TokenPilotViewModel: ObservableObject {
 #if DEBUG
         guard !debugFixtureMode else {
             historyUsage = aggregationService.aggregate(snapshots: scopedSnapshots, period: period)
+            ledgerUsage = aggregationService.aggregate(snapshots: historySnapshots, period: period)
             return
         }
 #endif
         historyUsage = aggregationService.aggregate(snapshots: scopedSnapshots, period: period)
-        let samples = limitHistoryStore.samples(period: period, enabledProviders: Set(settings.enabledProviders))
+        ledgerUsage = activeProviderFilter == nil ? historyUsage : aggregationService.aggregate(snapshots: historySnapshots, period: period)
+        let enabledProviders = Set(settings.enabledProviders)
+        let samples = limitHistoryStore.samples(period: period, enabledProviders: enabledProviders)
+        ledgerLimitSamples = period == .last7Days ? samples : limitHistoryStore.samples(period: .last7Days, enabledProviders: enabledProviders)
         limitHistorySamples = activeProviderFilter.map { filter in
             samples.filter { $0.provider == filter }
         } ?? samples
@@ -1900,7 +1949,10 @@ final class TokenPilotViewModel: ObservableObject {
 #if DEBUG
         guard !blockDebugFixtureExternalAction() else { return }
 #endif
-        settings.notificationPermissionStatus = await localNotificationService.permissionStatus()
+        let status = await localNotificationService.permissionStatus()
+        // Asked again each time the panel or the app comes forward; an unchanged answer writes nothing.
+        guard settings.notificationPermissionStatus != status else { return }
+        settings.notificationPermissionStatus = status
     }
 
     func requestNotificationPermission() async {
@@ -2057,17 +2109,21 @@ final class TokenPilotViewModel: ObservableObject {
         guard !blockDebugFixtureExternalAction() else { return }
 #endif
         if provider == .xai {
-            await refresh(reason: .manual)
+            await refresh(reason: .manual, waiting: true)
             let source = await connectionService.check(settings: settings, provider: provider)
             dataSources[provider] = source
             connectionStatus[provider] = sourceStatusText(source)
             bannerMessage = "\(t("Grok Build")): \(sourceStatusText(provider))"
             return
         }
-        let source = await connectionService.check(settings: settings, provider: provider)
-        dataSources[provider] = source
-        connectionStatus[provider] = sourceStatusText(source)
-        bannerMessage = "\(t(provider.displayName)): \(sourceStatusText(source))"
+        if [.deepseek, .minimax, .zai, .openrouter].contains(provider) {
+            // Asked for by the user, so a Keychain prompt they turned down earlier may come up again.
+            keychain.forgetRefusedRead(account: Self.apiKeyAccount(for: provider))
+            await refresh(reason: .manual, waiting: true)
+        }
+        dataSources[provider] = await connectionService.check(settings: settings, provider: provider)
+        connectionStatus[provider] = sourceStatusText(provider)
+        bannerMessage = "\(t(provider.displayName)): \(sourceStatusText(provider))"
     }
 
     func checkAllConnections() async {
@@ -2134,17 +2190,22 @@ final class TokenPilotViewModel: ObservableObject {
         connectionStatus = Dictionary(uniqueKeysWithValues: keyedSources.map { ($0.key, sourceStatusText($0.value)) })
     }
 
+    /// What the last check found, corrected by what the last refresh ran into.
+    private func currentSource(_ provider: Provider) -> ProviderDataSource? {
+        dataSources[provider]?.reflecting(capacityRefreshErrors)
+    }
+
     func sourceStatusText(_ provider: Provider) -> String {
         if provider == .xai {
             if grokBuildSnapshot != nil {
                 return t("LOCAL · Grok Build context window")
             }
-            guard let source = dataSources[provider] else {
+            guard let source = currentSource(provider) else {
                 return settings.isProviderEnabled(.xai) ? t("Grok Build signals not found") : t("Disabled")
             }
             return sourceStatusText(source)
         }
-        guard let source = dataSources[provider] else {
+        guard let source = currentSource(provider) else {
             if provider == .deepseek {
                 return settings.deepseekAPIKeyConfigured ? t("API key saved") : t("API key required")
             }
@@ -2188,6 +2249,9 @@ final class TokenPilotViewModel: ObservableObject {
             return settings.deepseekAPIKeyConfigured
                 ? t("DeepSeek API key saved in TokenPilot Keychain item.")
                 : t("Save a DeepSeek API key to enable official balance checks.")
+        }
+        if [.minimax, .zai, .openrouter].contains(provider) {
+            return t(hasSavedAPIKey(for: provider) ? "API key saved in Keychain" : "API key required")
         }
         guard let source = dataSources[provider] else { return t("Run Check Connection to scan local paths.") }
         if provider == .codex {
@@ -2261,7 +2325,7 @@ final class TokenPilotViewModel: ObservableObject {
     /// expanded" once per provider card, and answering through the full array rebuilt it roughly
     /// 150 times per body pass.
     func providerDiagnostic(for provider: Provider) -> ProviderConnectionDiagnostic {
-        if let source = dataSources[provider] {
+        if let source = currentSource(provider) {
             return source.connectionDiagnostic()
         }
         if provider == .deepseek {
@@ -2341,7 +2405,7 @@ final class TokenPilotViewModel: ObservableObject {
            grokBuildSnapshot != nil {
             return TokenPilotDesign.calm
         }
-        guard let status = dataSources[provider]?.status else {
+        guard let status = currentSource(provider)?.status else {
             if provider == .deepseek {
                 return settings.deepseekAPIKeyConfigured ? TokenPilotDesign.calm : TokenPilotDesign.warning
             }
@@ -2570,6 +2634,7 @@ final class TokenPilotViewModel: ObservableObject {
     }
 
     private func updateDeepSeekDataSourceForCredentialState() {
+        capacityRefreshErrors.removeAll { $0.provider == .deepseek && $0.isKeychainReadFailure }
         let source = ProviderDataSource(
             provider: .deepseek,
             isEnabled: settings.isProviderEnabled(.deepseek),
@@ -2581,6 +2646,7 @@ final class TokenPilotViewModel: ObservableObject {
         )
         dataSources[.deepseek] = source
         connectionStatus[.deepseek] = sourceStatusText(source)
+        scheduleSettingsDrivenRefresh()
     }
 
     func saveDeepSeekAPIKey() {
@@ -2648,7 +2714,19 @@ final class TokenPilotViewModel: ObservableObject {
         }
     }
 
+    /// The last check and refresh were about the previous key. Looks for the new one without reading it.
+    private func credentialChanged(for provider: Provider) {
+        capacityRefreshErrors.removeAll { $0.provider == provider && $0.isKeychainReadFailure }
+        Task {
+            dataSources[provider] = await connectionService.check(settings: settings, provider: provider)
+            connectionStatus[provider] = sourceStatusText(provider)
+        }
+        // A pass that started with the old key may still be running, and would put its error back.
+        scheduleSettingsDrivenRefresh()
+    }
+
     func saveAPIKey(for provider: Provider) {
+        guard provider != .deepseek else { return saveDeepSeekAPIKey() }
 #if DEBUG
         guard !blockDebugFixtureExternalAction() else { return }
 #endif
@@ -2666,6 +2744,7 @@ final class TokenPilotViewModel: ObservableObject {
             case .openrouter: hasSavedOpenRouterAPIKey = true
             default: break
             }
+            credentialChanged(for: provider)
             bannerMessage = t("API key saved in TokenPilot Keychain item.")
         } catch {
             showProblem(localizedErrorMessage(error))
@@ -2673,6 +2752,7 @@ final class TokenPilotViewModel: ObservableObject {
     }
 
     func deleteAPIKey(for provider: Provider) {
+        guard provider != .deepseek else { return deleteDeepSeekAPIKey() }
 #if DEBUG
         guard !blockDebugFixtureExternalAction() else { return }
 #endif
@@ -2686,6 +2766,7 @@ final class TokenPilotViewModel: ObservableObject {
             case .openrouter: hasSavedOpenRouterAPIKey = false
             default: break
             }
+            credentialChanged(for: provider)
             bannerMessage = t("API key deleted.")
         } catch {
             showProblem(localizedErrorMessage(error))
@@ -2770,6 +2851,7 @@ final class TokenPilotViewModel: ObservableObject {
         if preferringInput, !telegramTokenInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return telegramTokenInput
         }
+        if preferringInput { keychain.forgetRefusedRead(account: Self.telegramTokenAccount) }
         if let saved = try keychain.readSecret(account: Self.telegramTokenAccount) {
             return saved
         }
@@ -2843,6 +2925,7 @@ final class TokenPilotViewModel: ObservableObject {
         if preferringInput, !discordWebhookInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             return discordWebhookInput
         }
+        if preferringInput { keychain.forgetRefusedRead(account: Self.discordWebhookAccount) }
         if let saved = try keychain.readSecret(account: Self.discordWebhookAccount) {
             return saved
         }
@@ -3085,6 +3168,8 @@ struct TokenPilotDebugFixture {
             return .ja
         case .some("zh-Hans"):
             return .zhHans
+        case .some("zh-Hant"):
+            return .zhHant
         case .some("en"), .none:
             return .en
         default:
@@ -3366,9 +3451,7 @@ struct TokenPilotDebugFixture {
                 scenario: scenario,
                 settings: baseSettings(menuBarTarget: .kiro),
                 snapshots: snapshots,
-                observations: [
-                    creditsObservation(credits: "56.84", authority: .localDerived, stability: .supported, comparability: .incomparable)
-                ]
+                observations: snapshots.flatMap { CapacityObservationFactory.observations(from: $0, settings: AppSettings(), observedAt: fixedReferenceDate) }
             )
 
         case .runtimeRecoveryRequired:
@@ -3640,29 +3723,6 @@ struct TokenPilotDebugFixture {
             parserRevision: "debug-fixture-v1",
             now: fixedReferenceDate
         )
-    }
-
-    private static func creditsObservation(
-        credits: String,
-        authority: CapacityAuthority,
-        stability: CapacityStability,
-        comparability: CapacityComparability
-    ) -> CapacityObservation {
-        try! CapacityObservation(
-            seriesID: kiroCreditsSeries(),
-            observedAt: fixedReferenceDate,
-            value: try! CapacityValue(credits: decimal(credits)),
-            authority: authority,
-            stability: stability,
-            freshnessPolicy: CapacityFreshnessPolicy(maximumAge: 86_400),
-            comparability: comparability,
-            parserRevision: "debug-fixture-v1",
-            now: fixedReferenceDate
-        )
-    }
-
-    private static func kiroCreditsSeries() -> CapacitySeriesID {
-        try! CapacitySeriesID(provider: .kiro, providerWindowID: "credits-used", kind: .balance, unit: .credits)
     }
 
     private static func openCodeTokensObservation(

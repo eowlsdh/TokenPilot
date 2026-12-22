@@ -1,6 +1,6 @@
 # TokenPilot Privacy
 
-TokenPilot is designed as a local-first macOS utility. It reads supported usage metadata from local files or values you enter manually. It does not read browser cookies, raw prompts, raw responses, or arbitrary Keychain items. Provider authentication files are not read by default. The only intentional exception is the separate default-off EXPERIMENTAL/UNOFFICIAL Grok OAuth weekly feature described below.
+TokenPilot is designed as a local-first macOS utility. It reads supported usage metadata from local files or values you enter manually. It does not read browser cookies or arbitrary Keychain items, and it never extracts or stores prompts or responses. Provider authentication files are not read by default. The exceptions are the usage lookups listed under "Opt-in usage lookups" below: each is off until you give explicit consent.
 
 External notifications are optional and off by default.
 
@@ -13,6 +13,18 @@ External notifications are optional and off by default.
 - Optional manually entered Codex limit hints.
 - Grok Build local context metadata from files named `signals.json` below `~/.grok/sessions/`. Only numeric context fields are parsed.
 - Optional, default-off EXPERIMENTAL/UNOFFICIAL Grok OAuth weekly usage: after explicit consent only, the selected access token and expiry from fixed `~/.grok/auth.json` for one fixed weekly billing request (memory-only; never logged, stored, diagnosed, or exported).
+
+## Opt-in usage lookups
+
+These are off by default. Each needs its own explicit consent in Settings and can be turned off there. While one is on, TokenPilot reads the items listed here, which the provider's own tool saved on this Mac, sends them only to that provider for the purpose listed, and keeps them in memory. Tokens and keys are never logged, stored, diagnosed, or exported, and refresh tokens are not used.
+
+| Provider | What is read | What it is used for |
+|---|---|---|
+| Claude (EXPERIMENTAL/UNOFFICIAL) | Access token saved by Claude Code | Five-hour and weekly usage |
+| Codex (EXPERIMENTAL/UNOFFICIAL) | Access token saved by the Codex CLI | Usage limits |
+| Grok (EXPERIMENTAL/UNOFFICIAL) | Access token saved by Grok, and its expiry for weekly usage | Plan label and weekly usage, with separate consent for each |
+| OpenCode Go | Up to five plan API keys (Go or Zen) saved by opencode, or the older account access token and its expiry | Plan usage; saved keys are tried in turn until one works |
+| Kiro | Bearer token, its expiry, and the profile ARN (an account identifier) saved by the Kiro CLI | Usage limits; the token and the profile ARN are sent with the request |
 
 ## Data TokenPilot Should Not Collect
 
@@ -35,11 +47,11 @@ Telegram's Bot API places the bot token in the request URL path. TokenPilot trea
 
 ## Storage
 
-TokenPilot stores app preferences locally on the Mac. TokenPilot-owned notification secrets, if configured, are stored in TokenPilot's own Keychain items and hidden after saving. Provider credentials are not stored by TokenPilot. Grok local context never reads credential files; the separate experimental OAuth weekly feature keeps any consented access token memory-only and does not persist it.
+TokenPilot stores app preferences locally on the Mac. Secrets you enter yourself (provider API keys, a Telegram bot token, a Discord webhook URL) are stored in TokenPilot's own Keychain items and hidden after saving. Credentials saved by other tools are not stored by TokenPilot. Grok local context never reads credential files; the opt-in usage lookups keep any consented token or key memory-only and do not persist it.
 
 ## Network Use
 
-The default product promise is local-first. Network use is limited to features that the user explicitly enables, such as optional external notifications, an opt-in local connector, or the separate default-off EXPERIMENTAL/UNOFFICIAL Grok OAuth weekly billing request after explicit consent. Any external submission, account login, or credential-based provider access must be clearly labeled.
+The default product promise is local-first. Network use is limited to features that the user explicitly enables or runs: balance and usage lookups for providers whose API key you saved, provider status pages when you check all connections, optional external notifications, an opt-in local connector, and the opt-in usage lookups listed above. Any external submission, account login, or credential-based provider access must be clearly labeled.
 
 Grok Build local-context ingestion is local-only: TokenPilot considers only files named `signals.json` beneath `~/.grok/sessions/`, rejects symlinks, reads at most 120 files per scan, and rejects files larger than 256 KiB. It parses only numeric context fields. These values describe local context remaining and are not subscription quota, provider quota, or API billing; they must not be compared with or represented as any of those measures. The local-context feature never reads `~/.grok/auth.json`, OAuth tokens, prompts, responses, or other Grok credential/session content.
 

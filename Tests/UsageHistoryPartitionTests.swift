@@ -39,6 +39,26 @@ final class UsageHistoryPartitionTests: XCTestCase {
         store.record(snapshots: [ProviderSnapshot(provider: .claude, events: events)], enabledProviders: [.claude], now: now)
     }
 
+    /// The sample preview used to be written to the history, so its made-up tokens and costs stayed there
+    /// for 45 days after a real source was connected.
+    func testSampleEventsNeverReachTheStoredHistory() throws {
+        let samples = MockDataService().snapshots(referenceDate: now)
+        let providers: Set<Provider> = [.claude, .codex, .gemini]
+        let store = UsageHistoryStore(defaults: makeTestDefaults("history-sample"))
+        let kept = store.record(snapshots: samples, enabledProviders: providers, now: now)
+        XCTAssertEqual(kept, [])
+
+        // The preview still has its own numbers to show.
+        let shown = store.snapshotsForHistory(currentSnapshots: samples, events: kept, enabledProviders: providers, referenceDate: now)
+        XCTAssertEqual(shown, samples)
+
+        // What an earlier version stored is dropped on the way in; real events of the same day stay.
+        let storage = DefaultsUsageHistoryStorage(defaults: makeTestDefaults("history-sample-left"), prefix: "events")
+        let left = try XCTUnwrap(samples.first?.events.first)
+        storage.write(day: "2026-09-21", data: try JSONEncoder().encode([left, event(daysAgo: 0)]))
+        XCTAssertEqual(UsageHistoryStore(storage: storage).loadEvents().map(\.source), ["partition-test"])
+    }
+
     func testFortyFiveDaysAreKeptWhateverTheVolume() {
         let store = UsageHistoryStore(defaults: makeTestDefaults("history-volume"))
         let events = (0..<40).flatMap { day in

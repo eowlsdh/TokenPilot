@@ -60,7 +60,7 @@ public struct CapacityPacingZoneAssessment: Equatable, Sendable {
 
 /// Computes a rough burn-rate projection for capacity observations that carry a reset window.
 ///
-/// Only `percent`-unit observations with a positive `durationMinutes` and a future `resetAt`
+/// Only `percent`-unit observations with a known window length and a future `resetAt`
 /// are projected. The projection is based on the share of the rolling window that has already
 /// elapsed, so it is only meaningful while the observation is fresh and the window is partially
 /// consumed. All results are estimates and must be labeled as such in the UI.
@@ -73,7 +73,7 @@ public struct CapacityPaceService: Sendable {
     /// - the observation is not percent-denominated or lacks a duration/reset,
     /// - the window has not started yet (resetAt in the past would mean the window elapsed),
     /// - the observed usage is zero or the window is already exhausted,
-    /// - the elapsed time is too small to produce a stable rate (< 5 minutes).
+    /// - the elapsed time is too small to produce a stable rate (5 minutes, or 5% of the window).
     public func projection(
         observation: CapacityObservation,
         now: Date = Date()
@@ -81,7 +81,7 @@ public struct CapacityPaceService: Sendable {
         guard observation.value.kind == .percent,
               let usedPercent = observation.value.usedPercent,
               let resetAt = observation.resetAt,
-              let durationMinutes = observation.seriesID.durationMinutes,
+              let durationMinutes = observation.seriesID.nominalDurationMinutes,
               durationMinutes > 0,
               observation.seriesID.supportsReset,
               usedPercent > 0,
@@ -92,8 +92,9 @@ public struct CapacityPaceService: Sendable {
 
         let windowStart = resetAt.addingTimeInterval(-Double(durationMinutes) * 60)
         let elapsedSeconds = now.timeIntervalSince(windowStart)
-        // Require a minimum window elapsed time so the rate is not a wild extrapolation.
-        guard elapsedSeconds >= 5 * 60 else { return nil }
+        // Require a minimum window elapsed time so the rate is not a wild extrapolation. A fixed five
+        // minutes was not enough for a week: 1% in its first hour projected empty in four days.
+        guard elapsedSeconds >= max(5 * 60, Double(durationMinutes) * 60 * 0.05) else { return nil }
 
         let elapsedHours = elapsedSeconds / 3600
         let percentPerHour = Double(usedPercent) / elapsedHours

@@ -220,7 +220,7 @@ public protocol MiniMaxUsageHTTPClient: Sendable {
 public struct URLSessionMiniMaxUsageHTTPClient: MiniMaxUsageHTTPClient {
     public init() {}
     public func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await TokenPilotHTTPSession.shared.data(for: TokenPilotHTTPSession.bounded(request))
         guard let http = response as? HTTPURLResponse else { throw MiniMaxUsageError.invalidHTTPResponse }
         return (data, http)
     }
@@ -295,7 +295,13 @@ public final class MiniMaxTokenPlanAdapter: ProviderRefreshAdapter, @unchecked S
             )
         }
 
-        guard let apiKey = try? keychain.readSecret(account: "minimax.apiKey"),
+        let savedKey: String?
+        do {
+            savedKey = try keychain.readSecret(account: "minimax.apiKey")
+        } catch {
+            return .keychainReadFailed(provider: .minimax, now: now)
+        }
+        guard let apiKey = savedKey,
               !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             let snapshot = ProviderSnapshot(provider: .minimax, updatedAt: now, confidence: .manual, dataSource: .manual, statusMessage: "API key required")
             return ProviderRefreshResult(snapshot: snapshot, observedAt: now)
@@ -343,7 +349,7 @@ public protocol ZAIUsageHTTPClient: Sendable {
 public struct URLSessionZAIUsageHTTPClient: ZAIUsageHTTPClient {
     public init() {}
     public func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await TokenPilotHTTPSession.shared.data(for: TokenPilotHTTPSession.bounded(request))
         guard let http = response as? HTTPURLResponse else { throw MiniMaxUsageError.invalidHTTPResponse }
         return (data, http)
     }
@@ -415,7 +421,13 @@ public final class ZAIUsageAdapter: ProviderRefreshAdapter, @unchecked Sendable 
             )
         }
 
-        guard let apiKey = try? keychain.readSecret(account: "zai.apiKey"),
+        let savedKey: String?
+        do {
+            savedKey = try keychain.readSecret(account: "zai.apiKey")
+        } catch {
+            return .keychainReadFailed(provider: .zai, now: now)
+        }
+        guard let apiKey = savedKey,
               !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             let snapshot = ProviderSnapshot(provider: .zai, updatedAt: now, confidence: .manual, dataSource: .manual, statusMessage: "API key required")
             return ProviderRefreshResult(snapshot: snapshot, observedAt: now)
@@ -463,7 +475,7 @@ public protocol OpenRouterHTTPClient: Sendable {
 public struct URLSessionOpenRouterHTTPClient: OpenRouterHTTPClient {
     public init() {}
     public func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await TokenPilotHTTPSession.shared.data(for: TokenPilotHTTPSession.bounded(request))
         guard let http = response as? HTTPURLResponse else { throw MiniMaxUsageError.invalidHTTPResponse }
         return (data, http)
     }
@@ -523,7 +535,13 @@ public final class OpenRouterAdapter: ProviderRefreshAdapter, @unchecked Sendabl
             )
         }
 
-        guard let apiKey = try? keychain.readSecret(account: "openrouter.apiKey"),
+        let savedKey: String?
+        do {
+            savedKey = try keychain.readSecret(account: "openrouter.apiKey")
+        } catch {
+            return .keychainReadFailed(provider: .openrouter, now: now)
+        }
+        guard let apiKey = savedKey,
               !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             let snapshot = ProviderSnapshot(provider: .openrouter, updatedAt: now, confidence: .manual, dataSource: .manual, statusMessage: "API key required")
             return ProviderRefreshResult(snapshot: snapshot, observedAt: now)

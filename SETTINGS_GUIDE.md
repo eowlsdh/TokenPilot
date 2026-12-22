@@ -192,7 +192,7 @@ Grok Build local context 값은 provider quota나 API billing과 직접 비교�
 
 ## 6. 공통 설정 변경
 
-앱 설정 또는 Settings UI에서 다음을 조정합니다.
+앱의 Inspector(팝오버의 `설정`)나 고급 설정 창(Inspector → 일반 → `고급 설정 열기`)에서 다음을 조정합니다.
 
 | 설정 | 설명 |
 |---|---|
@@ -214,7 +214,7 @@ Grok Build local context 값은 provider quota나 API billing과 직접 비교�
 
 ### `Select Antigravity statusline JSON or legacy Gemini source`가 계속 표시
 
-1. Settings의 Setup Guide에서 Antigravity statusLine bridge를 설치했는지 확인
+1. Inspector → 일반 → `고급 설정 열기`의 Setup Guide에서 Antigravity statusLine bridge를 설치했는지 확인
 2. `~/Library/Application Support/TokenPilot/antigravity-statusline.json`가 생성되는지 확인
 3. legacy source를 쓰는 경우 정확한 `~/.gemini/telemetry.log` 파일이 사용량 이벤트를 포함하는지 확인
 4. chat/session JSON, `tmp`, `history` 및 다른 Gemini JSON 파일은 지원하지 않음

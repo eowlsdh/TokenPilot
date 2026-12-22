@@ -9,6 +9,11 @@ import TokenCore
 enum TokenPilotEntry {
     static func main() async {
         let arguments = Array(CommandLine.arguments.dropFirst())
+#if DEBUG
+        if arguments.contains("--render-ledger") {
+            exit(await MainActor.run { LedgerDebugRenderer.run(arguments: arguments) })
+        }
+#endif
         if TokenPilotCLIService.isCLIInvocation(arguments) {
             exit(await TokenPilotCLIRunner.run(arguments: arguments))
         }
@@ -20,9 +25,36 @@ struct TokenMonitorApp: App {
     @NSApplicationDelegateAdaptor(TokenPilotAppDelegate.self) private var appDelegate
 
     var body: some Scene {
+        // SwiftUI wants a scene, and this is the only kind that opens nothing at launch. Its own
+        // ⌘, would open it, blank, so the command goes to the Inspector instead.
         Settings {
             EmptyView()
         }
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { appDelegate.openLedgerInspector(.general) }
+                    .keyboardShortcut(",", modifiers: .command)
+            }
+        }
+    }
+}
+
+/// Observes the model itself: the window outlives a change of language or percentage display, and values
+/// read once when it opened would stay in the old one.
+private struct LegacyHistoryRoot: View {
+    @ObservedObject var model: TokenPilotViewModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            LedgerBanner(model: model)
+            HistoryScreen(model: model)
+                .padding(16)
+        }
+        .frame(minWidth: 460, maxWidth: .infinity, minHeight: 560, maxHeight: .infinity)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .tokenPilotSemanticPalette()
+        .environment(\.tokenPilotLanguage, model.settings.localization.language)
+        .environment(\.tokenPilotPercentDisplay, model.settings.capacityPercentDisplay)
     }
 }
 
@@ -741,10 +773,15 @@ private enum TokenPilotCLIRunner {
     }
 
     private static func runDiagnose(includesJSON: Bool) async -> Int32 {
+        let timing = ProcessInfo.processInfo.environment["TOKENPILOT_TIMING"] == "1"
+        let t0 = Date()
         let settings = TokenPilotSettingsStore().load()
         let result = await UsageStore().refresh(settings: settings, intent: .manual)
+        if timing { writeError("timing: refresh \(String(format: "%.2f", Date().timeIntervalSince(t0)))s") }
+        let t1 = Date()
         let snapshotsByProvider = Dictionary(uniqueKeysWithValues: result.snapshots.map { ($0.provider, $0) })
         let sources = await DataSourceConnectionService().checkAll(settings: settings, existingSnapshots: snapshotsByProvider)
+        if timing { writeError("timing: checkAll \(String(format: "%.2f", Date().timeIntervalSince(t1)))s") }
         let diagnostics = IngestionDiagnosticsService.diagnose(
             snapshots: result.snapshots,
             sources: sources,
@@ -793,6 +830,9 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
     private var hotKeyEventHandlerRef: EventHandlerRef?
     private var registeredHotKeyPreset: GlobalShortcutPreset?
     private var settingsWindowController: NSWindowController?
+    private var ledgerInspectorWindow: NSWindow?
+    private let inspectorSelection = LedgerInspectorSelection()
+    private var legacyHistoryWindow: NSWindow?
     private var floatingHUDPanel: NSPanel?
     private static let hotKeySignature: OSType = 0x54504B50
     private static let hotKeyID: UInt32 = 1
@@ -832,7 +872,16 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
         configureStatusItem()
         observeSystemWake()
         model.onOpenSettingsWindow = { [weak self] in
+            self?.openLedgerInspector(.general)
+        }
+        model.onOpenLedgerInspector = { [weak self] tab in
+            self?.openLedgerInspector(tab)
+        }
+        model.onOpenLegacySettings = { [weak self] in
             self?.openSettingsWindow()
+        }
+        model.onOpenLegacyHistory = { [weak self] in
+            self?.openLegacyHistoryWindow()
         }
         model.onToggleFloatingHUD = { [weak self] in
             self?.toggleFloatingHUD()
@@ -858,11 +907,29 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
         if let offset = environment["TOKENPILOT_DEBUG_SETTINGS_OFFSET"].flatMap(Double.init) {
             model.settingsScrollOffset = offset
         }
-        let size = NSSize(width: TokenPilotDesign.popoverWidth, height: TokenPilotDesign.popoverHeight)
-        let root = TokenPilotRootView(model: model)
-            .frame(width: size.width, height: size.height)
-            .tokenPilotSemanticPalette()
-            .tokenPilotDebugAccessibilityProfile(debugAccessibilityProfile)
+        // The popover is the Ledger board. History and Settings still exist as the legacy screens.
+        let isBoard = model.selectedScreen == .overview
+        let inspectorTab = environment["TOKENPILOT_DEBUG_INSPECTOR_TAB"].flatMap(LedgerInspectorTab.init(rawValue:))
+        if let inspectorTab { inspectorSelection.open(inspectorTab) }
+        let size = if inspectorTab != nil {
+            NSSize(width: LedgerMetrics.inspectorWidth, height: LedgerMetrics.inspectorHeight)
+        } else if isBoard {
+            NSSize(width: LedgerMetrics.popoverWidth, height: LedgerMetrics.popoverHeight)
+        } else {
+            NSSize(width: TokenPilotDesign.popoverWidth, height: TokenPilotDesign.popoverHeight)
+        }
+        let root = Group {
+            if inspectorTab != nil {
+                LedgerInspectorView(model: model, selection: inspectorSelection)
+            } else if isBoard {
+                LedgerRootView(model: model)
+            } else {
+                TokenPilotRootView(model: model)
+                    .frame(width: size.width, height: size.height)
+                    .tokenPilotSemanticPalette()
+            }
+        }
+        .tokenPilotDebugAccessibilityProfile(debugAccessibilityProfile)
         let host = NSHostingView(rootView: root)
         host.sizingOptions = []
         host.frame = NSRect(origin: .zero, size: size)
@@ -915,21 +982,14 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
 
     private func configurePopover() {
         popover.behavior = .transient
-        popover.contentSize = NSSize(width: TokenPilotDesign.popoverWidth, height: TokenPilotDesign.popoverHeight)
+        // The board says how tall it is, up to its own maximum, and the popover follows.
+        let root = LedgerRootView(model: model)
 #if DEBUG
-        let root = TokenPilotRootView(model: model)
-            .frame(width: TokenPilotDesign.popoverWidth, height: TokenPilotDesign.popoverHeight)
-            .onAppear { Task { await self.model.refreshAfterPopoverOpen() } }
-            .tokenPilotSemanticPalette()
             .tokenPilotDebugAccessibilityProfile(debugAccessibilityProfile)
-        popover.contentViewController = NSHostingController(rootView: root)
-#else
-        let root = TokenPilotRootView(model: model)
-            .frame(width: TokenPilotDesign.popoverWidth, height: TokenPilotDesign.popoverHeight)
-            .onAppear { Task { await self.model.refreshAfterPopoverOpen() } }
-            .tokenPilotSemanticPalette()
-        popover.contentViewController = NSHostingController(rootView: root)
 #endif
+        let host = NSHostingController(rootView: root)
+        host.sizingOptions = [.preferredContentSize]
+        popover.contentViewController = host
     }
 
     private func configureStatusItem() {
@@ -1206,7 +1266,50 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func openSettingsWindowAction(_ sender: Any?) {
-        openSettingsWindow()
+        openLedgerInspector(.general)
+    }
+
+    /// The pre-Ledger History screen (heatmap, forecast, export, share card) hosted in its own
+    /// window as an escape hatch while those tools wait to be redesigned.
+    private func openLegacyHistoryWindow() {
+        let title = "TokenPilot — \(model.t("History"))"
+        if let window = legacyHistoryWindow {
+            window.title = title
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            return
+        }
+        let window = NSWindow(contentViewController: NSHostingController(rootView: LegacyHistoryRoot(model: model)))
+        window.title = title
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        window.setContentSize(NSSize(width: 492, height: 672))
+        window.minSize = NSSize(width: 460, height: 560)
+        window.isReleasedWhenClosed = false
+        window.center()
+        legacyHistoryWindow = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
+    }
+
+    /// The v2 Inspector window: usage, providers, alerts, menu bar, general, privacy.
+    func openLedgerInspector(_ tab: LedgerInspectorTab) {
+        inspectorSelection.open(tab)
+        if let window = ledgerInspectorWindow {
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+            return
+        }
+        let root = LedgerInspectorView(model: model, selection: inspectorSelection)
+        let window = NSWindow(contentViewController: NSHostingController(rootView: root))
+        window.title = "TokenPilot"
+        window.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        window.setContentSize(NSSize(width: LedgerMetrics.inspectorWidth, height: LedgerMetrics.inspectorHeight))
+        window.minSize = NSSize(width: LedgerMetrics.inspectorMinWidth, height: LedgerMetrics.inspectorMinHeight)
+        window.isReleasedWhenClosed = false
+        window.center()
+        ledgerInspectorWindow = window
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
     }
 
     @objc private func toggleFloatingHUDAction(_ sender: Any?) {
@@ -1314,6 +1417,8 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
             NSApp.activate()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
+            // Not `onAppear`: the popover keeps its view, so that only runs the first time.
+            Task { await self.model.refreshAfterPopoverOpen() }
         }
     }
 

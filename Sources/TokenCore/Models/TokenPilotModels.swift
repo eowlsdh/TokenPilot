@@ -2266,6 +2266,17 @@ public struct CapacitySeriesID: Codable, Equatable, Hashable, Sendable, CustomSt
 
     public var description: String { canonicalID }
 
+    /// The window's length for clocks and projections: the reported one, or the one this contract
+    /// fixes for the series when none was stored. Nil when neither is known.
+    ///
+    /// Read-only on purpose. Filling in `durationMinutes` instead would change `canonicalID`, and
+    /// with it orphan the alert rules and history already saved under the old one.
+    public var nominalDurationMinutes: Int? {
+        if let durationMinutes { return durationMinutes }
+        guard case .optionalExact(let exact) = Self.semantics(provider: provider, providerWindowID: providerWindowID, kind: kind, unit: unit, durationMinutes: nil)?.duration else { return nil }
+        return exact
+    }
+
     public var supportsReset: Bool {
         Self.semantics(provider: provider, providerWindowID: providerWindowID, kind: kind, unit: unit, durationMinutes: durationMinutes)?.resetCapable ?? false
     }

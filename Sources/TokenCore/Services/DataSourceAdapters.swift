@@ -36,7 +36,7 @@ public struct URLSessionCodexWebUsageHTTPClient: CodexWebUsageHTTPClient {
     public init() {}
 
     public func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await TokenPilotHTTPSession.shared.data(for: TokenPilotHTTPSession.bounded(request))
         guard let httpResponse = response as? HTTPURLResponse else {
             throw CodexWebUsageError.invalidHTTPResponse
         }
@@ -2622,7 +2622,7 @@ private func experimentalProbeError(
         provider: provider,
         category: category,
         code: "\(prefix).\(reason.rawValue)",
-        redactedMessage: "\(provider.displayName) experimental OAuth probe unavailable (\(reason.rawValue))."
+        redactedMessage: CapacityRefreshError.probeMessage(provider, reason: reason.rawValue, language: .en)
     )
 }
 
@@ -2636,7 +2636,7 @@ public struct URLSessionDeepSeekBalanceHTTPClient: DeepSeekBalanceHTTPClient {
     public init() {}
 
     public func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await TokenPilotHTTPSession.shared.data(for: TokenPilotHTTPSession.bounded(request))
         guard let httpResponse = response as? HTTPURLResponse else {
             throw DeepSeekBalanceError.invalidHTTPResponse
         }
@@ -2746,7 +2746,15 @@ public final class DeepSeekBalanceAdapter: ProviderAdapter, @unchecked Sendable 
             )
         }
 
-        if let apiKey = try? keychain.readSecret(account: "deepseek.apiKey"), !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        var savedKey: String?
+        var keychainErrors: [CapacityRefreshError] = []
+        do {
+            savedKey = try keychain.readSecret(account: "deepseek.apiKey")
+        } catch {
+            keychainErrors = [.keychainReadFailed(provider: .deepseek)]
+        }
+
+        if let apiKey = savedKey, !apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             do {
                 var request = URLRequest(url: endpoint)
                 request.httpMethod = "GET"
@@ -2796,10 +2804,12 @@ public final class DeepSeekBalanceAdapter: ProviderAdapter, @unchecked Sendable 
             return ProviderRefreshResult(
                 snapshot: snapshot,
                 capacityObservations: CapacityObservationFactory.observations(from: snapshot, settings: settings, observedAt: snapshot.updatedAt),
+                typedErrors: keychainErrors,
                 observedAt: snapshot.updatedAt
             )
         }
 
+        guard keychainErrors.isEmpty else { return .keychainReadFailed(provider: .deepseek, now: now) }
         let snapshot = ProviderSnapshot(provider: .deepseek, updatedAt: now, confidence: .manual, dataSource: .manual, statusMessage: "API key required")
         return ProviderRefreshResult(snapshot: snapshot, observedAt: now)
     }

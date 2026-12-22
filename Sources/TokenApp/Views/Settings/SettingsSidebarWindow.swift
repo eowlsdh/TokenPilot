@@ -55,8 +55,9 @@ struct SettingsSidebarWindow<DetailContent: View>: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(minWidth: 660, minHeight: 520)
-        .onAppear {
-            if model.pendingSettingsCard == "diagnostics" {
+        // The window is kept after closing, so a later request never brings another onAppear.
+        .onChange(of: model.pendingSettingsCard, initial: true) { _, card in
+            if card == "diagnostics" {
                 selectedCategory = .sources
             }
         }

@@ -45,6 +45,7 @@ struct SettingsScreen: View {
     var isStandaloneWindow: Bool = false
     var selectedCategory: SettingsWindowCategory? = nil
     @State private var scrollPosition = ScrollPosition(edge: .top)
+    @State private var revealCount = 0
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.tokenPilotSemanticPalette) private var palette
 
@@ -87,13 +88,22 @@ struct SettingsScreen: View {
         }
         .onAppear {
             model.refreshStoredCredentialPresence()
-            if let card = model.pendingSettingsCard {
-                model.pendingSettingsCard = nil
-                scrollPosition.scrollTo(id: card, anchor: .top)
-            } else if selectedCategory == nil && model.settingsScrollOffset > 0 {
+            if !showPendingCard(), selectedCategory == nil && model.settingsScrollOffset > 0 {
                 scrollPosition.scrollTo(y: model.settingsScrollOffset)
             }
         }
+        .onChange(of: model.pendingSettingsCard) { showPendingCard() }
+        .onChange(of: selectedCategory) { showPendingCard() }
+    }
+
+    /// Cards are in the source category. Any other page would use the request up without showing it.
+    @discardableResult
+    private func showPendingCard() -> Bool {
+        guard selectedCategory == nil || selectedCategory == .sources, let card = model.pendingSettingsCard else { return false }
+        model.pendingSettingsCard = nil
+        revealCount += 1
+        scrollPosition.scrollTo(id: card, anchor: .top)
+        return true
     }
 
     @ViewBuilder
@@ -526,6 +536,8 @@ struct SettingsScreen: View {
         return VStack(alignment: .leading, spacing: TokenPilotDesign.sectionSpacing) {
             sourceHealthDisclosure
             providerDiagnosticsDisclosure
+                // A card reads its remembered state once, so one the user had closed stayed closed.
+                .id(revealCount)
                 .id("diagnostics")
             ForEach(enabledProviders) { provider in
                 providerSetupCard(for: provider)
@@ -1983,7 +1995,7 @@ struct SettingsScreen: View {
                 .font(TokenPilotDesign.Typography.caption.weight(.semibold))
                 .foregroundStyle(TokenPilotDesign.textSecondary)
             ForEach(Array(model.capacityRefreshErrors.prefix(3))) { error in
-                Text("\(model.providerDisplayName(error.provider)): \(model.localizedStatus(error.redactedMessage))")
+                Text("\(model.providerDisplayName(error.provider)): \(error.localizedMessage(model.settings.localization.language))")
                     .font(TokenPilotDesign.Typography.explanation)
                     .foregroundStyle(TokenPilotDesign.textSecondary)
                     .lineLimit(2)

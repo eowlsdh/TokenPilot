@@ -39,6 +39,19 @@ public struct CapacityRefreshError: Codable, Equatable, Identifiable, Sendable {
         self.code = code
         self.redactedMessage = redactedMessage
     }
+
+    /// Stored messages stay in English; this is the one to show.
+    public func localizedMessage(_ language: TokenPilotLanguage) -> String {
+        if let reason = code.split(separator: ".").last.map(String.init),
+           redactedMessage == Self.probeMessage(provider, reason: reason, language: .en) {
+            return Self.probeMessage(provider, reason: reason, language: language)
+        }
+        return TokenPilotLocalizer.localized(redactedMessage, language: language)
+    }
+
+    static func probeMessage(_ provider: Provider, reason: String, language: TokenPilotLanguage) -> String {
+        String(format: TokenPilotLocalizer.localized("%@ experimental OAuth probe unavailable (%@).", language: language), provider.displayName, reason)
+    }
 }
 
 public struct ProviderRefreshResult: Sendable {
@@ -58,7 +71,28 @@ public struct ProviderRefreshResult: Sendable {
         self.typedErrors = typedErrors
         self.observedAt = observedAt
     }
+
+    /// The key is saved and macOS would not hand it over. Answering "API key required" here sent the
+    /// user off to paste a key that was already there.
+    static func keychainReadFailed(provider: Provider, now: Date) -> ProviderRefreshResult {
+        ProviderRefreshResult(
+            snapshot: ProviderSnapshot(provider: provider, updatedAt: now, confidence: .low, dataSource: .officialUsageAPI, statusMessage: "API key could not be read"),
+            typedErrors: [.keychainReadFailed(provider: provider)],
+            observedAt: now
+        )
+    }
 }
+
+extension CapacityRefreshError {
+    private static let keychainReadFailedCode = "keychainReadFailed"
+
+    public var isKeychainReadFailure: Bool { code == Self.keychainReadFailedCode }
+
+    static func keychainReadFailed(provider: Provider) -> CapacityRefreshError {
+        CapacityRefreshError(provider: provider, category: .sourceUnavailable, code: keychainReadFailedCode, redactedMessage: "The saved API key could not be read from Keychain. Check the connection to try again.")
+    }
+}
+
 public enum TokenPilotPrivacyRedactor {
     private static let replacements: [(pattern: String, template: String)] = [
         (#"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]+"#, "[REDACTED]"),
@@ -1516,8 +1550,43 @@ public final class MockDataService: Sendable {
 public final class UsageStore: @unchecked Sendable {
     private enum ProviderAdapterOutcome: Sendable {
         case cancelled
+        case timedOut
         case refreshed(ProviderRefreshResult, cancelledAfterwards: Bool)
     }
+
+    /// Hands the first outcome to the waiting refresh and drops the rest. A continuation may be
+    /// resumed only once, and an adapter that missed its deadline can still answer later.
+    ///
+    /// `finish` tells its caller whether it was first. `onWin` runs before anyone else can learn that
+    /// they were not, so a note the winner leaves is always there for the loser to clear.
+    private final class AdapterRace: Sendable {
+        private let waiting: OSAllocatedUnfairLock<CheckedContinuation<ProviderAdapterOutcome, Never>?>
+
+        init(_ continuation: CheckedContinuation<ProviderAdapterOutcome, Never>) {
+            waiting = OSAllocatedUnfairLock(initialState: continuation)
+        }
+
+        @discardableResult
+        func finish(_ outcome: ProviderAdapterOutcome, onWin: @Sendable () -> Void = {}) -> Bool {
+            let continuation = waiting.withLock { waiting -> CheckedContinuation<ProviderAdapterOutcome, Never>? in
+                guard let first = waiting else { return nil }
+                waiting = nil
+                onWin()
+                return first
+            }
+            continuation?.resume(returning: outcome)
+            return continuation != nil
+        }
+    }
+
+    /// Upper bound for one provider adapter inside a refresh pass. A provider that has not answered
+    /// by then is cancelled and reported as an error; the rest of the pass still finishes.
+    /// Without it the task group waited for every member: one adapter whose network request did
+    /// not return (URLSession.shared defaults to a 60-second request timeout, and its resource
+    /// timeout is effectively unbounded) could hold the pass open while later refreshes only
+    /// queued themselves. See
+    /// docs/redesign-v2/04-freeze-investigation-and-fixes.md.
+    public static let adapterDeadlineSeconds: TimeInterval = 20
 
     public struct Result: Sendable {
         public var snapshots: [ProviderSnapshot]
@@ -1551,6 +1620,9 @@ public final class UsageStore: @unchecked Sendable {
     /// Lazy factory; invoked only after eligibility (enabled + selected + consent v1 + not sandboxed).
     private let makeExperimentalWeeklyService: (@Sendable () -> any XAIExperimentalWeeklyService)?
     private let executionCapability: XAIExecutionCapability
+    private let adapterDeadlineSeconds: TimeInterval
+    /// Providers whose adapter missed its deadline and has still not returned.
+    private let overdueProviders = OSAllocatedUnfairLock(initialState: Set<Provider>())
     private let lock = OSAllocatedUnfairLock()
     private var experimentalWeeklyService: (any XAIExperimentalWeeklyService)?
     private var refreshGeneration: UInt64 = 0
@@ -1561,10 +1633,12 @@ public final class UsageStore: @unchecked Sendable {
         refreshAdapters: [any ProviderRefreshAdapter]? = nil,
         pathResolver: DefaultPathResolver = DefaultPathResolver(),
         makeExperimentalWeeklyService: (@Sendable () -> any XAIExperimentalWeeklyService)? = nil,
-        executionCapability: XAIExecutionCapability = .current
+        executionCapability: XAIExecutionCapability = .current,
+        adapterDeadlineSeconds: TimeInterval = UsageStore.adapterDeadlineSeconds
     ) {
         self.makeExperimentalWeeklyService = makeExperimentalWeeklyService
         self.executionCapability = executionCapability
+        self.adapterDeadlineSeconds = max(adapterDeadlineSeconds, 0.05)
         if let refreshAdapters {
             self.refreshAdapters = refreshAdapters
         } else if let adapters {
@@ -1638,8 +1712,12 @@ public final class UsageStore: @unchecked Sendable {
                     if Task.isCancelled {
                         return (offset, .cancelled)
                     }
-                    let result = await adapter.refresh(settings: settings, now: observedAt)
-                    return (offset, .refreshed(result, cancelledAfterwards: Task.isCancelled))
+                    let timing = ProcessInfo.processInfo.environment["TOKENPILOT_TIMING"] == "1"
+                    let t0 = Date()
+                    if timing { FileHandle.standardError.write(Data("timing: adapter start \(adapter.provider.rawValue)\n".utf8)) }
+                    let outcome = await self.refreshAdapterWithDeadline(adapter, settings: settings, now: observedAt)
+                    if timing { FileHandle.standardError.write(Data("timing: adapter done \(adapter.provider.rawValue) \(String(format: "%.2f", Date().timeIntervalSince(t0)))s\n".utf8)) }
+                    return (offset, outcome)
                 }
             }
             for await completed in group {
@@ -1651,6 +1729,8 @@ public final class UsageStore: @unchecked Sendable {
             switch perAdapterResults[offset] {
             case .cancelled, .none:
                 capacityErrors.append(CapacityRefreshError(provider: adapter.provider, category: .cancelled, code: "refreshCancelled", redactedMessage: "Provider refresh cancelled."))
+            case .timedOut:
+                capacityErrors.append(CapacityRefreshError(provider: adapter.provider, category: .timeout, code: "refreshTimeout", redactedMessage: "Provider refresh exceeded the time limit."))
             case .refreshed(let result, let cancelledAfterwards):
                 var snapshot = result.snapshot
                 snapshot.updatedAt = result.observedAt
@@ -1696,6 +1776,55 @@ public final class UsageStore: @unchecked Sendable {
             observedAt: observedAt,
             xaiOAuthResult: xaiOAuthResult
         )
+    }
+
+    /// Runs one adapter against a wall-clock deadline. Returns `.timedOut` when the deadline wins and
+    /// asks the losing adapter to stop, so a slow URLSession request or subprocess does not linger.
+    ///
+    /// Asking is all that can be done: `SecItemCopyMatching` waiting on a keychain prompt never looks
+    /// at cancellation. The two sides are therefore unstructured tasks. A task group would wait for
+    /// the blocked one before returning, and the deadline would bound nothing.
+    ///
+    /// The blocked call keeps its thread until it returns, so it is not started again before then.
+    /// Each further one would take another thread from the pool every refresh in the app runs on.
+    private func refreshAdapterWithDeadline(
+        _ adapter: any ProviderRefreshAdapter,
+        settings: AppSettings,
+        now: Date
+    ) async -> ProviderAdapterOutcome {
+        let provider = adapter.provider
+        let overdue = overdueProviders
+        guard !overdue.withLock({ $0.contains(provider) }) else { return .timedOut }
+
+        let timeoutNanoseconds = UInt64(adapterDeadlineSeconds * 1_000_000_000)
+        let work = Task { () -> ProviderAdapterOutcome in
+            let result = await adapter.refresh(settings: settings, now: now)
+            return .refreshed(result, cancelledAfterwards: Task.isCancelled)
+        }
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                let race = AdapterRace(continuation)
+                let deadline = Task {
+                    do {
+                        try await Task.sleep(nanoseconds: timeoutNanoseconds)
+                    } catch {
+                        return
+                    }
+                    // A call that ignored the cancellation is still parked, but nobody was waiting for it.
+                    race.finish(work.isCancelled ? .cancelled : .timedOut, onWin: { overdue.withLock { _ = $0.insert(provider) } })
+                    work.cancel()
+                }
+                Task {
+                    if !race.finish(await work.value) {
+                        overdue.withLock { _ = $0.remove(provider) }
+                    }
+                    deadline.cancel()
+                }
+            }
+        } onCancel: {
+            // The deadline keeps running, so a cancelled pass is still bounded by it.
+            work.cancel()
+        }
     }
 
     /// Invalidates the current generation and asks any constructed experimental weekly service to revoke.
@@ -2223,7 +2352,107 @@ public enum DiscordError: LocalizedError, Equatable {
 protocol KeychainBackend: Sendable {
     func saveSecret(_ secret: String, service: String, account: String) throws
     func readSecret(service: String, account: String) throws -> String?
+    /// Whether the item exists, without reading it. Only its data is guarded by the access prompt.
+    func containsSecret(service: String, account: String) throws -> Bool
     func deleteSecret(service: String, account: String, ignoreMissing: Bool) throws
+}
+
+/// Remembers, until the app quits, what reading an item led to.
+///
+/// An app whose signature macOS does not recognise (every ad-hoc build, after every update) is
+/// asked about on each read, and "Allow" covers that one read only. Refreshes read every saved key,
+/// so the same question came back every few minutes. Nothing here can stop the first question: the
+/// file-based keychain ignores `kSecUseAuthenticationContext`, and the process-wide switch it does
+/// honour has been deprecated since macOS 10.10.
+final class RememberingKeychainBackend: KeychainBackend {
+    private struct Item: Hashable {
+        let service: String
+        let account: String
+    }
+
+    private enum Outcome {
+        case secret(String)
+        case refused(KeychainError)
+    }
+
+    private struct Memory {
+        var outcomes: [Item: Outcome] = [:]
+        /// Counts saves and deletes, so a read that was waiting on the prompt meanwhile can tell
+        /// that its answer is out of date.
+        var changes = 0
+    }
+
+    private let base: any KeychainBackend
+    private let memory = OSAllocatedUnfairLock(initialState: Memory())
+
+    init(base: any KeychainBackend) {
+        self.base = base
+    }
+
+    func readSecret(service: String, account: String) throws -> String? {
+        let item = Item(service: service, account: account)
+        let (known, changes) = memory.withLock { ($0.outcomes[item], $0.changes) }
+        switch known {
+        case .secret(let secret): return secret
+        case .refused(let error): throw error
+        case nil: break
+        }
+
+        do {
+            guard let secret = try base.readSecret(service: service, account: account) else { return nil }
+            remember(.secret(secret), for: item, ifStillAt: changes)
+            return secret
+        } catch let error as KeychainError where Self.isRefusal(error) {
+            remember(.refused(error), for: item, ifStillAt: changes)
+            throw error
+        }
+    }
+
+    func containsSecret(service: String, account: String) throws -> Bool {
+        let exists = try base.containsSecret(service: service, account: account)
+        if !exists { forget(Item(service: service, account: account)) }
+        return exists
+    }
+
+    func saveSecret(_ secret: String, service: String, account: String) throws {
+        defer { forget(Item(service: service, account: account)) }
+        try base.saveSecret(secret, service: service, account: account)
+    }
+
+    func deleteSecret(service: String, account: String, ignoreMissing: Bool) throws {
+        defer { forget(Item(service: service, account: account)) }
+        try base.deleteSecret(service: service, account: account, ignoreMissing: ignoreMissing)
+    }
+
+    func forgetRefusal(service: String, account: String) {
+        let item = Item(service: service, account: account)
+        memory.withLock { memory in
+            if case .refused = memory.outcomes[item] { memory.outcomes[item] = nil }
+        }
+    }
+
+    private func remember(_ outcome: Outcome, for item: Item, ifStillAt changes: Int) {
+        memory.withLock { memory in
+            guard memory.changes == changes else { return }
+            memory.outcomes[item] = outcome
+        }
+    }
+
+    private func forget(_ item: Item) {
+        memory.withLock { memory in
+            memory.outcomes[item] = nil
+            memory.changes += 1
+        }
+    }
+
+    /// "Deny", and the prompt being dismissed. A locked keychain is not a refusal; it unlocks.
+    private static func isRefusal(_ error: KeychainError) -> Bool {
+        #if canImport(Security)
+        return error == .unhandledStatus(errSecAuthFailed) || error == .unhandledStatus(errSecUserCanceled)
+        #else
+        return false
+        #endif
+    }
 }
 
 private struct SecurityKeychainBackend: KeychainBackend {
@@ -2263,6 +2492,23 @@ private struct SecurityKeychainBackend: KeychainBackend {
         #endif
     }
 
+    func containsSecret(service: String, account: String) throws -> Bool {
+        #if canImport(Security)
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account,
+            kSecMatchLimit as String: kSecMatchLimitOne
+        ]
+        let status = SecItemCopyMatching(query as CFDictionary, nil)
+        if status == errSecItemNotFound { return false }
+        guard status == errSecSuccess else { throw KeychainError.unhandledStatus(status) }
+        return true
+        #else
+        return false
+        #endif
+    }
+
     func deleteSecret(service: String, account: String, ignoreMissing: Bool) throws {
         #if canImport(Security)
         let query: [String: Any] = [
@@ -2282,11 +2528,15 @@ private struct SecurityKeychainBackend: KeychainBackend {
 
 public final class KeychainService: @unchecked Sendable {
     public static let xaiManagementAPIKeyAccount = "xai.managementAPIKey"
+    /// Shared, because the adapters and the settings each make their own service and one answer to
+    /// the prompt has to hold for all of them.
+    private static let systemBackend = RememberingKeychainBackend(base: SecurityKeychainBackend())
+
     private let service: String
     private let backend: any KeychainBackend
 
     public convenience init(service: String = "com.tokenpilot.macos") {
-        self.init(service: service, backend: SecurityKeychainBackend())
+        self.init(service: service, backend: Self.systemBackend)
     }
 
     init(service: String, backend: any KeychainBackend) {
@@ -2300,6 +2550,17 @@ public final class KeychainService: @unchecked Sendable {
 
     public func readSecret(account: String) throws -> String? {
         try backend.readSecret(service: service, account: account)
+    }
+
+    /// Whether a secret is saved. Does not read it, so it never brings up the access prompt.
+    public func containsSecret(account: String) throws -> Bool {
+        try backend.containsSecret(service: service, account: account)
+    }
+
+    /// Lets the next read of this secret ask again after the user refused. For actions the user
+    /// takes, not refreshes. Other refused secrets stay refused.
+    public func forgetRefusedRead(account: String) {
+        (backend as? RememberingKeychainBackend)?.forgetRefusal(service: service, account: account)
     }
 
     public func deleteSecret(account: String) throws {

@@ -196,6 +196,34 @@ final class LocalizationSurfaceTests: XCTestCase {
         }
     }
 
+    /// "Failed · Provider refresh exceeded the time limit." sat in the middle of a Korean board. Every
+    /// message a refresh can fail with is collected from the source, so a new one cannot skip this.
+    func testEveryRedactedRefreshErrorIsTranslated() throws {
+        let core = projectRoot().appendingPathComponent("Sources/TokenCore")
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: core, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }
+            .filter { $0.pathExtension == "swift" }
+        let literal = try NSRegularExpression(pattern: #"redactedMessage: "((?:[^"\\]|\\.)*)""#)
+        var messages: Set<String> = []
+        for file in files {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            for match in literal.matches(in: source, range: NSRange(source.startIndex..., in: source)) {
+                messages.insert(String(source[try XCTUnwrap(Range(match.range(at: 1), in: source))]))
+            }
+        }
+        XCTAssertGreaterThanOrEqual(messages.count, 20, "check the extraction")
+
+        let catalog = try catalog()
+        for message in messages.sorted() {
+            XCTAssertFalse(message.contains("\\("), "an interpolated message can never match a translation: \(message)")
+            for (code, language) in [("ko", TokenPilotLanguage.ko), ("ja", .ja), ("zh-Hans", .zhHans), ("zh-Hant", .zhHant)] {
+                XCTAssertNotNil(TokenPilotLocalizer.fallbackValue(message, language: language), "\(message) [\(code)] is missing from the tables")
+                XCTAssertNotNil(catalog[message]?[code], "\(message) [\(code)] is missing from the catalog")
+                XCTAssertNotEqual(TokenPilotLocalizer.localized(message, language: language), message, "\(message) [\(code)] came back in English")
+            }
+        }
+    }
+
     // MARK: - Priority
 
     /// Both halves of the catalog lookup used to answer in English when the requested language was

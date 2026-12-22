@@ -215,6 +215,7 @@ final class ProviderDepthTests: XCTestCase {
         let secret: String?
         func saveSecret(_ secret: String, service: String, account: String) throws {}
         func readSecret(service: String, account: String) throws -> String? { secret }
+        func containsSecret(service: String, account: String) throws -> Bool { secret != nil }
         func deleteSecret(service: String, account: String, ignoreMissing: Bool) throws {}
     }
 

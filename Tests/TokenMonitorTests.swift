@@ -1796,6 +1796,8 @@ final class TokenMonitorTests: XCTestCase {
         XCTAssertTrue(languageBody.contains("return .ja"))
         XCTAssertTrue(languageBody.contains("case .some(\"zh-Hans\"):"))
         XCTAssertTrue(languageBody.contains("return .zhHans"))
+        XCTAssertTrue(languageBody.contains("case .some(\"zh-Hant\"):"))
+        XCTAssertTrue(languageBody.contains("return .zhHant"))
         XCTAssertTrue(languageBody.contains("default:\n            return .en"))
         XCTAssertFalse(languageBody.contains("return .system"))
 
@@ -1873,7 +1875,7 @@ final class TokenMonitorTests: XCTestCase {
         }
 
         XCTAssertTrue(releaseSource.contains("model = TokenPilotViewModel()"))
-        XCTAssertTrue(releaseSource.contains("TokenPilotRootView(model: model)"))
+        XCTAssertTrue(releaseSource.contains("LedgerRootView(model: model)"))
         XCTAssertFalse(releaseSource.contains("TOKENPILOT_DEBUG_ACCESSIBILITY_PROFILE"))
         XCTAssertFalse(releaseSource.contains("debugAccessibilityProfile"))
         XCTAssertFalse(releaseSource.contains("accessibilityReduceMotion"))
@@ -2497,7 +2499,7 @@ final class TokenMonitorTests: XCTestCase {
         )
         XCTAssertTrue(
             sourceCollapsed.contains("Task { await self.model.refreshAfterPopoverOpen() }"),
-            "Popover onAppear should use refreshAfterPopoverOpen so view lifecycle work stays lightweight."
+            "Opening the popover should use refreshAfterPopoverOpen so it stays lightweight."
         )
 
         let popoverRefreshBody = try XCTUnwrap(
