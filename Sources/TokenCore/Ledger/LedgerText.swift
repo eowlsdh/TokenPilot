@@ -39,7 +39,10 @@ public enum LedgerL10n {
 
     static let ko: [String: String] = [
         // Board
-        "board.constrained": "지금 가장 빡빡한 한도",
+        "board.constrained": "가장 빡빡한 한도",
+        "hero.remaining": "%@ 남음",
+        "hero.used": "%@ 사용",
+        "hero.elapsed": "시간 %d%% 지남",
         "board.providers": "공급자",
         "board.today": "오늘",
         "board.history": "이력…",
@@ -211,7 +214,10 @@ public enum LedgerL10n {
     ]
 
     static let en: [String: String] = [
-        "board.constrained": "Most constrained right now",
+        "board.constrained": "tightest limit",
+        "hero.remaining": "left in %@",
+        "hero.used": "used of %@",
+        "hero.elapsed": "%d%% of the time gone",
         "board.providers": "Providers",
         "board.today": "Today",
         "board.history": "Usage…",

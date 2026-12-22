@@ -90,11 +90,6 @@ struct LedgerRootView: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            if let mark = ProviderMarkAsset.appMark {
-                Image(nsImage: mark)
-                    .resizable()
-                    .frame(width: 18, height: 18)
-            }
             Text("TokenPilot")
                 .font(LedgerType.title(13, .semibold))
                 .foregroundStyle(LedgerPalette.text(scheme))
@@ -115,15 +110,11 @@ struct LedgerRootView: View {
             ) {
                 Task { await model.refresh(reason: .manual) }
             }
-            LedgerIconButton(
-                systemName: "slider.horizontal.3",
-                help: LedgerL10n.text("board.settings", language)
-            ) {
-                model.onOpenLedgerInspector?(.general)
-            }
         }
-        .padding(.horizontal, 14)
-        .frame(height: 42)
+        .padding(.leading, LedgerMetrics.gutter)
+        // The button's plate is wider than its glyph; this lines the glyph up with the column below.
+        .padding(.trailing, LedgerMetrics.gutter - 7)
+        .frame(height: 40)
     }
 
     // MARK: Content
@@ -157,8 +148,7 @@ struct LedgerRootView: View {
     private func boardBody(_ board: LedgerBoard) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if let binding = board.binding {
-                LedgerHeroCard(window: binding, model: model, now: board.now)
-                    .padding(14)
+                LedgerHero(window: binding, model: model, now: board.now)
                 LedgerDivider()
             }
             if !board.providers.isEmpty {
@@ -279,74 +269,70 @@ struct LedgerTextLink: View {
 // MARK: - Hero
 
 /// The one loud element: the window that will stop the user first.
-struct LedgerHeroCard: View {
+struct LedgerHero: View {
     @Environment(\.colorScheme) private var scheme
     let window: LedgerWindow
     @ObservedObject var model: TokenPilotViewModel
     let now: Date
 
     private var language: TokenPilotLanguage { model.settings.localization.language }
+    private var display: CapacityPercentDisplay { model.settings.capacityPercentDisplay }
 
     var body: some View {
-        LedgerPanel(padding: 14) {
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(LedgerL10n.text("board.constrained", language))
-                        .font(LedgerType.label(11, .semibold))
-                        .foregroundStyle(LedgerPalette.textMuted(scheme))
-                    Spacer(minLength: 0)
-                    LedgerChip(
-                        text: window.source.label(language),
-                        tone: LedgerPalette.textMuted(scheme)
-                    )
-                    if window.freshness == .stale {
-                        LedgerChip(text: LedgerL10n.text("fresh.stale", language), tone: LedgerPalette.warning(scheme))
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: 14) {
+                Text("\(window.shownPercent(display) ?? 0)%")
+                    .font(LedgerType.number(38, .semibold))
+                    .tracking(-1)
+                    .foregroundStyle(LedgerPalette.risk(window.risk, scheme))
+                    .contentTransition(.numericText())
+                    .fixedSize()
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(LedgerL10n.format(display == .used ? "hero.used" : "hero.remaining", language, "\(model.providerDisplayName(window.provider)) \(window.label)"))
+                            .font(LedgerType.title(14, .semibold))
+                            .foregroundStyle(LedgerPalette.text(scheme))
+                        Spacer(minLength: 0)
+                        Text(LedgerL10n.text("board.constrained", language))
+                            .foregroundStyle(LedgerPalette.textFaint(scheme))
                     }
-                }
-
-                HStack(spacing: 8) {
-                    LedgerMark(provider: window.provider, size: 20)
-                    Text("\(model.providerDisplayName(window.provider)) · \(window.label)")
-                        .font(LedgerType.title(13, .semibold))
-                        .foregroundStyle(LedgerPalette.text(scheme))
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
-                    if let reset = window.resetText(language: language, now: now) {
-                        Text(reset)
-                            .font(LedgerType.label(11))
+                    HStack(spacing: 4) {
+                        if window.freshness == .stale {
+                            Text(LedgerL10n.text("fresh.stale", language)).foregroundStyle(LedgerPalette.warning(scheme))
+                        }
+                        Text([window.resetText(language: language, now: now), window.source.label(language)].compactMap { $0 }.joined(separator: " · "))
                             .foregroundStyle(LedgerPalette.textMuted(scheme))
                     }
                 }
+                .lineLimit(1)
+            }
 
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text("\(window.shownPercent(model.settings.capacityPercentDisplay) ?? 0)")
-                        .font(LedgerType.number(42, .bold))
-                        .foregroundStyle(LedgerPalette.risk(window.risk, scheme))
-                        .contentTransition(.numericText())
-                    Text("%")
-                        .font(LedgerType.number(18, .semibold))
-                        .foregroundStyle(LedgerPalette.risk(window.risk, scheme))
-                    Text(LedgerL10n.text(model.settings.capacityPercentDisplay == .used ? "board.used" : "board.remaining", language))
-                        .font(LedgerType.title(13, .medium))
-                        .foregroundStyle(LedgerPalette.textMuted(scheme))
-                    Spacer(minLength: 0)
-                }
+            LedgerRuler(
+                fraction: window.fillFraction(display),
+                elapsedFraction: window.elapsedFraction(now: now),
+                divisions: window.rulerDivisions,
+                color: LedgerPalette.bar(window.risk, scheme)
+            )
 
-                LedgerBar(
-                    fraction: window.fillFraction(model.settings.capacityPercentDisplay),
-                    elapsedFraction: window.elapsedFraction(now: now),
-                    color: LedgerPalette.bar(window.risk, scheme),
-                    height: 6
-                )
-
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
                 if let sentence = window.paceSentence(language: language, now: now) {
                     Text(sentence)
-                        .font(LedgerType.label(12))
-                        .foregroundStyle(LedgerPalette.textMuted(scheme))
+                        .foregroundStyle(window.shortPace() == .risk ? LedgerPalette.warning(scheme) : LedgerPalette.textMuted(scheme))
                         .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                if let elapsed = window.elapsedFraction(now: now) {
+                    Text(LedgerL10n.format("hero.elapsed", language, Int((elapsed * 100).rounded())))
+                        .foregroundStyle(LedgerPalette.textFaint(scheme))
+                        .fixedSize()
                 }
             }
         }
+        .font(LedgerType.number(11, .regular))
+        .padding(.horizontal, LedgerMetrics.gutter)
+        .padding(.top, 14)
+        .padding(.bottom, 16)
+        .accessibilityElement(children: .combine)
     }
 }
 

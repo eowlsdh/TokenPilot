@@ -188,6 +188,26 @@ final class LedgerSurfaceTests: XCTestCase {
         XCTAssertTrue(try block("struct LedgerWindowCell", in: board).contains(".frame(width: LedgerMetrics.cellWidth"), "columns line up only if every cell is as wide")
     }
 
+    /// Small label, giant number, bar, all in a rounded box: the card every generated dashboard opens with.
+    func testTheHeroIsNotACard() throws {
+        let board = try source("Ledger/LedgerBoardView.swift")
+        let hero = try block("struct LedgerHero: View", in: board)
+        XCTAssertFalse(hero.contains("LedgerPanel"))
+        XCTAssertFalse(hero.contains("LedgerChip"))
+        XCTAssertTrue(hero.contains("LedgerRuler("))
+        XCTAssertTrue(hero.contains("divisions: window.rulerDivisions"))
+        // Nothing sits above the number, so what makes this window the one shown has to be said beside it.
+        XCTAssertTrue(hero.contains("board.constrained"))
+        XCTAssertTrue(hero.contains("window.source.label(language)"), "whether the number is official stays visible")
+
+        // The gear in the header opened what the footer already opens by name.
+        let header = try block("private var header: some View", in: board)
+        XCTAssertFalse(header.contains("onOpenLedgerInspector"))
+        XCTAssertFalse(header.contains("appMark"))
+        XCTAssertTrue(header.contains("MOCK"))
+        XCTAssertTrue(try block("private var footer: some View", in: board).contains("board.settings"))
+    }
+
     /// With enough providers today's numbers were the first thing pushed off the bottom.
     func testTodayStripSitsOutsideTheScrollView() throws {
         let root = try block("struct LedgerRootView: View", in: source("Ledger/LedgerBoardView.swift"))

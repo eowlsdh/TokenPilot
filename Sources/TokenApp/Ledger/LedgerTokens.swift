@@ -166,6 +166,49 @@ struct LedgerBar: View {
     }
 }
 
+/// The hero's bar, cut into the hours or days the window is made of. The mark is where the clock is now.
+struct LedgerRuler: View {
+    @Environment(\.colorScheme) private var scheme
+    var fraction: Double
+    var elapsedFraction: Double?
+    var divisions: Int
+    var color: Color
+
+    private let height: CGFloat = 10
+    private let gap: CGFloat = 2
+
+    var body: some View {
+        GeometryReader { geo in
+            let width = max(geo.size.width, 1)
+            ZStack(alignment: .leading) {
+                blocks.foregroundStyle(LedgerPalette.border(scheme))
+                blocks.foregroundStyle(color)
+                    .mask(alignment: .leading) {
+                        Rectangle().frame(width: width * min(max(fraction, 0), 1))
+                    }
+                if let elapsedFraction {
+                    Rectangle()
+                        .fill(LedgerPalette.text(scheme))
+                        .frame(width: 1.5, height: height + 8)
+                        .background(Rectangle().fill(LedgerPalette.background(scheme)).frame(width: 5.5, height: height))
+                        .offset(x: min(width * min(max(elapsedFraction, 0), 1), width - 1.5))
+                }
+            }
+            .frame(height: height + 8)
+        }
+        .frame(height: height + 8)
+        .accessibilityHidden(true)
+    }
+
+    private var blocks: some View {
+        HStack(spacing: gap) {
+            ForEach(0..<max(divisions, 1), id: \.self) { _ in
+                RoundedRectangle(cornerRadius: 1.5, style: .continuous).frame(height: height)
+            }
+        }
+    }
+}
+
 /// One-line status chip. Always text + tone, never colour alone.
 struct LedgerChip: View {
     @Environment(\.colorScheme) private var scheme

@@ -68,6 +68,16 @@ public struct LedgerWindow: Identifiable, Equatable, Sendable {
         return min(max(1 - remaining / total, 0), 1)
     }
 
+    /// How many equal blocks the window's ruler has: hours for a short window, quarters for a day, days
+    /// for a week or two. A month stays whole, since thirty slivers say nothing.
+    public var rulerDivisions: Int {
+        guard let durationMinutes, durationMinutes > 0 else { return 1 }
+        if durationMinutes == 1_440 { return 4 }
+        if durationMinutes < 1_440, durationMinutes % 60 == 0 { return durationMinutes / 60 }
+        if durationMinutes % 1_440 == 0, durationMinutes <= 14 * 1_440 { return durationMinutes / 1_440 }
+        return 1
+    }
+
     /// A window about to reset with most of its allowance unused. Shown only in the expanded detail.
     public func unusedHint(now: Date) -> Bool {
         guard isPercentWindow, let remainingPercent, let resetAt, let durationMinutes else { return false }

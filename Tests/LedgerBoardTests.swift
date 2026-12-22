@@ -328,6 +328,14 @@ final class LedgerBoardTests: XCTestCase {
         XCTAssertEqual(try provider(.kiro).detailValues, [])
     }
 
+    /// One block of the ruler is one hour, day or quarter of a day, so its length can be read without a legend.
+    func testRulerDivisionsFollowTheWindow() {
+        let expected: [(Int?, Int)] = [(300, 5), (1_440, 4), (10_080, 7), (240, 4), (4_320, 3), (43_200, 1), (90, 1), (nil, 1)]
+        for (minutes, blocks) in expected {
+            XCTAssertEqual(window("w", remaining: 50, durationMinutes: minutes).rulerDivisions, blocks, "\(minutes.map(String.init) ?? "no length")")
+        }
+    }
+
     /// The line under the name says when the tightest window resets, and warns only when there is
     /// something to warn about.
     func testRowCaptionWarnsOnlyWhenItMust() throws {
