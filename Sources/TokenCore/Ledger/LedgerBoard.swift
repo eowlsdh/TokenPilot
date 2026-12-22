@@ -362,8 +362,9 @@ public struct LedgerBoard: Sendable {
         ].compactMap { $0 }
     }
 
-    /// Values that come without evidence: how full Grok's context is, and the last DeepSeek balance after
-    /// a failed request. Neither is a limit, but a row that says "no value" beside them is wrong.
+    /// The two values that never come with evidence: how full Grok's context is, and the last DeepSeek
+    /// balance after a failed request. Neither is a limit, but "no value" beside them is wrong. Any other
+    /// reading without evidence was withheld on purpose and stays off the board.
     private static func snapshotWindows(_ snapshot: ProviderSnapshot, percentDisplay: CapacityPercentDisplay, language: TokenPilotLanguage) -> [LedgerWindow] {
         func window(_ id: String, kind: CapacitySeriesKind, unit: CapacityUnit, used: Int?, source: LedgerSource, valueText: String) -> LedgerWindow {
             LedgerWindow(
@@ -386,12 +387,14 @@ public struct LedgerBoard: Sendable {
                 valueText: valueText
             )
         }
+        let balance = snapshot.provider == .deepseek && snapshot.isStale ? snapshot.balance : nil
+        let context = snapshot.provider == .xai ? snapshot.contextWindowUsedPercent : nil
         return [
-            snapshot.balance.map {
-                window("balance", kind: .balance, unit: .currency, used: nil, source: snapshot.dataSource == .manual ? .manual : .providerReported,
+            balance.map {
+                window("balance", kind: .balance, unit: .currency, used: nil, source: .providerReported,
                        valueText: moneyText("\($0.toppedUpBalance)", currency: $0.currency))
             },
-            snapshot.contextWindowUsedPercent.map {
+            context.map {
                 window("context", kind: .context, unit: .percent, used: $0, source: .localActivity,
                        valueText: "\(percentDisplay.shown(remaining: min(max(100 - $0, 0), 100), used: $0))%")
             }

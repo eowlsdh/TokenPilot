@@ -147,6 +147,22 @@ final class LedgerBoardTests: XCTestCase {
         XCTAssertEqual(deepSeek.rowCaption(language: .en, now: now).warning, "stale")
     }
 
+    /// Everything else brings evidence. When it is missing, the reading was withheld (the alert files
+    /// need recovery, say), and OpenCode's "balance" is what a session cost, not money left.
+    func testAWithheldReadingIsNotShownFromTheSnapshot() {
+        let balance = ProviderBalance(currency: "USD", toppedUpBalance: 12)
+        let withheld = [
+            ProviderSnapshot(provider: .opencode, updatedAt: now, confidence: .medium, dataSource: .localLog, balance: balance),
+            ProviderSnapshot(provider: .deepseek, updatedAt: now, confidence: .high, dataSource: .officialTelemetry, balance: balance),
+            ProviderSnapshot(provider: .kiro, updatedAt: now, confidence: .medium, dataSource: .localLog, contextWindowUsedPercent: 40)
+        ]
+        let result = board([], snapshots: withheld, enabled: [.opencode, .deepseek, .kiro])
+        XCTAssertEqual(result.providers.count, 3)
+        for provider in result.providers {
+            XCTAssertTrue(provider.windows.isEmpty, provider.provider.rawValue)
+        }
+    }
+
     // MARK: - Sample data
 
     /// Sample snapshots carry no evidence, on purpose: nothing about them may reach the history or the

@@ -4,7 +4,7 @@
 **디스크와 git의 상태**를 믿는다.
 
 - 저장소: 이 문서가 있는 저장소 루트 (현재 작업 디렉터리)
-- 작업 브랜치: `redesign/ledger-v2` (2026-12-22 `3df7f06`에서 시작)
+- 작업 브랜치: `eowlsdh/ledger-v2` (2026-12-22 Ledger v2 셸 커밋에서 시작)
 - 원격: `origin` = 공개 GitHub `eowlsdh/TokenPilot` (MIT). **루프는 push하지 않는다.**
 - 모델 역할: 계획 = Fable (`docs/PLAN_PROMPT.md`), 구현 = Opus (이 문서). 모델이 바뀌어도
   문서와 git만으로 이어 간다.
@@ -35,7 +35,7 @@
 사용자가 이 루프를 시작했다는 것은 아래를 승인했다는 뜻이다.
 
 - 저장소 안 파일 생성·수정, `swift build`, `swift test`, `make bundle`, 디버그 렌더 실행
-- `redesign/ledger-v2` 브랜치 위의 `wip(M{N}): <요약>` 로컬 커밋
+- `eowlsdh/ledger-v2` 브랜치 위의 `wip(M{N}): <요약>` 로컬 커밋
 - 저장소 안 `build/` 아래 산출물·합성 픽스처 생성과 삭제
 - `docs/STATUS.md`·`docs/HUMAN_GATES.md`·`docs/PLAN.md` 갱신
 
