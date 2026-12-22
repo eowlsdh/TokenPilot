@@ -20,3 +20,4 @@
 | HG-013 | 동의형 자격증명 프로브 | 사용자 | 기본 꺼짐인 동의형 조회(Claude·Codex 사용량, Grok 요금제·주간, OpenCode Go, Kiro)가 각 도구가 저장한 토큰이나 키를 읽는다. "자격증명 파일을 읽지 않는다"는 원칙의 예외로 유지할지, App Store 빌드에서만 뺄지, 모두 제거할지 선택. 유지하면 고급 설정의 Codex 한도 힌트 설명("TokenPilot never reads … Codex access tokens")도 고쳐야 한다. 바로 아래의 Codex 사용량 조회를 켜면 사실과 다르다 |
 | HG-014 | 새 화면과 아이콘의 모양 | 사용자 | M3-10~14가 끝난 뒤 `make bundle`로 실행해 화면과 새 아이콘을 보고 채택 여부를 정한다. 아이콘은 M3-14 커밋 하나만 되돌리면 이전 것으로 돌아간다 |
 | HG-015 | 일본어·중국어 문구 검수 | 원어민 | 앱의 새 화면 문구(`LedgerText.swift`의 ja·zh-Hans·zh-Hant)와 `docs/app-store-listing.md`의 같은 언어 설명이 기계 번역이다. 읽어 보고 고칠 문장을 표시 |
+| HG-016 | LICENSE 저작권자 이름 | 사용자 | 공개 저장소에 어떤 이름을 적을지. 정하기 전까지 PR에는 main의 현재 표기(`TokenPilot`)를 그대로 둔다. 한 번 공개하면 이력에 남는다 |
