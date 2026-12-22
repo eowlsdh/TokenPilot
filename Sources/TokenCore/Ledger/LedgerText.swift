@@ -47,7 +47,7 @@ public enum LedgerL10n {
         "board.refresh": "새로고침",
         "board.remaining": "남음",
         "board.used": "사용",
-        "board.tok": "tok",
+        "board.tok": "토큰",
         "board.cache": "캐시",
         "board.requests": "요청",
         "board.cost": "비용",
@@ -61,7 +61,7 @@ public enum LedgerL10n {
         "board.noValue": "값 없음",
         "board.unusedHint": "리셋 %@ 전 · %2$d%% 남음. 쓸 수 있는 여유가 있습니다.",
         "board.providerEmpty": "한도 정보 없음",
-        "board.todayTokens": "오늘 %@ tok",
+        "board.todayTokens": "오늘 %@ 토큰",
         "board.failed": "실패",
 
         // Pace and reset sentences
@@ -219,7 +219,7 @@ public enum LedgerL10n {
         "board.refresh": "Refresh",
         "board.remaining": "left",
         "board.used": "used",
-        "board.tok": "tok",
+        "board.tok": "tokens",
         "board.cache": "cache",
         "board.requests": "requests",
         "board.cost": "cost",
@@ -233,7 +233,7 @@ public enum LedgerL10n {
         "board.noValue": "No value",
         "board.unusedHint": "Resets in %@ · %2$d%% unused. Some of it is still there to use.",
         "board.providerEmpty": "No limit information",
-        "board.todayTokens": "%@ tok today",
+        "board.todayTokens": "%@ tokens today",
         "board.failed": "failed",
 
         "pace.exhausted": "Exhausted · resets in %@",

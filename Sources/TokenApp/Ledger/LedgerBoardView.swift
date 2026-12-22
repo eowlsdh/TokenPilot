@@ -163,10 +163,7 @@ struct LedgerRootView: View {
             }
             if !board.providers.isEmpty {
                 providerSection(board)
-                LedgerDivider()
             }
-            todayStrip
-                .padding(.vertical, 12)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -209,46 +206,47 @@ struct LedgerRootView: View {
         }
     }
 
-    private var todayStrip: some View {
-        let metrics = model.overviewUsage.metrics
-        return HStack(spacing: 10) {
-            Text(LedgerL10n.text("board.today", language))
-                .font(LedgerType.label(11, .semibold))
-                .foregroundStyle(LedgerPalette.textMuted(scheme))
-            Text("\(TokenPilotFormatters.compactNumber(metrics.totalTokens)) \(LedgerL10n.text("board.tok", language))")
-                .font(LedgerType.number(11, .medium))
-                .foregroundStyle(LedgerPalette.text(scheme))
-            if let cache = LedgerBoard.todayMetrics(from: model.overviewUsage).cachePercent {
-                Text("\(LedgerL10n.text("board.cache", language)) \(cache)%")
-                    .font(LedgerType.number(11, .medium))
-                    .foregroundStyle(LedgerPalette.textMuted(scheme))
-            }
-            Spacer(minLength: 0)
-            Text(model.formattedCost(metrics.estimatedCostUSD))
-                .font(LedgerType.number(11, .medium))
-                .foregroundStyle(LedgerPalette.text(scheme))
-        }
-        .padding(.horizontal, LedgerMetrics.gutter)
-    }
-
     // MARK: Footer
 
     private var footer: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 14) {
+            todayStrip
+            Spacer(minLength: 0)
             LedgerTextLink(title: LedgerL10n.text("board.history", language)) {
                 model.onOpenLedgerInspector?(.usage)
             }
-            Spacer(minLength: 0)
-            Text(LedgerL10n.text("board.legendElapsed", language))
-                .font(LedgerType.label(10))
-                .foregroundStyle(LedgerPalette.textFaint(scheme))
-                .lineLimit(1)
             LedgerTextLink(title: LedgerL10n.text("board.settings", language)) {
                 model.onOpenLedgerInspector?(.general)
             }
         }
-        .padding(.horizontal, 14)
-        .frame(height: 34)
+        .lineLimit(1)
+        .padding(.horizontal, LedgerMetrics.gutter)
+        .frame(height: 38)
+    }
+
+    /// The cache share goes first when a long total or another language needs the room.
+    private var todayStrip: some View {
+        let metrics = model.overviewUsage.metrics
+        let cache = LedgerBoard.todayMetrics(from: model.overviewUsage).cachePercent
+        return ViewThatFits(in: .horizontal) {
+            todayLine(metrics, cache: cache)
+            todayLine(metrics, cache: nil)
+        }
+        .font(LedgerType.number(11, .regular))
+        .foregroundStyle(LedgerPalette.textMuted(scheme))
+    }
+
+    private func todayLine(_ metrics: UsageMetrics, cache: Int?) -> some View {
+        HStack(spacing: 8) {
+            Text(LedgerL10n.format("board.todayTokens", language, TokenPilotFormatters.compactNumber(metrics.totalTokens)))
+                .foregroundStyle(LedgerPalette.text(scheme))
+            Text(model.formattedCost(metrics.estimatedCostUSD))
+                .foregroundStyle(LedgerPalette.text(scheme))
+            if let cache {
+                Text("\(LedgerL10n.text("board.cache", language)) \(cache)%")
+            }
+        }
+        .fixedSize()
     }
 
     private func toggle(_ provider: Provider) {

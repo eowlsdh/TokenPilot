@@ -188,6 +188,15 @@ final class LedgerSurfaceTests: XCTestCase {
         XCTAssertTrue(try block("struct LedgerWindowCell", in: board).contains(".frame(width: LedgerMetrics.cellWidth"), "columns line up only if every cell is as wide")
     }
 
+    /// With enough providers today's numbers were the first thing pushed off the bottom.
+    func testTodayStripSitsOutsideTheScrollView() throws {
+        let root = try block("struct LedgerRootView: View", in: source("Ledger/LedgerBoardView.swift"))
+        XCTAssertFalse(try block("private func boardBody(", in: root).contains("todayStrip"))
+        XCTAssertFalse(try block("private var content: some View", in: root).contains("todayStrip"))
+        XCTAssertTrue(try block("private var footer: some View", in: root).contains("todayStrip"))
+        XCTAssertTrue(try block("var body: some View", in: root).contains("footer"))
+    }
+
     /// Every healthy number, bar and switch was the same sky blue, so nothing on the board stood out.
     func testHealthyWindowsHaveNoColour() throws {
         let tokens = try source("Ledger/LedgerTokens.swift")
