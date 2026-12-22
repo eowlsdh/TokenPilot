@@ -206,6 +206,50 @@ struct LedgerIconButton: View {
     }
 }
 
+/// The answer to the last thing the user did: saved, sent, or why not. Stays until it is closed or
+/// replaced, and takes no space when there is nothing to say.
+struct LedgerBanner: View {
+    @ObservedObject var model: TokenPilotViewModel
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.controlActiveState) private var windowState
+
+    var body: some View {
+        if let message = model.bannerMessage {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Image(systemName: model.bannerIsProblem ? "exclamationmark.triangle.fill" : "info.circle")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(model.bannerIsProblem ? LedgerPalette.warning(scheme) : LedgerPalette.textMuted(scheme))
+                    .accessibilityHidden(true)
+                Text(message)
+                    .font(LedgerType.label(11))
+                    .foregroundStyle(LedgerPalette.text(scheme))
+                    .lineLimit(2)
+                    .help(message)
+                    .accessibilityLabel(spoken(message))
+                Spacer(minLength: 0)
+                LedgerTextLink(title: model.t("Dismiss")) { model.bannerMessage = nil }
+            }
+            .padding(.horizontal, 14)
+            .padding(.vertical, 8)
+            .background(LedgerPalette.surfaceRaised(scheme))
+            .overlay(alignment: .bottom) { LedgerDivider() }
+            .onAppear { announce(message) }
+            .onChange(of: message) { _, newMessage in announce(newMessage) }
+        }
+    }
+
+    /// The icon says "problem" to people who can see it.
+    private func spoken(_ message: String) -> String {
+        model.bannerIsProblem ? "\(model.t("Problem")): \(message)" : message
+    }
+
+    /// Several windows can show the same banner. Only the one in use reads it out.
+    private func announce(_ message: String) {
+        guard windowState == .key else { return }
+        AccessibilityNotification.Announcement(spoken(message)).post()
+    }
+}
+
 /// Section heading in the board: small muted caps-like label + optional trailing count.
 struct LedgerSectionHeader<Trailing: View>: View {
     @Environment(\.colorScheme) private var scheme

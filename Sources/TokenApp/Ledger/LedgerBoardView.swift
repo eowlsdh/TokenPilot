@@ -53,6 +53,7 @@ struct LedgerRootView: View {
         VStack(spacing: 0) {
             header
             LedgerDivider()
+            LedgerBanner(model: model)
             content
             LedgerDivider()
             footer

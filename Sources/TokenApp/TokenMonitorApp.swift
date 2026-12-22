@@ -1233,8 +1233,11 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
             window.makeKeyAndOrderFront(nil)
             return
         }
-        let root = HistoryScreen(model: model)
-            .padding(16)
+        let root = VStack(spacing: 0) {
+            LedgerBanner(model: model)
+            HistoryScreen(model: model)
+                .padding(16)
+        }
             .frame(width: 460, height: 640)
             .background(Color(nsColor: .windowBackgroundColor))
             .tokenPilotSemanticPalette()

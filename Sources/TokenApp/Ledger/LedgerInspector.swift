@@ -40,14 +40,17 @@ struct LedgerInspectorView: View {
             Rectangle()
                 .fill(LedgerPalette.border(scheme))
                 .frame(width: LedgerMetrics.hairline)
-            if headless {
-                page
-                    .frame(maxHeight: .infinity, alignment: .topLeading)
-            } else {
-                ScrollView {
+            VStack(spacing: 0) {
+                LedgerBanner(model: model)
+                if headless {
                     page
+                        .frame(maxHeight: .infinity, alignment: .topLeading)
+                } else {
+                    ScrollView {
+                        page
+                    }
+                    .scrollIndicators(.automatic)
                 }
-                .scrollIndicators(.automatic)
             }
         }
         .frame(minWidth: 860, minHeight: 560)
