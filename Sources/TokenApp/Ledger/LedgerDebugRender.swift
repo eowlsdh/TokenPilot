@@ -8,28 +8,84 @@ import TokenCore
 /// so it also works when the process has no window-server connection (CI, ssh, sandboxed shell).
 @MainActor
 enum LedgerDebugRenderer {
-    static func renderAll(to directory: URL, appearance: String = "dark", scenario: String = "claudeOfficialFresh") -> [String] {
-        let environment: [String: String] = [
+    private struct UsageError: Error {
+        let message: String
+    }
+
+    private struct Options {
+        let directory: URL
+        let appearance: String
+        let scenario: TokenPilotDebugScenario
+        let language: TokenPilotLanguage
+        let expanded: Bool
+
+        /// A misspelt scenario used to render the empty one, which looks like a finding.
+        init(_ arguments: [String]) throws {
+            func value(_ flag: String) throws -> String? {
+                guard let index = arguments.firstIndex(of: flag) else { return nil }
+                guard index + 1 < arguments.count, !arguments[index + 1].hasPrefix("--") else {
+                    throw UsageError(message: "\(flag) needs a value")
+                }
+                return arguments[index + 1]
+            }
+            guard let path = try value("--render-ledger") else { throw UsageError(message: "--render-ledger needs a value") }
+            let scenarioName = try value("--scenario") ?? TokenPilotDebugScenario.claudeOfficialFresh.rawValue
+            guard let scenario = TokenPilotDebugScenario(rawValue: scenarioName) else {
+                throw UsageError(message: "unknown scenario \(scenarioName); one of: \(TokenPilotDebugScenario.allCases.map(\.rawValue).joined(separator: ", "))")
+            }
+            let languageName = try value("--language") ?? TokenPilotLanguage.ko.rawValue
+            guard let language = TokenPilotLanguage(rawValue: languageName), language != .system else {
+                throw UsageError(message: "unknown language \(languageName); one of: \(TokenPilotLanguage.allCases.filter { $0 != .system }.map(\.rawValue).joined(separator: ", "))")
+            }
+            directory = URL(fileURLWithPath: path)
+            appearance = arguments.contains("--light") ? "light" : "dark"
+            self.scenario = scenario
+            self.language = language
+            expanded = arguments.contains("--expanded")
+        }
+    }
+
+    /// `--render-ledger <dir> [--light] [--scenario <name>] [--language <code>] [--expanded]`
+    static func run(arguments: [String]) -> Int32 {
+        do {
+            let names = renderAll(try Options(arguments))
+            print(names.joined(separator: "\n"))
+            return names.isEmpty ? 1 : 0
+        } catch let error as UsageError {
+            FileHandle.standardError.write(Data("TokenPilot: \(error.message)\n".utf8))
+            return 2
+        } catch {
+            return 2
+        }
+    }
+
+    private static func fixture(_ scenario: TokenPilotDebugScenario, _ language: TokenPilotLanguage) -> TokenPilotDebugFixture? {
+        TokenPilotDebugFixture.resolve(environment: [
             "TOKENPILOT_UI_TESTING": "1",
-            "TOKENPILOT_DEBUG_SCENARIO": scenario,
+            "TOKENPILOT_DEBUG_SCENARIO": scenario.rawValue,
             "TOKENPILOT_DEBUG_SCREEN": "overview",
-            "TOKENPILOT_DEBUG_LANGUAGE": "ko",
-            "TOKENPILOT_DEBUG_APPEARANCE": appearance
-        ]
-        guard let fixture = TokenPilotDebugFixture.resolve(environment: environment) else { return [] }
+            "TOKENPILOT_DEBUG_LANGUAGE": language.rawValue
+        ])
+    }
+
+    private static func renderAll(_ options: Options) -> [String] {
+        let directory = options.directory
+        let appearance = options.appearance
+        guard let fixture = fixture(options.scenario, options.language) else { return [] }
         let model = TokenPilotViewModel(debugFixture: fixture)
         let scheme: ColorScheme = appearance == "light" ? .light : .dark
+        let expanded: Set<Provider> = options.expanded ? Set(Provider.allCases) : []
 
         var written: [String] = []
         // A multi-provider showcase only for the design preview (never reaches the app).
-        let showcase = showcaseModel(from: fixture)
-        let showcaseBoard = LedgerRootView(model: showcase)
+        let showcase = showcaseModel(from: fixture, language: options.language)
+        let showcaseBoard = LedgerRootView(model: showcase, expanded: expanded)
             .environment(\.colorScheme, scheme)
             .environment(\.ledgerHeadless, true)
         if write(showcaseBoard, name: "ledger-board-showcase-\(appearance).png", directory: directory) {
             written.append("ledger-board-showcase-\(appearance).png")
         }
-        let board = LedgerRootView(model: model)
+        let board = LedgerRootView(model: model, expanded: expanded)
             .environment(\.colorScheme, scheme)
             .environment(\.ledgerHeadless, true)
         if write(board, name: "ledger-board-\(appearance).png", directory: directory) {
@@ -46,17 +102,11 @@ enum LedgerDebugRenderer {
         return written
     }
 
-    private static func showcaseModel(from base: TokenPilotDebugFixture) -> TokenPilotViewModel {
+    private static func showcaseModel(from base: TokenPilotDebugFixture, language: TokenPilotLanguage) -> TokenPilotViewModel {
         let model = TokenPilotViewModel(debugFixture: base)
-        let scenarios = ["codexConnectorExperimental", "antigravityBridge", "deepseekOfficialBalance", "opencodeLocalSessions", "kiroCreditMetered"]
+        let scenarios: [TokenPilotDebugScenario] = [.codexConnectorExperimental, .antigravityBridge, .deepseekOfficialBalance, .opencodeLocalSessions, .kiroCreditMetered]
         for scenario in scenarios {
-            let environment: [String: String] = [
-                "TOKENPILOT_UI_TESTING": "1",
-                "TOKENPILOT_DEBUG_SCENARIO": scenario,
-                "TOKENPILOT_DEBUG_SCREEN": "overview",
-                "TOKENPILOT_DEBUG_LANGUAGE": "ko"
-            ]
-            guard let fixture = TokenPilotDebugFixture.resolve(environment: environment) else { continue }
+            guard let fixture = fixture(scenario, language) else { continue }
             let existing = Set(model.snapshots.map(\.provider))
             model.snapshots.append(contentsOf: fixture.snapshots.filter { !existing.contains($0.provider) })
             model.capacityAssessments.append(contentsOf: fixture.capacityAssessments)

@@ -33,7 +33,12 @@ enum LedgerInspectorTab: String, CaseIterable, Identifiable {
 struct LedgerRootView: View {
     @ObservedObject var model: TokenPilotViewModel
     @Environment(\.colorScheme) private var scheme
-    @State private var expanded: Set<Provider> = []
+    @State private var expanded: Set<Provider>
+
+    init(model: TokenPilotViewModel, expanded: Set<Provider> = []) {
+        self.model = model
+        _expanded = State(initialValue: expanded)
+    }
 
     private var language: TokenPilotLanguage { model.settings.localization.language }
 
@@ -58,7 +63,7 @@ struct LedgerRootView: View {
             LedgerDivider()
             footer
         }
-        .frame(width: LedgerMetrics.popoverWidth, height: LedgerMetrics.popoverHeight)
+        .frame(width: LedgerMetrics.popoverWidth, height: growsToFit ? nil : LedgerMetrics.popoverHeight)
         .background(LedgerPalette.background(scheme))
         .environment(\.tokenPilotLanguage, language)
         .overlay { hiddenShortcuts }
@@ -124,11 +129,16 @@ struct LedgerRootView: View {
 
     @Environment(\.ledgerHeadless) private var headless
 
+    /// A render cannot scroll, so with rows open it grows to show all of them.
+    private var growsToFit: Bool { headless && !expanded.isEmpty }
+
     @ViewBuilder
     private var content: some View {
         let board = self.board
         if board.isEmpty && !model.isRefreshing {
             emptyState
+        } else if growsToFit {
+            boardBody(board)
         } else if headless {
             GeometryReader { geo in
                 boardBody(board)

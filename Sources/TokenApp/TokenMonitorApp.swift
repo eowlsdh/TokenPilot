@@ -10,14 +10,8 @@ enum TokenPilotEntry {
     static func main() async {
         let arguments = Array(CommandLine.arguments.dropFirst())
 #if DEBUG
-        if let index = arguments.firstIndex(of: "--render-ledger"), index + 1 < arguments.count {
-            let directory = URL(fileURLWithPath: arguments[index + 1])
-            let appearance = arguments.contains("--light") ? "light" : "dark"
-            let names = await MainActor.run {
-                LedgerDebugRenderer.renderAll(to: directory, appearance: appearance)
-            }
-            print(names.joined(separator: "\n"))
-            exit(names.isEmpty ? 1 : 0)
+        if arguments.contains("--render-ledger") {
+            exit(await MainActor.run { LedgerDebugRenderer.run(arguments: arguments) })
         }
 #endif
         if TokenPilotCLIService.isCLIInvocation(arguments) {
@@ -894,11 +888,21 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
         if let offset = environment["TOKENPILOT_DEBUG_SETTINGS_OFFSET"].flatMap(Double.init) {
             model.settingsScrollOffset = offset
         }
-        let size = NSSize(width: TokenPilotDesign.popoverWidth, height: TokenPilotDesign.popoverHeight)
-        let root = TokenPilotRootView(model: model)
-            .frame(width: size.width, height: size.height)
-            .tokenPilotSemanticPalette()
-            .tokenPilotDebugAccessibilityProfile(debugAccessibilityProfile)
+        // The popover is the Ledger board. History and Settings still exist as the legacy screens.
+        let isBoard = model.selectedScreen == .overview
+        let size = isBoard
+            ? NSSize(width: LedgerMetrics.popoverWidth, height: LedgerMetrics.popoverHeight)
+            : NSSize(width: TokenPilotDesign.popoverWidth, height: TokenPilotDesign.popoverHeight)
+        let root = Group {
+            if isBoard {
+                LedgerRootView(model: model)
+            } else {
+                TokenPilotRootView(model: model)
+                    .frame(width: size.width, height: size.height)
+                    .tokenPilotSemanticPalette()
+            }
+        }
+        .tokenPilotDebugAccessibilityProfile(debugAccessibilityProfile)
         let host = NSHostingView(rootView: root)
         host.sizingOptions = []
         host.frame = NSRect(origin: .zero, size: size)

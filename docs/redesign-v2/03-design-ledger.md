@@ -119,7 +119,7 @@ LLM Wiki `design/Design Master`, `design/tokens`, `design/decisions`, `design/co
 - 메뉴바·상태 아이템 로직, CLI, 알림 엔진, 히스토리 저장소는 기존 TokenCore/ViewModel을 그대로 사용.
 - 이전 화면은 코드에 남아 있다. `History`와 `Settings`는 Inspector → 일반 → "고급"에서 기존 화면으로
   열 수 있고, `Overview`(Bento)는 새 보드로 완전히 대체되어 도달 경로가 없다.
-- DEBUG 빌드에서 `TokenMonitor --render-ledger <dir> [--light]` 로 보드·Inspector 6개 패널을
+- DEBUG 빌드에서 `TokenMonitor --render-ledger <dir> [--light] [--scenario <이름>] [--language <코드>] [--expanded]` 로 보드·Inspector 6개 패널을
   헤드리스 PNG로 렌더한다(`LedgerDebugRender.swift`). `ImageRenderer`는 `ScrollView`와 AppKit
   컨트롤을 그리지 못해서, `ledgerHeadless` 환경값이 켜지면 스크롤 컨테이너를 일반 스택으로,
   스위치·드롭다운·텍스트필드를 SwiftUI 도형 컨트롤로 바꿔 그린다.

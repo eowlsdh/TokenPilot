@@ -3123,6 +3123,8 @@ struct TokenPilotDebugFixture {
             return .ja
         case .some("zh-Hans"):
             return .zhHans
+        case .some("zh-Hant"):
+            return .zhHant
         case .some("en"), .none:
             return .en
         default:
@@ -3404,9 +3406,7 @@ struct TokenPilotDebugFixture {
                 scenario: scenario,
                 settings: baseSettings(menuBarTarget: .kiro),
                 snapshots: snapshots,
-                observations: [
-                    creditsObservation(credits: "56.84", authority: .localDerived, stability: .supported, comparability: .incomparable)
-                ]
+                observations: snapshots.flatMap { CapacityObservationFactory.observations(from: $0, settings: AppSettings(), observedAt: fixedReferenceDate) }
             )
 
         case .runtimeRecoveryRequired:
@@ -3678,29 +3678,6 @@ struct TokenPilotDebugFixture {
             parserRevision: "debug-fixture-v1",
             now: fixedReferenceDate
         )
-    }
-
-    private static func creditsObservation(
-        credits: String,
-        authority: CapacityAuthority,
-        stability: CapacityStability,
-        comparability: CapacityComparability
-    ) -> CapacityObservation {
-        try! CapacityObservation(
-            seriesID: kiroCreditsSeries(),
-            observedAt: fixedReferenceDate,
-            value: try! CapacityValue(credits: decimal(credits)),
-            authority: authority,
-            stability: stability,
-            freshnessPolicy: CapacityFreshnessPolicy(maximumAge: 86_400),
-            comparability: comparability,
-            parserRevision: "debug-fixture-v1",
-            now: fixedReferenceDate
-        )
-    }
-
-    private static func kiroCreditsSeries() -> CapacitySeriesID {
-        try! CapacitySeriesID(provider: .kiro, providerWindowID: "credits-used", kind: .balance, unit: .credits)
     }
 
     private static func openCodeTokensObservation(

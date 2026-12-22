@@ -1796,6 +1796,8 @@ final class TokenMonitorTests: XCTestCase {
         XCTAssertTrue(languageBody.contains("return .ja"))
         XCTAssertTrue(languageBody.contains("case .some(\"zh-Hans\"):"))
         XCTAssertTrue(languageBody.contains("return .zhHans"))
+        XCTAssertTrue(languageBody.contains("case .some(\"zh-Hant\"):"))
+        XCTAssertTrue(languageBody.contains("return .zhHant"))
         XCTAssertTrue(languageBody.contains("default:\n            return .en"))
         XCTAssertFalse(languageBody.contains("return .system"))
 
