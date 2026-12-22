@@ -288,7 +288,7 @@ G2 전부 통과에 더해, 언어 5종(ko·en·ja·zh-Hans·zh-Hant) 각각 `--
 ### M4-01 README와 저장소 지침을 새 UI로 · S
 - **목표**: 공개 문서가 없는 화면을 소개하지 않는다.
 - **파일**: `README.md`(필요하면 ko·ja·zh-CN), `AGENTS.md`, `Sources/TokenApp/AGENTS.md`
-- **접근**: README의 "Bento popover", "Bento Overview", "⌘K command palette" 소개를 Ledger 보드·Inspector로 바꾼다. 지침 두 곳의 화면 표와 코드 맵에 `Ledger/`를 넣는다.
+- **접근**: README의 "Bento popover", "Bento Overview", "⌘K command palette" 소개를 Ledger 보드·Inspector로 바꾼다. 지침 두 곳의 화면 표와 코드 맵에 `Ledger/`를 넣는다. M2-02에서 문구가 바뀌므로 `docs/assets`의 Ledger 이미지도 합성 픽스처로 다시 렌더하고 `Scripts/generate-readme-assets.py`로 합친다(Pillow가 없으면 설치하지 않고 STATUS에 남긴다).
 - **수용 기준**: `rg -n "Bento|⌘K" README*.md` 결과 없음(HG-011에서 복원을 택하면 ⌘K는 유지). `rg -c "Ledger" AGENTS.md Sources/TokenApp/AGENTS.md` 두 파일 모두 1 이상. T(`TokenMonitorTests`) 실패 0.
 - **선행**: M3 · **위험**: README 문구를 고정한 테스트가 있으면 같은 강도로 옮긴다.
 

@@ -75,6 +75,9 @@ struct LedgerRootView: View {
                 .keyboardShortcut(",", modifiers: .command)
                 .accessibilityHidden(true)
         }
+        // An empty button still draws its bezel, and still takes clicks.
+        .frame(width: 0, height: 0)
+        .hidden()
     }
 
     // MARK: Header

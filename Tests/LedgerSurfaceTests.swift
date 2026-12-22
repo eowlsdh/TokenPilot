@@ -41,6 +41,16 @@ final class LedgerSurfaceTests: XCTestCase {
         XCTAssertTrue(history.contains("LedgerBanner(model: model)"))
     }
 
+    /// ⌘R and ⌘, need a button to hang on. An empty one still draws its bezel: a grey pill in the
+    /// middle of the board that refreshed when clicked.
+    func testShortcutButtonsAreInvisible() throws {
+        let shortcuts = try block("private var hiddenShortcuts: some View", in: source("Ledger/LedgerBoardView.swift"))
+        XCTAssertTrue(shortcuts.contains(".frame(width: 0, height: 0)"))
+        XCTAssertTrue(shortcuts.contains(".hidden()"))
+        XCTAssertTrue(shortcuts.contains(".keyboardShortcut(\"r\", modifiers: .command)"))
+        XCTAssertTrue(shortcuts.contains(".keyboardShortcut(\",\", modifiers: .command)"))
+    }
+
     func testTheBannerTellsProblemsApartAndCanBeClosed() throws {
         let banner = try block("struct LedgerBanner: View", in: source("Ledger/LedgerTokens.swift"))
         XCTAssertTrue(banner.contains("model.bannerIsProblem"))
