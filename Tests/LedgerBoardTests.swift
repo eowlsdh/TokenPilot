@@ -310,6 +310,26 @@ final class LedgerBoardTests: XCTestCase {
         XCTAssertEqual(english.providers.map(\.errorMessage), [probe.redactedMessage, timeout.redactedMessage])
     }
 
+    /// "Never read: OAuth tokens, credential files" stopped being true once the opt-in lookups shipped.
+    func testPrivacyCopyDisclosesOptInProbes() throws {
+        let tools = ["Claude", "Codex", "Grok", "OpenCode Go", "Kiro"]
+        for (language, consent, byDefault, never) in [
+            (TokenPilotLanguage.ko, "동의", "기본값", "읽지 않습니다"), (.en, "consent", "by default", "never read")
+        ] {
+            let optIn = LedgerL10n.text("privacy.optIn", language)
+            for word in tools + [consent] { XCTAssertTrue(optIn.contains(word), "\(language): \(word)") }
+            let claim = LedgerL10n.text("privacy.never", language)
+            XCTAssertTrue(claim.contains("OAuth") && claim.contains(byDefault), "the claim about tokens holds only until one is turned on")
+            XCTAssertTrue(claim.contains(never))
+        }
+
+        let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let document = try String(contentsOf: root.appendingPathComponent("docs/PRIVACY.md"), encoding: .utf8)
+        let section = try XCTUnwrap(document.components(separatedBy: "\n## ").first { $0.hasPrefix("Opt-in usage lookups") })
+        for word in tools + ["explicit consent", "off by default"] { XCTAssertTrue(section.contains(word), word) }
+        XCTAssertFalse(document.contains("The only intentional exception"))
+    }
+
     func testASecondSnapshotOfAProviderIsIgnored() {
         let result = board(
             [],

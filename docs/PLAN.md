@@ -295,14 +295,14 @@ G2 전부 통과에 더해, 언어 5종(ko·en·ja·zh-Hans·zh-Hant) 각각 `--
 ### M4-01 README와 저장소 지침을 새 UI로 · S
 - **목표**: 공개 문서가 없는 화면을 소개하지 않는다.
 - **파일**: `README.md`(필요하면 ko·ja·zh-CN), `AGENTS.md`, `Sources/TokenApp/AGENTS.md`
-- **접근**: README의 "Bento popover", "Bento Overview", "⌘K command palette" 소개를 Ledger 보드·Inspector로 바꾼다. 지침 두 곳의 화면 표와 코드 맵에 `Ledger/`를 넣는다. M2-02에서 문구가 바뀌므로 `docs/assets`의 Ledger 이미지도 합성 픽스처로 다시 렌더하고 `Scripts/generate-readme-assets.py`로 합친다(Pillow가 없으면 설치하지 않고 STATUS에 남긴다).
+- **접근**: README의 "Bento popover", "Bento Overview", "⌘K command palette" 소개를 Ledger 보드·Inspector로 바꾼다. 지침 두 곳의 화면 표와 코드 맵에 `Ledger/`를 넣는다. M2-02에서 문구가 바뀌므로 `docs/assets`의 Ledger 이미지도 합성 픽스처로 다시 렌더하고 `Scripts/generate-readme-assets.py`로 합친다(Pillow가 없으면 설치하지 않고 STATUS에 남긴다). README 4종의 "유일한 예외는 Grok OAuth 주간 기능" 문장도 `docs/PRIVACY.md`의 "Opt-in usage lookups" 목록과 맞춘다(M2-09에서 발견).
 - **수용 기준**: `rg -n "Bento|⌘K" README*.md` 결과 없음(HG-011에서 복원을 택하면 ⌘K는 유지). `rg -c "Ledger" AGENTS.md Sources/TokenApp/AGENTS.md` 두 파일 모두 1 이상. T(`TokenMonitorTests`) 실패 0.
 - **선행**: M3 · **위험**: README 문구를 고정한 테스트가 있으면 같은 강도로 옮긴다.
 
 ### M4-02 출시 안내·App Store 문서 초안 갱신 · M
 - **목표**: 심사 안내와 스토어 설명이 새 메뉴 위치와 최소 버전을 가리킨다.
 - **파일**: `APP_LAUNCH_GUIDE.md`, `docs/app-store-listing.md`, `docs/app-store-review-notes.md`
-- **접근**: Settings → Source Health, Settings → Privacy 경로와 Overview 설명을 Inspector 기준으로 고친다. 리뷰 노트의 테스트 수와 macOS 26 요구 표기를 현재 값(macOS 15+)으로 바꾼다.
+- **접근**: Settings → Source Health, Settings → Privacy 경로와 Overview 설명을 Inspector 기준으로 고친다. 리뷰 노트의 테스트 수와 macOS 26 요구 표기를 현재 값(macOS 15+)으로 바꾼다. 심사 메모의 "OAuth 토큰·자격증명 파일을 절대 읽지 않는다"와 네트워크 목록도 실제 옵트인 기능과 맞춘다(M2-09에서 발견).
 - **수용 기준**: `rg -n "Source Health|768 passing|state the macOS 26 requirement" docs/app-store-*.md` 결과 없음. T(`testPublicReleaseDocsDoNotExposePersonalLocalPathsOrCredentialFilenames`).
 - **선행**: M3-05 · **위험**: 최종 검수와 제출은 사람 몫이다(HG-009, HG-003). 샌드박스 폴더 선택은 HG-007 전까지 "확인됨"으로 쓰지 않는다.
 

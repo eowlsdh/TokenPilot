@@ -569,6 +569,7 @@ struct LedgerPrivacyPage: View {
                 VStack(alignment: .leading, spacing: 10) {
                     bullet(LedgerL10n.text("privacy.reads", language))
                     bullet(LedgerL10n.text("privacy.never", language))
+                    bullet(LedgerL10n.text("privacy.optIn", language))
                     bullet(LedgerL10n.text("privacy.network", language))
                     bullet(LedgerL10n.text("privacy.telemetry", language))
                 }

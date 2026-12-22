@@ -185,8 +185,9 @@ public enum LedgerL10n {
         // Inspector — privacy
         "privacy.title": "무엇을 읽고 무엇을 보내지 않는가",
         "privacy.reads": "읽는 것: 각 도구가 이미 남기는 사용량 메타데이터(토큰 수·요청 수·시각·모델·한도 비율)와, 저장한 경우에만 로컬 한도 이력.",
-        "privacy.never": "읽지 않는 것: 프롬프트·응답 본문, 브라우저 쿠키, OAuth 토큰, 자격증명 파일, 다른 앱의 키체인 항목.",
-        "privacy.network": "네트워크: 사용자가 API 키를 저장한 공급자의 잔액 조회, 상태 페이지, 사용자가 켠 알림(Telegram·Discord)만. 기본값은 바깥으로 나가는 요청 없음.",
+        "privacy.never": "프롬프트·응답 본문은 꺼내거나 저장하지 않습니다. 브라우저 쿠키와 다른 앱의 키체인 항목은 읽지 않습니다. OAuth 토큰과 자격증명 파일도 기본값에서는 읽지 않습니다.",
+        "privacy.optIn": "예외: 직접 동의하고 켠 사용량 조회(Claude·Codex·Grok·OpenCode Go·Kiro)는 해당 도구가 저장한 로그인 토큰이나 키를 읽습니다. 그 공급자의 사용량 요청에만 쓰고, 메모리에만 둡니다.",
+        "privacy.network": "네트워크: API 키를 저장한 공급자의 잔액·사용량 조회, 연결을 모두 확인할 때의 상태 페이지, 직접 켠 사용량 조회와 알림(Telegram·Discord)만. 기본값은 바깥으로 나가는 요청 없음.",
         "privacy.telemetry": "계정·분석·텔레메트리 없음.",
         "privacy.dataFolder": "앱 데이터 폴더 열기",
         "privacy.version": "버전",
@@ -347,8 +348,9 @@ public enum LedgerL10n {
 
         "privacy.title": "What is read, and what never leaves",
         "privacy.reads": "Reads: usage metadata each tool already writes (token and request counts, timestamps, models, limit percentages) and, if kept, local limit history.",
-        "privacy.never": "Never read: prompts, responses, browser cookies, OAuth tokens, credential files, other apps' keychain items.",
-        "privacy.network": "Network: balance lookups for providers whose API key you saved, status pages, and alerts you turned on (Telegram, Discord). No outbound request by default.",
+        "privacy.never": "Prompts and responses are never extracted or stored. Browser cookies and other apps' keychain items are never read. OAuth tokens and credential files are not read by default.",
+        "privacy.optIn": "Exception: usage lookups you turn on with your consent (Claude, Codex, Grok, OpenCode Go, Kiro) read the sign-in token or key that tool saved. It is used only for that provider's usage request and stays in memory.",
+        "privacy.network": "Network: balance and usage lookups for providers whose API key you saved, status pages when you check all connections, and the usage lookups and alerts (Telegram, Discord) you turned on. No outbound request by default.",
         "privacy.telemetry": "No account, no analytics, no telemetry.",
         "privacy.dataFolder": "Open app data folder",
         "privacy.version": "Version",
