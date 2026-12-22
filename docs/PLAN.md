@@ -92,7 +92,7 @@
 ### M1-07 Claude 창에 경과 눈금과 페이스 표시 · M
 - **목표**: 실제 Claude 데이터에서 눈금·페이스·소진 예상이 나온다(F5).
 - **파일**: `Sources/TokenCore/Ledger/LedgerBoard.swift`, `CapacityPaceService.swift`, `Tests/LedgerBoardTests.swift`
-- **접근**: 시리즈 ID는 알림 규칙의 정체성이므로 바꾸지 않는다. Claude `five-hour`→300분, `seven-day`→10080분을 표시용 길이로만 유도하고, 페이스 서비스에는 선택 인자로 넘긴다(기본값은 현재 동작). `MenuBarStatusService`의 주간 기본값이 선례다.
+- **접근**: 시리즈 ID는 알림 규칙의 정체성이므로 바꾸지 않는다. 시리즈 계약 표가 이미 정해 둔 길이(Claude `five-hour` 300분, `seven-day` 10080분)를 읽기 전용 `nominalDurationMinutes`로 꺼내 보드와 페이스 서비스가 쓴다. 저장되는 `durationMinutes`는 그대로 nil이다.
 - **수용 기준**: T(`LedgerBoardTests/testRealClaudeSnapshotGetsElapsedAndPace`). 픽스처 시리즈가 아니라 `CapacityObservationFactory`가 만든 관측을 쓴다. 58% 사용·51분 뒤 리셋이면 창 길이 300, 경과 0.83±0.01, 페이스 non-nil. 시리즈 `canonicalID`가 변경 전과 같은지도 단언한다.
 - **선행**: M1-06 · **위험**: 창 길이를 모르는 공급자(Kiro·JetBrains·MiniMax·Z.ai·OpenRouter)는 추측해 넣지 않고 nil로 둔다.
 
@@ -159,11 +159,11 @@ gitleaks dir . --redact --no-banner                    # 0건
 - **수용 기준**: T(`LedgerBoardTests/testPaceCopyMatchesTheProjection`). 소비 비율 0.3·0.7·1.2 세 경우의 문장 키와 칩을 단언하고, 비율 1 미만에서 위험 키가 나오지 않음을 확인한다.
 - **선행**: M1-07 · **위험**: 안 쓰게 된 문구 키는 M4-03에서 정리한다.
 
-### M2-03 컨텍스트 창과 오래된 페이스 제외 · S
+### M2-03 컨텍스트 창과 믿기 어려운 페이스 제외 · S
 - **목표**: 히어로는 한도만 고르고, 오래된 값으로 소진 시각을 만들지 않는다(F9).
-- **파일**: `LedgerBoard.swift`, `Tests/LedgerBoardTests.swift`
-- **접근**: 시리즈 종류가 `.context`인 창을 바인딩 후보와 공급자 정렬에서 빼고 상세에만 남긴다. fresh가 아닌 창의 페이스는 nil로 둔다.
-- **수용 기준**: T(`LedgerBoardTests/testContextWindowsNeverBecomeTheBindingLimit`)에서 Kiro 컨텍스트 95%와 Codex 64%면 바인딩은 Codex, 컨텍스트만 있으면 nil. T(`LedgerBoardTests/testStaleWindowsHaveNoPace`).
+- **파일**: `LedgerBoard.swift`, `CapacityPaceService.swift`, `Tests/LedgerBoardTests.swift`
+- **접근**: 시리즈 종류가 `.context`인 창을 바인딩 후보와 공급자 정렬에서 빼고 상세에만 남긴다. fresh가 아닌 창의 페이스는 nil로 둔다. 창이 막 시작됐을 때의 추정도 쓰지 않는다(M1-07에서 발견): 주간 창 1시간째에 1%를 쓰면 "4일 후 소진"으로 계산돼, 40% 남은 5시간 창을 밀어내고 히어로가 된다. `CapacityPaceService`의 최소 경과가 창 길이와 무관하게 5분이라서다. 최소 경과를 5분과 창 길이의 5% 중 큰 값으로 올린다(5시간 창 15분, 주간 창 8.4시간).
+- **수용 기준**: T(`LedgerBoardTests/testContextWindowsNeverBecomeTheBindingLimit`)에서 Kiro 컨텍스트 95%와 Codex 64%면 바인딩은 Codex, 컨텍스트만 있으면 nil. T(`LedgerBoardTests/testStaleWindowsHaveNoPace`). T(`LedgerBoardTests/testAWindowThatJustStartedHasNoPace`)에서 위 재현 조건의 바인딩은 5시간 창이다.
 - **선행**: M1-06 · **위험**: 컨텍스트만 있는 공급자 행이 "값 없음"으로 보이지 않게 한다.
 
 ### M2-04 디버그 렌더에 시나리오·언어 선택 · M

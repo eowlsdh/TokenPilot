@@ -200,7 +200,7 @@ public struct LedgerBoard: Sendable {
             usedPercent: used,
             remainingPercent: remaining,
             resetAt: observation.resetAt,
-            durationMinutes: series.durationMinutes,
+            durationMinutes: series.nominalDurationMinutes,
             observedAt: observation.observedAt,
             risk: assessment.risk,
             freshness: assessment.freshness,

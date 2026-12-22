@@ -187,6 +187,57 @@ final class LedgerBoardTests: XCTestCase {
         XCTAssertNil(window("no-reset", remaining: 50, resetInHours: nil).elapsedFraction(now: now))
     }
 
+    /// Claude's readings are stored without a length, and the debug fixtures carry one, so the tick
+    /// and the projection only ever showed up in screenshots.
+    func testRealClaudeSnapshotGetsElapsedAndPace() throws {
+        let snapshot = ProviderSnapshot(
+            provider: .claude,
+            updatedAt: now,
+            fiveHour: LimitWindow(kind: .fiveHour, usedPercent: 58, resetAt: now.addingTimeInterval(51 * 60)),
+            weekly: LimitWindow(kind: .weekly, usedPercent: 24, resetAt: now.addingTimeInterval(48 * 3600)),
+            confidence: .high,
+            dataSource: .officialStatusline
+        )
+        let observations = CapacityObservationFactory.observations(from: snapshot, settings: AppSettings(), observedAt: now)
+        XCTAssertEqual(
+            observations.map(\.seriesID.canonicalID),
+            ["claude/five-hour/fixedReset/percent", "claude/seven-day/fixedReset/percent"],
+            "alert rules and stored history are keyed by these"
+        )
+
+        let result = board(
+            observations.map { CapacityAssessmentService().assess($0, now: now) },
+            snapshots: [snapshot],
+            enabled: [.claude]
+        )
+        let windows = try XCTUnwrap(result.providers.first).percentWindows
+        let session = try XCTUnwrap(windows.first { $0.label == "5h" })
+        let weekly = try XCTUnwrap(windows.first { $0.label == "7d" })
+
+        XCTAssertEqual(session.durationMinutes, 300)
+        XCTAssertEqual(try XCTUnwrap(session.elapsedFraction(now: now)), 0.83, accuracy: 0.01)
+        XCTAssertNotNil(session.pace)
+        XCTAssertEqual(weekly.durationMinutes, 10_080)
+        XCTAssertEqual(try XCTUnwrap(weekly.elapsedFraction(now: now)), 5.0 / 7.0, accuracy: 0.01)
+        XCTAssertNotNil(weekly.pace)
+    }
+
+    /// These providers do not say how long their window is. A guess would draw a tick in the wrong
+    /// place and date an exhaustion that is not coming.
+    func testAWindowOfUnknownLengthIsNotGuessed() throws {
+        let unknown: [(Provider, String)] = [
+            (.kiro, "usage-limits"), (.jetbrains, "jetbrains-quota"), (.minimax, "minimax-token-plan"),
+            (.zai, "zai-tokens-limit"), (.openrouter, "openrouter-credits")
+        ]
+        for (provider, id) in unknown {
+            let series = try CapacitySeriesID(provider: provider, providerWindowID: id, kind: .fixedReset, unit: .percent)
+            XCTAssertNil(series.nominalDurationMinutes, id)
+        }
+
+        let reported = try CapacitySeriesID(provider: .codex, providerWindowID: "rolling", kind: .rolling, unit: .percent, durationMinutes: 42)
+        XCTAssertEqual(reported.nominalDurationMinutes, 42, "a length the provider reported is kept")
+    }
+
     // MARK: - Copy
 
     func testKoreanAndEnglishCoverTheSameKeys() {

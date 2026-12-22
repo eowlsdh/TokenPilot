@@ -60,7 +60,7 @@ public struct CapacityPacingZoneAssessment: Equatable, Sendable {
 
 /// Computes a rough burn-rate projection for capacity observations that carry a reset window.
 ///
-/// Only `percent`-unit observations with a positive `durationMinutes` and a future `resetAt`
+/// Only `percent`-unit observations with a known window length and a future `resetAt`
 /// are projected. The projection is based on the share of the rolling window that has already
 /// elapsed, so it is only meaningful while the observation is fresh and the window is partially
 /// consumed. All results are estimates and must be labeled as such in the UI.
@@ -81,7 +81,7 @@ public struct CapacityPaceService: Sendable {
         guard observation.value.kind == .percent,
               let usedPercent = observation.value.usedPercent,
               let resetAt = observation.resetAt,
-              let durationMinutes = observation.seriesID.durationMinutes,
+              let durationMinutes = observation.seriesID.nominalDurationMinutes,
               durationMinutes > 0,
               observation.seriesID.supportsReset,
               usedPercent > 0,
