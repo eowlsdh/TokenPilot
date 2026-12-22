@@ -2256,7 +2256,7 @@ final class TokenPilotViewModel: ObservableObject {
         guard let source = dataSources[provider] else { return t("Run Check Connection to scan local paths.") }
         if provider == .codex {
             if settings.codexManual.webConnectorEnabled {
-                return t("Asks the local Codex CLI app-server for account/rateLimits/read. TokenPilot does not read, store, display, or export Codex access tokens.")
+                return t("Asks the local Codex CLI app-server for account/rateLimits/read. This connector does not read, store, display, or export Codex access tokens.")
             }
             if connectionService.preferredUsablePath(in: source) != nil {
                 return "\(t("Detected")) · \(t("Local log")) · \(t("Not web quota"))"

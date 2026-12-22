@@ -999,7 +999,7 @@ final class TokenMonitorTests: XCTestCase {
         )
 
         let connectorCopy = TokenPilotLocalizer.localized(
-            "Asks the local Codex CLI app-server for account/rateLimits/read. TokenPilot does not read, store, display, or export Codex access tokens.",
+            "Asks the local Codex CLI app-server for account/rateLimits/read. This connector does not read, store, display, or export Codex access tokens.",
             language: .ko
         )
         XCTAssertTrue(connectorCopy.contains("Codex CLI app-server"))
@@ -1012,7 +1012,7 @@ final class TokenMonitorTests: XCTestCase {
         XCTAssertTrue(warningCopy.contains("공식 한도 보장값이 아닌 힌트"))
 
         let privacyCopy = TokenPilotLocalizer.localized(
-            "Codex Limit Hints Connector is opt-in and asks the local Codex CLI app-server for account/rateLimits/read; TokenPilot never reads, displays, or stores Codex access tokens.",
+            "Codex Limit Hints Connector is opt-in and asks the local Codex CLI app-server for account/rateLimits/read; it never reads, displays, or stores Codex access tokens.",
             language: .ko
         )
         XCTAssertTrue(privacyCopy.contains("기본 꺼짐"))
