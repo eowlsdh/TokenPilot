@@ -359,24 +359,6 @@ final class LedgerSurfaceTests: XCTestCase {
     }
 
     func testPaletteIsNeutralAndReadable() throws {
-        let palette = try block("enum LedgerPalette", in: source("Ledger/LedgerTokens.swift"))
-        func colours(_ name: String) throws -> [[Double]] {
-            let body = try block("static func \(name)(_ scheme: ColorScheme)", in: palette)
-            let values = body.components(separatedBy: "ledgerHex: 0x").dropFirst().compactMap { UInt32($0.prefix(6), radix: 16) }
-            XCTAssertEqual(values.count, 2, "\(name): one dark and one light value")
-            return values.map { hex in [16, 8, 0].map { Double((hex >> $0) & 0xFF) } }
-        }
-        func luminance(_ rgb: [Double]) -> Double {
-            zip(rgb, [0.2126, 0.7152, 0.0722]).reduce(0) { sum, part in
-                let channel = part.0 / 255
-                return sum + part.1 * (channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4))
-            }
-        }
-        func contrast(_ a: [Double], _ b: [Double]) -> Double {
-            let (light, dark) = (max(luminance(a), luminance(b)), min(luminance(a), luminance(b)))
-            return (light + 0.05) / (dark + 0.05)
-        }
-
         for name in ["background", "surface", "surfaceRaised", "border", "borderStrong", "text", "textMuted", "textFaint", "meter"] {
             for rgb in try colours(name) {
                 XCTAssertLessThanOrEqual((rgb.max() ?? 0) - (rgb.min() ?? 0), 4, "\(name) is tinted")
@@ -384,10 +366,59 @@ final class LedgerSurfaceTests: XCTestCase {
         }
         for ground in ["background", "surface"] {
             for name in ["text", "textMuted", "textFaint", "ok", "warning", "danger"] {
-                for (ink, paper) in zip(try colours(name), try colours(ground)) {
+                for (ink, paper) in zip(try colours(name).prefix(2), try colours(ground)) {
                     XCTAssertGreaterThanOrEqual(contrast(ink, paper), 4.5, "\(name) on \(ground)")
                 }
             }
         }
+    }
+
+    func testLedgerHonoursReduceMotionAndContrast() throws {
+        for ground in ["background", "surface"] {
+            for (names, minimum) in [(["text", "textMuted", "textFaint", "ok", "warning", "danger"], 7.0), (["border", "borderStrong"], 3.0)] {
+                for name in names {
+                    let increased = try colours(name).suffix(2)
+                    XCTAssertEqual(try colours(name).count, 4, "\(name) needs its own pair for Increase Contrast")
+                    for (ink, paper) in zip(increased, try colours(ground)) {
+                        XCTAssertGreaterThanOrEqual(contrast(ink, paper), minimum, "\(name) on \(ground)")
+                    }
+                }
+            }
+        }
+
+        // The debug profile and the system setting are read in one place, and every view uses it.
+        let tokens = try source("Ledger/LedgerTokens.swift")
+        XCTAssertTrue(tokens.contains("(tokenPilotContrastOverride ?? colorSchemeContrast) == .increased"))
+        XCTAssertTrue(tokens.contains("tokenPilotReduceMotionOverride ?? accessibilityReduceMotion"))
+        for path in ["LedgerTokens", "LedgerInspector", "LedgerInspectorPanels", "LedgerBoardView"] {
+            XCTAssertFalse(try source("Ledger/\(path).swift").contains("@Environment(\\.colorScheme)"), "\(path) would ignore Increase Contrast")
+        }
+
+        let refresh = try block("struct LedgerIconButton", in: tokens)
+        XCTAssertTrue(refresh.contains("let spins = isSpinning && !reduceMotion"))
+        XCTAssertTrue(refresh.contains(".rotationEffect(.degrees(spins ? 360 : 0))"))
+        XCTAssertTrue(refresh.contains(".opacity(isSpinning && reduceMotion ? 0.4 : 1)"), "a refresh still has to show without the spin")
+        let hero = try block("struct LedgerHero", in: try source("Ledger/LedgerBoardView.swift"))
+        XCTAssertTrue(hero.contains(".contentTransition(reduceMotion ? .identity : .numericText())"))
+    }
+
+    /// Dark and light, then the same two for Increase Contrast where the colour has them.
+    private func colours(_ name: String) throws -> [[Double]] {
+        let palette = try block("enum LedgerPalette", in: source("Ledger/LedgerTokens.swift"))
+        let body = try block("static func \(name)(_ scheme: LedgerScheme)", in: palette)
+        let values = body.components(separatedBy: ": 0x").dropFirst().compactMap { UInt32($0.prefix(6), radix: 16) }
+        XCTAssertTrue([2, 4].contains(values.count), "\(name): one dark and one light value")
+        return values.map { hex in [16, 8, 0].map { Double((hex >> $0) & 0xFF) } }
+    }
+
+    private func contrast(_ a: [Double], _ b: [Double]) -> Double {
+        func luminance(_ rgb: [Double]) -> Double {
+            zip(rgb, [0.2126, 0.7152, 0.0722]).reduce(0) { sum, part in
+                let channel = part.0 / 255
+                return sum + part.1 * (channel <= 0.04045 ? channel / 12.92 : pow((channel + 0.055) / 1.055, 2.4))
+            }
+        }
+        let (light, dark) = (max(luminance(a), luminance(b)), min(luminance(a), luminance(b)))
+        return (light + 0.05) / (dark + 0.05)
     }
 }

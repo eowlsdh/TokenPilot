@@ -32,7 +32,7 @@ enum LedgerInspectorTab: String, CaseIterable, Identifiable {
 /// History and settings deliberately live in a separate window (LedgerInspectorView).
 struct LedgerRootView: View {
     @ObservedObject var model: TokenPilotViewModel
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     @State private var expanded: Set<Provider>
 
     init(model: TokenPilotViewModel, expanded: Set<Provider> = []) {
@@ -253,7 +253,7 @@ struct LedgerRootView: View {
 
 /// Text-only link button used in the footer.
 struct LedgerTextLink: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     let title: String
     let action: () -> Void
     @State private var hovered = false
@@ -273,7 +273,8 @@ struct LedgerTextLink: View {
 
 /// The one loud element: the window that will stop the user first.
 struct LedgerHero: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
+    @Environment(\.ledgerReduceMotion) private var reduceMotion
     let window: LedgerWindow
     @ObservedObject var model: TokenPilotViewModel
     let now: Date
@@ -288,7 +289,7 @@ struct LedgerHero: View {
                     .font(LedgerType.number(38, .semibold))
                     .tracking(-1)
                     .foregroundStyle(LedgerPalette.risk(window.risk, scheme))
-                    .contentTransition(.numericText())
+                    .contentTransition(reduceMotion ? .identity : .numericText())
                     .fixedSize()
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -346,7 +347,7 @@ struct LedgerProviderRow: View {
     /// Where the names start, and with them the dividers and everything an opened row adds.
     static let textInset = LedgerMetrics.gutter + 18 + 10
 
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     let provider: LedgerProvider
     let binding: LedgerWindow?
     @ObservedObject var model: TokenPilotViewModel
@@ -531,7 +532,7 @@ struct LedgerProviderRow: View {
 
 /// One window's column in the closed row.
 struct LedgerWindowCell: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     let window: LedgerWindow
     let display: CapacityPercentDisplay
     let now: Date
@@ -561,7 +562,7 @@ struct LedgerWindowCell: View {
 /// One window inside an expanded provider row. For a window the row above already shows, only the
 /// lines that row leaves out.
 struct LedgerWindowDetailRow: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     let detail: LedgerWindowDetail
     @ObservedObject var model: TokenPilotViewModel
     let now: Date
@@ -606,7 +607,7 @@ struct LedgerWindowDetailRow: View {
 
 /// Remaining-percent history for one window, drawn as a plain polyline.
 struct LedgerSparkline: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     let samples: [ProviderLimitSample]
 
     var body: some View {

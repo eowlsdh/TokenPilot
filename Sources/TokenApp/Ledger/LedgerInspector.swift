@@ -25,7 +25,7 @@ final class LedgerInspectorSelection: ObservableObject {
 struct LedgerInspectorView: View {
     @ObservedObject var model: TokenPilotViewModel
     @ObservedObject var selection: LedgerInspectorSelection
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
 
     @Environment(\.ledgerHeadless) private var headless
 
@@ -123,7 +123,7 @@ struct LedgerInspectorView: View {
 // MARK: - Shared inspector building blocks
 
 struct LedgerPageHeader: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     let title: String
     var subtitle: String? = nil
 
@@ -146,7 +146,7 @@ struct LedgerPageHeader: View {
 /// A heading over a rule, with the rows straight on the window. Left untitled when the heading would
 /// only repeat the row under it.
 struct LedgerFormSection<Content: View>: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     var title: String? = nil
     @ViewBuilder var content: () -> Content
 
@@ -166,7 +166,7 @@ struct LedgerFormSection<Content: View>: View {
 }
 
 struct LedgerFormRow<Content: View>: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     let title: String
     var detail: String? = nil
     @ViewBuilder var trailing: () -> Content
@@ -194,7 +194,7 @@ struct LedgerFormRow<Content: View>: View {
 
 /// The system segmented control. `width` only sizes the headless stand-in; the real one fits its labels.
 struct LedgerChoiceRow: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     @Environment(\.ledgerHeadless) private var headless
     let label: String
     let options: [String]
@@ -248,7 +248,7 @@ extension LedgerFormRow where Content == EmptyView {
 
 struct LedgerUsagePage: View {
     @ObservedObject var model: TokenPilotViewModel
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
 
     private var language: TokenPilotLanguage { model.settings.localization.language }
     private var usage: AggregatedUsage { model.historyUsage }
@@ -368,7 +368,7 @@ struct LedgerUsagePage: View {
 }
 
 struct LedgerDailyBars: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     let bars: [DailyUsageBar]
     let language: TokenPilotLanguage
 
@@ -402,7 +402,7 @@ struct LedgerDailyBars: View {
 }
 
 struct LedgerShareRow: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     let title: String
     let subtitle: String?
     let tokens: Int
@@ -456,7 +456,7 @@ struct LedgerShareRow: View {
 
 struct LedgerGeneralPage: View {
     @ObservedObject var model: TokenPilotViewModel
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
 
     private var language: TokenPilotLanguage { model.settings.localization.language }
 
@@ -554,7 +554,7 @@ struct LedgerGeneralPage: View {
 
 struct LedgerPrivacyPage: View {
     @ObservedObject var model: TokenPilotViewModel
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
 
     private var language: TokenPilotLanguage { model.settings.localization.language }
 

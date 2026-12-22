@@ -6,7 +6,7 @@ import TokenCore
 
 struct LedgerProvidersPage: View {
     @ObservedObject var model: TokenPilotViewModel
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
 
     private var language: TokenPilotLanguage { model.settings.localization.language }
 
@@ -46,7 +46,7 @@ private struct LedgerProviderSetupRow: View {
     static let textInset: CGFloat = 32
 
     @ObservedObject var model: TokenPilotViewModel
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     let provider: Provider
 
     private var language: TokenPilotLanguage { model.settings.localization.language }
@@ -142,7 +142,7 @@ private struct LedgerProviderSetupRow: View {
 
 struct LedgerAlertsPage: View {
     @ObservedObject var model: TokenPilotViewModel
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
 
     private var language: TokenPilotLanguage { model.settings.localization.language }
 
@@ -326,7 +326,7 @@ struct LedgerAlertsPage: View {
 
 struct LedgerMenuBarPage: View {
     @ObservedObject var model: TokenPilotViewModel
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
 
     private var language: TokenPilotLanguage { model.settings.localization.language }
 

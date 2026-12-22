@@ -36,51 +36,76 @@ extension Color {
     }
 }
 
+/// What a colour depends on: the appearance, and Increase Contrast in System Settings.
+struct LedgerScheme: Equatable {
+    static let dark = LedgerScheme(isDark: true, increasedContrast: false)
+    let isDark: Bool
+    let increasedContrast: Bool
+
+    func color(dark: UInt32, light: UInt32, increased: (dark: UInt32, light: UInt32)? = nil) -> Color {
+        let pair = increasedContrast ? increased ?? (dark, light) : (dark, light)
+        return Color(ledgerHex: isDark ? pair.0 : pair.1)
+    }
+}
+
+extension EnvironmentValues {
+    var ledgerScheme: LedgerScheme {
+        LedgerScheme(
+            isDark: colorScheme == .dark,
+            increasedContrast: (tokenPilotContrastOverride ?? colorSchemeContrast) == .increased
+        )
+    }
+
+    var ledgerReduceMotion: Bool {
+        tokenPilotReduceMotionOverride ?? accessibilityReduceMotion
+    }
+}
+
 enum LedgerPalette {
-    static func background(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0x1C1C1E) : Color(ledgerHex: 0xFFFFFF)
+    static func background(_ scheme: LedgerScheme) -> Color {
+        scheme.color(dark: 0x1C1C1E, light: 0xFFFFFF)
     }
-    static func surface(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0x242426) : Color(ledgerHex: 0xF4F4F5)
+    static func surface(_ scheme: LedgerScheme) -> Color {
+        scheme.color(dark: 0x242426, light: 0xF4F4F5)
     }
-    static func surfaceRaised(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0x303033) : Color(ledgerHex: 0xE9E9EB)
+    static func surfaceRaised(_ scheme: LedgerScheme) -> Color {
+        scheme.color(dark: 0x303033, light: 0xE9E9EB)
     }
-    static func border(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0x39393C) : Color(ledgerHex: 0xDCDCDF)
+    static func border(_ scheme: LedgerScheme) -> Color {
+        scheme.color(dark: 0x39393C, light: 0xDCDCDF, increased: (dark: 0x6E6E72, light: 0x8C8C90))
     }
-    static func borderStrong(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0x59595D) : Color(ledgerHex: 0xB9B9BD)
+    static func borderStrong(_ scheme: LedgerScheme) -> Color {
+        scheme.color(dark: 0x59595D, light: 0xB9B9BD, increased: (dark: 0x9A9A9E, light: 0x6A6A6E))
     }
-    static func text(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0xF0F0F1) : Color(ledgerHex: 0x19191A)
+    static func text(_ scheme: LedgerScheme) -> Color {
+        scheme.color(dark: 0xF0F0F1, light: 0x19191A, increased: (dark: 0xFFFFFF, light: 0x000000))
     }
-    static func textMuted(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0xABABAF) : Color(ledgerHex: 0x56565A)
+    static func textMuted(_ scheme: LedgerScheme) -> Color {
+        scheme.color(dark: 0xABABAF, light: 0x56565A, increased: (dark: 0xDCDCE0, light: 0x2C2C2F))
     }
-    static func textFaint(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0x929296) : Color(ledgerHex: 0x6B6B6F)
+    static func textFaint(_ scheme: LedgerScheme) -> Color {
+        scheme.color(dark: 0x929296, light: 0x6B6B6F, increased: (dark: 0xC6C6CA, light: 0x404044))
     }
     /// A quota bar that is doing fine: ink, a step back from the number beside it.
-    static func meter(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0xC4C4C8) : Color(ledgerHex: 0x46464A)
+    static func meter(_ scheme: LedgerScheme) -> Color {
+        scheme.color(dark: 0xC4C4C8, light: 0x46464A, increased: (dark: 0xF0F0F1, light: 0x19191A))
     }
-    static func ok(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0x3CC46F) : Color(ledgerHex: 0x147A3A)
+    static func ok(_ scheme: LedgerScheme) -> Color {
+        scheme.color(dark: 0x3CC46F, light: 0x147A3A, increased: (dark: 0x5BD68A, light: 0x0B5527))
     }
-    static func warning(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0xF0A93B) : Color(ledgerHex: 0xA04A08)
+    static func warning(_ scheme: LedgerScheme) -> Color {
+        scheme.color(dark: 0xF0A93B, light: 0xA04A08, increased: (dark: 0xFFC163, light: 0x6F3104))
     }
-    static func danger(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color(ledgerHex: 0xFF6B66) : Color(ledgerHex: 0xB91C1C)
+    static func danger(_ scheme: LedgerScheme) -> Color {
+        scheme.color(dark: 0xFF6B66, light: 0xB91C1C, increased: (dark: 0xFF9E9A, light: 0x8A1010))
     }
-    static func fill(_ scheme: ColorScheme) -> Color {
-        scheme == .dark ? Color.white.opacity(0.06) : Color.black.opacity(0.05)
+    static func fill(_ scheme: LedgerScheme) -> Color {
+        scheme.isDark ? Color.white.opacity(0.06) : Color.black.opacity(0.05)
     }
 
     /// The colour a quota number is allowed to wear. A healthy one wears none, so amber and red are
     /// the only things on the board that call for attention.
-    static func risk(_ risk: CapacityRisk, _ scheme: ColorScheme) -> Color {
+    static func risk(_ risk: CapacityRisk, _ scheme: LedgerScheme) -> Color {
         switch risk {
         case .critical: return danger(scheme)
         case .warning: return warning(scheme)
@@ -89,7 +114,7 @@ enum LedgerPalette {
         }
     }
 
-    static func bar(_ risk: CapacityRisk, _ scheme: ColorScheme) -> Color {
+    static func bar(_ risk: CapacityRisk, _ scheme: LedgerScheme) -> Color {
         switch risk {
         case .critical, .warning, .stale, .unavailable: return self.risk(risk, scheme)
         case .informational, .normal: return meter(scheme)
@@ -115,7 +140,7 @@ enum LedgerType {
 /// `fraction` is the shown value (remaining or used) as 0...1. `elapsedFraction` is how far the
 /// window's clock has run: a tick to its right means the bar is being consumed faster than time.
 struct LedgerBar: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     var fraction: Double
     var elapsedFraction: Double?
     var color: Color
@@ -149,7 +174,7 @@ struct LedgerBar: View {
 
 /// The hero's bar, cut into the hours or days the window is made of. The mark is where the clock is now.
 struct LedgerRuler: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     var fraction: Double
     var elapsedFraction: Double?
     var divisions: Int
@@ -192,7 +217,7 @@ struct LedgerRuler: View {
 
 /// One-line status chip. Always text + tone, never colour alone.
 struct LedgerChip: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     let text: String
     var tone: Color? = nil
 
@@ -217,14 +242,16 @@ struct LedgerChip: View {
 
 /// Small borderless icon button that only shows its plate on hover.
 struct LedgerIconButton: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     let systemName: String
     let help: String
     var isSpinning: Bool = false
     let action: () -> Void
+    @Environment(\.ledgerReduceMotion) private var reduceMotion
     @State private var hovered = false
 
     var body: some View {
+        let spins = isSpinning && !reduceMotion
         Button(action: action) {
             Image(systemName: systemName)
                 .font(.system(size: 12, weight: .medium))
@@ -234,8 +261,9 @@ struct LedgerIconButton: View {
                     RoundedRectangle(cornerRadius: LedgerMetrics.radiusControl, style: .continuous)
                         .fill(hovered ? LedgerPalette.fill(scheme) : Color.clear)
                 )
-                .rotationEffect(.degrees(isSpinning ? 360 : 0))
-                .animation(isSpinning ? .linear(duration: 0.9).repeatForever(autoreverses: false) : .default, value: isSpinning)
+                .opacity(isSpinning && reduceMotion ? 0.4 : 1)
+                .rotationEffect(.degrees(spins ? 360 : 0))
+                .animation(spins ? .linear(duration: 0.9).repeatForever(autoreverses: false) : .default, value: spins)
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
@@ -248,7 +276,7 @@ struct LedgerIconButton: View {
 /// replaced, and takes no space when there is nothing to say.
 struct LedgerBanner: View {
     @ObservedObject var model: TokenPilotViewModel
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     @Environment(\.controlActiveState) private var windowState
 
     var body: some View {
@@ -290,7 +318,7 @@ struct LedgerBanner: View {
 
 /// Section heading in the board: small muted caps-like label + optional trailing count.
 struct LedgerSectionHeader<Trailing: View>: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     let title: String
     @ViewBuilder var trailing: () -> Trailing
 
@@ -362,7 +390,7 @@ struct LedgerMark: View {
 /// The system switch. A headless render draws a stand-in, because ImageRenderer leaves AppKit
 /// controls out.
 struct LedgerSwitch: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     @Environment(\.ledgerHeadless) private var headless
     /// Read by VoiceOver; the visible name is the row's title.
     let label: String
@@ -391,7 +419,7 @@ struct LedgerSwitch: View {
 
 /// The system pop-up button, with the same headless stand-in arrangement.
 struct LedgerMenuPicker<Value: Hashable>: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     @Environment(\.ledgerHeadless) private var headless
     let label: String
     let options: [(value: Value, label: String)]
@@ -430,7 +458,7 @@ struct LedgerMenuPicker<Value: Hashable>: View {
 /// The system text field. In headless renders it draws the value as static text because NSTextField
 /// is not rendered by ImageRenderer.
 struct LedgerTextField: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     @Environment(\.ledgerHeadless) private var headless
     let placeholder: String
     @Binding var text: String
@@ -464,7 +492,7 @@ struct LedgerTextField: View {
 
 private extension View {
     /// What the headless stand-ins for buttons, pop-ups and fields sit on.
-    func ledgerPlate(_ scheme: ColorScheme) -> some View {
+    func ledgerPlate(_ scheme: LedgerScheme) -> some View {
         padding(.horizontal, 9)
             .padding(.vertical, 5)
             .background(
@@ -476,7 +504,7 @@ private extension View {
 
 /// Hairline divider matched to the panel border.
 struct LedgerDivider: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     var body: some View {
         Rectangle()
             .fill(LedgerPalette.border(scheme))
@@ -486,7 +514,7 @@ struct LedgerDivider: View {
 
 /// The system button. One prominent one per screen at most; everything else is plain.
 struct LedgerButton: View {
-    @Environment(\.colorScheme) private var scheme
+    @Environment(\.ledgerScheme) private var scheme
     @Environment(\.ledgerHeadless) private var headless
     let title: String
     var isPrimary: Bool = false
