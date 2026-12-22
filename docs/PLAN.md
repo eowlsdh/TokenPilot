@@ -9,7 +9,7 @@
 
 | ID | 목표 | 작업 | 완료 판정 |
 | --- | --- | --- | --- |
-| M1 | 기준선 초록, 갱신이 멈추지 않음, Claude 페이스 표시, 안내 메시지와 창 동작 복구 | 11 | G1 |
+| M1 | 기준선 초록, 갱신이 멈추지 않음, Claude 페이스 표시, 안내 메시지와 창 동작 복구 | 12 | G1 |
 | M2 | 보드가 사실만 말함(출처·페이스·컨텍스트·오류), 끊긴 버튼·권한·개인정보 문구 | 9 | G2 |
 | M3 | 첫 실행 안내, 디자인대로의 행, 5개 언어, 접근성 | 9 | G3 |
 | M4 | 새 UI 기준 문서와 남은 문구 정리 | 3 | G4 |
@@ -124,6 +124,13 @@
 - **수용 기준**: T(`LedgerSurfaceTests/testDeepSeekKeysTakeTheirOwnPath`). 두 함수 본문이 DeepSeek을 전용 함수로 넘기는지, `keychainReadFailed`인 공급자가 연결됨으로 표시되지 않는지 단언한다.
 - **선행**: M1-08 · **위험**: 실제 저장은 키체인이 필요해 HG-001 5번에서 확인한다.
 
+### M1-12 연결 확인이 자기 갱신 결과를 보여 주게 · S
+- **목표**: "연결 확인"을 누르면 누른 뒤에 한 갱신의 결과가 나온다. legacy 설정에서 키를 읽지 못한 공급자에 "감지됨"이 붙지 않는다.
+- **파일**: `Sources/TokenApp/ViewModels/TokenPilotViewModel.swift`, `Tests/LedgerSurfaceTests.swift`(대기 로직을 TokenCore로 옮기면 그 파일과 단위 테스트)
+- **접근**: G1 보안 점검 중 발견했다. 갱신이 도는 중이면 `refresh()`는 다음 갱신을 예약만 하고 바로 돌아온다. 그래서 확인 결과가 이전 갱신의 키체인 오류를 보여 줄 수 있다. 확인할 때는 예약된 갱신이 끝날 때까지 기다린다. 다른 호출자(타이머, 팝오버)는 지금처럼 기다리지 않는다. `sourceDetailText(_:)`는 `currentSource(_:)`를 읽게 한다.
+- **수용 기준**: 갱신 중에 확인을 요청하면 두 번째 갱신이 끝난 뒤 돌아오는 것을 동작 테스트로 확인한다(순수 타입으로 옮길 수 없으면 소스 단언으로 대신하고 이유를 STATUS에 적는다). T(`LedgerSurfaceTests`)와 T(`TokenMonitorTests`) 실패 0.
+- **선행**: M1-11 · **위험**: 키체인 승인 창이 떠 있으면 확인도 어댑터 제한 시간(20초)까지 기다린다.
+
 ### G1 — M1 완료 판정
 ```bash
 swift build --build-system native -Xswiftc -warnings-as-errors
@@ -139,7 +146,7 @@ D="$(mktemp -d)"; B="$(swift build --build-system native --show-bin-path)/TokenM
 "$B" --render-ledger "$D" && "$B" --render-ledger "$D" --light && ls "$D" | wc -l   # 16
 gitleaks dir . --redact --no-banner                    # 0건
 ```
-모두 exit 0이면 M1은 코드 완료다. 실기 확인(HG-001)은 별도이며, 거기서 나온 버그는 M1-12부터 번호를 붙여 M2보다 먼저 처리한다.
+모두 exit 0이면 M1은 코드 완료다. 실기 확인(HG-001)은 별도이며, 거기서 나온 버그는 M1-13부터 번호를 붙여 M2보다 먼저 처리한다.
 
 ---
 
@@ -317,7 +324,7 @@ HG-010~013은 M1-01에서 `docs/HUMAN_GATES.md`로 옮겼다. 정본은 그 표�
 
 ### HG-001 실기 확인표 (지금 해도 된다)
 
-`make bundle` 뒤 앱을 열어 확인하고, 실패한 번호만 STATUS에 적으면 M1-12부터 작업이 된다.
+`make bundle` 뒤 앱을 열어 확인하고, 실패한 번호만 STATUS에 적으면 M1-13부터 작업이 된다.
 
 1. 팝오버가 열리고 보드 스크롤과 행 펼침이 된다.
 2. 닫았다가 20초 넘게 지나 다시 열면 갱신된다(M1-10).
