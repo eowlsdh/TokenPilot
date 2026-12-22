@@ -48,7 +48,9 @@ final class LedgerBoardTests: XCTestCase {
         durationMinutes: Int,
         used: Int,
         resetInHours: Double,
-        ageSeconds: TimeInterval = 0
+        ageSeconds: TimeInterval = 0,
+        authority: CapacityAuthority = .providerReported,
+        stability: CapacityStability = .supported
     ) throws -> CapacityAssessment {
         let observedAt = now.addingTimeInterval(-ageSeconds)
         let observation = try CapacityObservation(
@@ -62,8 +64,8 @@ final class LedgerBoardTests: XCTestCase {
             observedAt: observedAt,
             resetAt: now.addingTimeInterval(resetInHours * 3600),
             value: try CapacityValue(usedPercent: used),
-            authority: .providerReported,
-            stability: .supported,
+            authority: authority,
+            stability: stability,
             freshnessPolicy: CapacityFreshnessPolicy(maximumAge: 900),
             comparability: .comparable,
             parserRevision: "test",
@@ -155,6 +157,29 @@ final class LedgerBoardTests: XCTestCase {
     }
 
     /// Everywhere else reads the first snapshot of a provider. The board trapped on the second.
+    /// Every reading that aged past its limit was relabelled as reported by the provider, including
+    /// numbers the user had typed in.
+    func testStaleWindowsKeepTheirRealSource() throws {
+        let sources: [(CapacityAuthority, CapacityStability, LedgerSource)] = [
+            (.userEntered, .manual, .manual),
+            (.localDerived, .supported, .localActivity),
+            (.providerReported, .experimentalTransport, .experimental),
+            (.providerReported, .compatibilityBridge, .bridge),
+            (.providerReported, .supported, .providerReported)
+        ]
+        for (authority, stability, expected) in sources {
+            for age in [0.0, 3600] {
+                let reading = try assessment(
+                    .codex, window: "primary", durationMinutes: 300, used: 40, resetInHours: 2,
+                    ageSeconds: age, authority: authority, stability: stability
+                )
+                let window = try XCTUnwrap(board([reading], enabled: [.codex]).providers.first?.windows.first)
+                XCTAssertEqual(window.source, expected, "\(authority) \(stability) after \(age)s")
+                XCTAssertEqual(window.freshness, age == 0 ? .fresh : .stale, "age still shows, separately")
+            }
+        }
+    }
+
     func testASecondSnapshotOfAProviderIsIgnored() {
         let result = board(
             [],

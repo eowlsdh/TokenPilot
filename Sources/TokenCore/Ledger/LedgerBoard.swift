@@ -212,24 +212,28 @@ public struct LedgerBoard: Sendable {
     }
 
     static func source(assessment: CapacityAssessment) -> LedgerSource {
-        switch assessment.eligibilityReason {
+        // Growing old does not change who said it. A stale assessment only says "stale", so ask again
+        // as of the moment the reading was taken.
+        let observation = assessment.observation
+        let reason = assessment.eligibilityReason == .staleEvidence
+            ? CapacityAssessmentService().assess(observation, now: observation.observedAt).eligibilityReason
+            : assessment.eligibilityReason
+        switch reason {
         case .eligible:
             return .providerReported
         case .manualSource, .pendingBalanceBinding:
             return .manual
         case .activityOnly:
             return .localActivity
-        case .staleEvidence:
-            return .providerReported
         case .unsupportedSource:
-            switch assessment.observation.stability {
+            switch observation.stability {
             case .compatibilityBridge: return .bridge
             case .experimentalTransport: return .experimental
             case .supported: return .localActivity
             case .manual: return .manual
             case .unavailable: return .unavailable
             }
-        case .invalidEvidence:
+        case .invalidEvidence, .staleEvidence:
             return .unavailable
         }
     }
