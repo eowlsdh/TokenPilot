@@ -1289,7 +1289,7 @@ struct SettingsScreen: View {
                 .font(TokenPilotDesign.Typography.caption.weight(.semibold))
                 .foregroundStyle(TokenPilotDesign.textSecondary)
             Toggle(model.t("Use experimental Codex limit hints"), isOn: $model.settings.codexManual.webConnectorEnabled)
-            Text(model.t("Experimental connector asks the local Codex CLI app-server for account/rateLimits/read. TokenPilot never reads, stores, displays, or exports Codex access tokens."))
+            Text(model.t("Experimental connector asks the local Codex CLI app-server for account/rateLimits/read. It never reads, stores, displays, or exports Codex access tokens."))
                 .font(TokenPilotDesign.Typography.explanation)
                 .foregroundStyle(TokenPilotDesign.textSecondary)
             Text(model.t("Codex limit hints are experimental and may break if the Codex CLI changes. They are not guaranteed official quota."))

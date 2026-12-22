@@ -4285,36 +4285,36 @@
         }
       }
     },
-    "Asks the local Codex CLI app-server for account/rateLimits/read. TokenPilot does not read, store, display, or export Codex access tokens.": {
+    "Asks the local Codex CLI app-server for account/rateLimits/read. This connector does not read, store, display, or export Codex access tokens.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選擇性測試功能：通過本地 Codex CLI app-server 調用 account/rateLimits/read。TokenPilot 不讀取、保存、顯示或導出 Codex access token。"
+            "value": "選擇性測試功能：通過本地 Codex CLI app-server 調用 account/rateLimits/read。此連接器不讀取、保存、顯示或導出 Codex access token。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "선택 베타 기능입니다. 로컬 Codex CLI app-server에 account/rateLimits/read를 요청합니다. TokenPilot은 Codex access token을 읽거나 저장하거나 표시하거나 내보내지 않습니다."
+            "value": "선택 베타 기능입니다. 로컬 Codex CLI app-server에 account/rateLimits/read를 요청합니다. 이 커넥터는 Codex access token을 읽거나 저장하거나 표시하거나 내보내지 않습니다."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Opt-in beta: asks the local Codex CLI app-server for account/rateLimits/read. TokenPilot does not read, store, display, or export Codex access tokens."
+            "value": "Opt-in beta: asks the local Codex CLI app-server for account/rateLimits/read. This connector does not read, store, display, or export Codex access tokens."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择性测试功能：通过本地 Codex CLI app-server 调用 account/rateLimits/read。TokenPilot 不读取、保存、显示或导出 Codex access token。"
+            "value": "选择性测试功能：通过本地 Codex CLI app-server 调用 account/rateLimits/read。该连接器不读取、保存、显示或导出 Codex access token。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "任意のベータ機能です。ローカルの Codex CLI app-server に account/rateLimits/read を依頼します。TokenPilot は Codex アクセストークンを読み取り・保存・表示・書き出しません。"
+            "value": "任意のベータ機能です。ローカルの Codex CLI app-server に account/rateLimits/read を依頼します。このコネクタは Codex アクセストークンを読み取り・保存・表示・書き出しません。"
           }
         }
       }
@@ -4387,36 +4387,36 @@
         }
       }
     },
-    "Codex Limit Hints Connector is opt-in and asks the local Codex CLI app-server for account/rateLimits/read; TokenPilot never reads, displays, or stores Codex access tokens.": {
+    "Codex Limit Hints Connector is opt-in and asks the local Codex CLI app-server for account/rateLimits/read; it never reads, displays, or stores Codex access tokens.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "Codex 限額提示連接器是默認關閉的非官方測試功能。開啓後只調用本地 Codex CLI app-server；TokenPilot 不讀取、顯示或保存 Codex access token。"
+            "value": "Codex 限額提示連接器是默認關閉的非官方測試功能。開啓後只調用本地 Codex CLI app-server；此連接器不讀取、顯示或保存 Codex access token。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "Codex 한도 힌트 커넥터는 기본 꺼짐인 비공식 베타입니다. 켜진 경우 로컬 Codex CLI app-server만 호출하며, TokenPilot은 Codex access token을 읽거나 표시하거나 저장하지 않습니다."
+            "value": "Codex 한도 힌트 커넥터는 기본 꺼짐인 비공식 베타입니다. 켜진 경우 로컬 Codex CLI app-server만 호출하며, 이 커넥터는 Codex access token을 읽거나 표시하거나 저장하지 않습니다."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Codex Limit Hints Connector is opt-in beta and asks only the local Codex CLI app-server for account/rateLimits/read. TokenPilot never reads, displays, or stores Codex access tokens."
+            "value": "Codex Limit Hints Connector is opt-in beta and asks only the local Codex CLI app-server for account/rateLimits/read. It never reads, displays, or stores Codex access tokens."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Codex 限额提示连接器是默认关闭的非官方测试功能。开启后只调用本地 Codex CLI app-server；TokenPilot 不读取、显示或保存 Codex access token。"
+            "value": "Codex 限额提示连接器是默认关闭的非官方测试功能。开启后只调用本地 Codex CLI app-server；该连接器不读取、显示或保存 Codex access token。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "Codex 上限ヒントコネクタは既定オフの非公式ベータです。有効時はローカルの Codex CLI app-server だけを呼び出し、TokenPilot は Codex アクセストークンを読み取り・表示・保存しません。"
+            "value": "Codex 上限ヒントコネクタは既定オフの非公式ベータです。有効時はローカルの Codex CLI app-server だけを呼び出し、このコネクタは Codex アクセストークンを読み取り・表示・保存しません。"
           }
         }
       }
@@ -7685,36 +7685,36 @@
         }
       }
     },
-    "Experimental connector asks the local Codex CLI app-server for account/rateLimits/read. TokenPilot never reads, stores, displays, or exports Codex access tokens.": {
+    "Experimental connector asks the local Codex CLI app-server for account/rateLimits/read. It never reads, stores, displays, or exports Codex access tokens.": {
       "localizations": {
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "實驗性連接器會向本地 Codex CLI app-server 請求 account/rateLimits/read。TokenPilot 絕不讀取、保存、顯示或導出 Codex access token。"
+            "value": "實驗性連接器會向本地 Codex CLI app-server 請求 account/rateLimits/read。此連接器絕不讀取、保存、顯示或導出 Codex access token。"
           }
         },
         "ko": {
           "stringUnit": {
             "state": "translated",
-            "value": "실험적 커넥터는 로컬 Codex CLI app-server에 account/rateLimits/read를 요청합니다. TokenPilot은 Codex access token을 읽거나 저장하거나 표시하거나 내보내지 않습니다."
+            "value": "실험적 커넥터는 로컬 Codex CLI app-server에 account/rateLimits/read를 요청합니다. 이 커넥터는 Codex access token을 읽거나 저장하거나 표시하거나 내보내지 않습니다."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Experimental connector asks the local Codex CLI app-server for account/rateLimits/read. TokenPilot never reads, stores, displays, or exports Codex access tokens."
+            "value": "Experimental connector asks the local Codex CLI app-server for account/rateLimits/read. It never reads, stores, displays, or exports Codex access tokens."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "实验性连接器会向本地 Codex CLI app-server 请求 account/rateLimits/read。TokenPilot 绝不读取、保存、显示或导出 Codex access token。"
+            "value": "实验性连接器会向本地 Codex CLI app-server 请求 account/rateLimits/read。该连接器绝不读取、保存、显示或导出 Codex access token。"
           }
         },
         "ja": {
           "stringUnit": {
             "state": "translated",
-            "value": "実験的コネクタはローカルの Codex CLI app-server に account/rateLimits/read を依頼します。TokenPilot は Codex アクセストークンを読み取り、保存、表示、書き出ししません。"
+            "value": "実験的コネクタはローカルの Codex CLI app-server に account/rateLimits/read を依頼します。このコネクタは Codex アクセストークンを読み取り、保存、表示、書き出ししません。"
           }
         }
       }
