@@ -125,6 +125,27 @@ final class LedgerBoardTests: XCTestCase {
         XCTAssertEqual(LedgerBoard.countText("?", "count.tokens", .en), "? tokens")
     }
 
+    // MARK: - Sample data
+
+    /// Sample snapshots carry no evidence, on purpose: nothing about them may reach the history or the
+    /// alerts. Without limits of their own the preview would be a list of blanks.
+    func testSampleSnapshotsFillTheBoardAndSaySo() throws {
+        let samples = MockDataService().snapshots(referenceDate: now)
+        let result = board([], snapshots: samples, enabled: [.claude, .codex, .gemini])
+        XCTAssertEqual(result.binding?.provider, .claude)
+        XCTAssertFalse(result.needsSetup)
+        for provider in result.providers {
+            XCTAssertFalse(provider.windows.isEmpty, provider.provider.rawValue)
+            XCTAssertEqual(Set(provider.windows.map { $0.source.label(.en) }), ["sample data"])
+            XCTAssertEqual(Set(provider.windows.map(\.eligibility)), [.ineligible])
+        }
+        XCTAssertEqual(result.providers.first { $0.provider == .gemini }?.valueWindows.first?.valueText, "210 requests")
+
+        let real = try assessment(.claude, window: "five-hour", durationMinutes: 300, used: 10, resetInHours: 2)
+        let mixed = board([real], snapshots: samples, enabled: [.claude])
+        XCTAssertEqual(mixed.providers.first?.windows.map(\.source), [.providerReported], "a real reading is never mixed with a sample")
+    }
+
     // MARK: - First run
 
     /// Every adapter answers, even with nothing to report, so an empty list never happens. What tells a

@@ -295,6 +295,14 @@ struct LedgerUsagePage: View {
 
             LedgerDailyBars(bars: usage.sevenDayBars, language: language)
 
+            // Otherwise the days before the first record read as days without use.
+            if let start = model.historyCoverageStart {
+                Text(LedgerL10n.format("usage.coverage", language, LocalizedDateLabels.dayAndTime(for: start, language: language)))
+                    .font(LedgerType.label(11, .regular))
+                    .foregroundStyle(LedgerPalette.textMuted(scheme))
+                    .padding(.top, -16)
+            }
+
             if usage.modelBreakdown.isEmpty {
                 Text(LedgerL10n.text("usage.empty", language))
                     .font(LedgerType.label(12))
@@ -556,15 +564,27 @@ struct LedgerPrivacyPage: View {
                             .lineSpacing(3)
                             .foregroundStyle(LedgerPalette.text(scheme))
                             .fixedSize(horizontal: false, vertical: true)
-                        LedgerDivider()
+                        if item != "telemetry" { LedgerDivider() }
                     }
                 }
             }
 
-            LedgerFormRow(title: LedgerL10n.text("privacy.version", language)) {
-                Text(model.appVersionText)
-                    .font(LedgerType.number(12, .medium))
-                    .foregroundStyle(LedgerPalette.textMuted(scheme))
+            LedgerFormSection {
+                VStack(spacing: 2) {
+                    LedgerFormRow(title: LedgerL10n.text("privacy.sample", language), detail: LedgerL10n.text("privacy.sampleHint", language)) {
+                        LedgerSwitch(isOn: model.settings.showMockDataWhenDisconnected, help: LedgerL10n.text("privacy.sample", language)) { newValue in
+                            var next = model.settings
+                            next.showMockDataWhenDisconnected = newValue
+                            model.settings = next
+                        }
+                    }
+                    LedgerDivider()
+                    LedgerFormRow(title: LedgerL10n.text("privacy.version", language)) {
+                        Text(model.appVersionText)
+                            .font(LedgerType.number(12, .medium))
+                            .foregroundStyle(LedgerPalette.textMuted(scheme))
+                    }
+                }
             }
             LedgerButton(title: LedgerL10n.text("privacy.dataFolder", language)) {
                 let url = FileManager.default.homeDirectoryForCurrentUser

@@ -180,7 +180,7 @@ public final class UsageHistoryStore: @unchecked Sendable {
     public func record(snapshots: [ProviderSnapshot], enabledProviders: Set<Provider>, now: Date = Date()) -> [UsageEvent] {
         lock.withLock {
             let incoming = snapshots
-                .filter { enabledProviders.contains($0.provider) }
+                .filter { enabledProviders.contains($0.provider) && $0.dataSource != .mock }
                 .flatMap { snapshot -> [UsageEvent] in
                     let explicitEvents = snapshot.events.filter { event in
                         enabledProviders.contains(event.provider) && (event.totalTokens > 0 || event.requestCount > 0 || event.estimatedCostUSD != nil)
@@ -284,6 +284,8 @@ public final class UsageHistoryStore: @unchecked Sendable {
         return currentSnapshots
             .filter { enabledProviders.contains($0.provider) }
             .map { snapshot in
+            // Never stored, so the stored events have nothing for it.
+            guard snapshot.dataSource != .mock else { return snapshot }
             var copy = snapshot
             let providerEvents = eventsByProvider[snapshot.provider] ?? []
             copy.events = providerEvents
@@ -352,7 +354,9 @@ public final class UsageHistoryStore: @unchecked Sendable {
         let event: UsageEvent?
 
         init(from decoder: Decoder) throws {
-            event = try? UsageEvent(from: decoder)
+            let decoded = try? UsageEvent(from: decoder)
+            // Earlier versions stored the sample preview.
+            event = decoded?.dataSource == .mock ? nil : decoded
         }
     }
 

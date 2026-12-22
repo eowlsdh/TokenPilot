@@ -95,6 +95,7 @@ public enum LedgerL10n {
         "source.bridge": "브리지",
         "source.manual": "직접 입력",
         "source.estimate": "추정",
+        "source.sample": "샘플 데이터",
         "source.none": "값 없음",
         "fresh.fresh": "최신",
         "fresh.stale": "오래된 값",
@@ -121,7 +122,7 @@ public enum LedgerL10n {
         "usage.input": "입력",
         "usage.output": "출력",
         "usage.cache": "캐시",
-        "usage.coverage": "기록 시작",
+        "usage.coverage": "%@부터 기록되어 있습니다.",
         "usage.exportHint": "원본 이벤트는 로컬에만 저장됩니다. 대화 내용·경로는 내보내지 않습니다.",
 
         // Inspector — providers
@@ -210,6 +211,8 @@ public enum LedgerL10n {
         "privacy.network": "네트워크: API 키를 저장한 공급자의 잔액·사용량 조회, 연결을 모두 확인할 때의 상태 페이지, 직접 켠 사용량 조회·Codex 한도 힌트·알림(Telegram·Discord)만. 기본값은 바깥으로 나가는 요청 없음.",
         "privacy.telemetry": "계정·분석·텔레메트리 없음.",
         "privacy.dataFolder": "앱 데이터 폴더 열기",
+        "privacy.sample": "연결된 데이터가 없을 때 샘플 보기",
+        "privacy.sampleHint": "예시 값만 보여 주고 MOCK으로 표시합니다. 이력과 알림에는 들어가지 않습니다.",
         "privacy.version": "버전",
 
         // Common
@@ -285,6 +288,7 @@ public enum LedgerL10n {
         "source.bridge": "bridge",
         "source.manual": "manual",
         "source.estimate": "estimated",
+        "source.sample": "sample data",
         "source.none": "no value",
         "fresh.fresh": "fresh",
         "fresh.stale": "stale",
@@ -309,7 +313,7 @@ public enum LedgerL10n {
         "usage.input": "Input",
         "usage.output": "Output",
         "usage.cache": "Cache",
-        "usage.coverage": "History since",
+        "usage.coverage": "Recorded since %@.",
         "usage.exportHint": "Raw events stay on this Mac. Prompts and paths are never exported.",
 
         "providers.enabled": "On",
@@ -393,6 +397,8 @@ public enum LedgerL10n {
         "privacy.network": "Network: balance and usage lookups for providers whose API key you saved, status pages when you check all connections, and the usage lookups, Codex limit hints and alerts (Telegram, Discord) you turned on. No outbound request by default.",
         "privacy.telemetry": "No account, no analytics, no telemetry.",
         "privacy.dataFolder": "Open app data folder",
+        "privacy.sample": "Preview sample data when no source is connected",
+        "privacy.sampleHint": "Example values only, marked MOCK. They never reach the history or the alerts.",
         "privacy.version": "Version",
 
         "common.on": "On",

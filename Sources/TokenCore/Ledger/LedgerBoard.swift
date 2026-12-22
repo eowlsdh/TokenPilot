@@ -10,6 +10,7 @@ public enum LedgerSource: Equatable, Sendable {
     case bridge
     case manual
     case estimate
+    case sample
     case unavailable
 
     public func label(_ language: TokenPilotLanguage) -> String {
@@ -20,6 +21,7 @@ public enum LedgerSource: Equatable, Sendable {
         case .bridge: return LedgerL10n.text("source.bridge", language)
         case .manual: return LedgerL10n.text("source.manual", language)
         case .estimate: return LedgerL10n.text("source.estimate", language)
+        case .sample: return LedgerL10n.text("source.sample", language)
         case .unavailable: return LedgerL10n.text("source.none", language)
         }
     }
@@ -202,6 +204,10 @@ public struct LedgerBoard: Sendable {
             windowsByProvider[assessment.observation.seriesID.provider, default: []].append(window)
         }
 
+        for sample in snapshots where sample.dataSource == .mock && windowsByProvider[sample.provider] == nil {
+            windowsByProvider[sample.provider] = sampleWindows(sample, language: language)
+        }
+
         let snapshotByProvider = Dictionary(snapshots.map { ($0.provider, $0) }, uniquingKeysWith: { first, _ in first })
         let errorByProvider = Dictionary(grouping: errors.filter { $0.category != .disabled }, by: \.provider).compactMapValues { $0.first?.localizedMessage(language) }
 
@@ -295,6 +301,39 @@ public struct LedgerBoard: Sendable {
                 ? remaining.map { "\(percentDisplay.shown(remaining: $0, used: used))%" }
                 : valueText(presentation: presentation, series: series, language: language)
         )
+    }
+
+    /// Sample data has no evidence behind it, so that it cannot reach the history or the alerts. These
+    /// windows exist only on the board.
+    private static func sampleWindows(_ snapshot: ProviderSnapshot, language: TokenPilotLanguage) -> [LedgerWindow] {
+        func window(_ id: String, minutes: Int, unit: CapacityUnit, used: Int?, resetAt: Date?, valueText: String?) -> LedgerWindow {
+            LedgerWindow(
+                id: "sample-\(snapshot.provider.rawValue)-\(id)",
+                provider: snapshot.provider,
+                providerWindowID: id,
+                label: windowName(id, language),
+                seriesUnit: unit,
+                kind: .fixedReset,
+                usedPercent: used,
+                remainingPercent: used.map { 100 - $0 },
+                resetAt: resetAt,
+                durationMinutes: minutes,
+                observedAt: snapshot.updatedAt,
+                risk: .normal,
+                freshness: .fresh,
+                eligibility: .ineligible,
+                source: .sample,
+                pace: nil,
+                valueText: valueText
+            )
+        }
+        return [
+            snapshot.fiveHour.map { window("five-hour", minutes: 300, unit: .percent, used: $0.usedPercent, resetAt: $0.resetAt, valueText: nil) },
+            snapshot.weekly.map { window("seven-day", minutes: 10_080, unit: .percent, used: $0.usedPercent, resetAt: $0.resetAt, valueText: nil) },
+            snapshot.dailyRequestsUsed.map {
+                window("daily-requests", minutes: 1_440, unit: .requestCount, used: nil, resetAt: nil, valueText: countText(String($0), "count.requests", language))
+            }
+        ].compactMap { $0 }
     }
 
     static func source(assessment: CapacityAssessment) -> LedgerSource {

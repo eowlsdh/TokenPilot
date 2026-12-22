@@ -258,6 +258,24 @@ final class LedgerSurfaceTests: XCTestCase {
         XCTAssertTrue(bars.contains("LocalizedDateLabels.weekday(englishAbbreviation: bar.dayLabel, language: language)"))
     }
 
+    func testInspectorExposesSampleDataAndCoverage() throws {
+        let inspector = try source("Ledger/LedgerInspector.swift")
+        let privacy = try block("struct LedgerPrivacyPage", in: inspector)
+        XCTAssertTrue(privacy.contains("model.settings.showMockDataWhenDisconnected"))
+        let usage = try block("struct LedgerUsagePage", in: inspector)
+        XCTAssertTrue(usage.contains("model.historyCoverageStart"))
+        XCTAssertTrue(usage.contains("usage.coverage"))
+
+        let model = try source("ViewModels/TokenPilotViewModel.swift")
+        for check in ["private func checkBudgetAlerts()", "private func checkMilestoneNotifications()"] {
+            XCTAssertTrue(try block(check, in: model).contains("guard dataSourceMode != .mock"), "\(check) must not fire on sample values")
+        }
+
+        let header = try block("private var header: some View", in: try source("Ledger/LedgerBoardView.swift"))
+        XCTAssertTrue(header.contains("if model.dataSourceMode == .mock"), "sample values must never look real")
+        XCTAssertTrue(header.contains("\"MOCK\""))
+    }
+
     func testProvidersAreOneTable() throws {
         let panels = try source("Ledger/LedgerInspectorPanels.swift")
         let page = try block("struct LedgerProvidersPage", in: panels)

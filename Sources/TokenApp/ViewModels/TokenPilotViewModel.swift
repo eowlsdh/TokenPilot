@@ -1456,7 +1456,8 @@ final class TokenPilotViewModel: ObservableObject {
     }
 
     private func checkBudgetAlerts() async {
-        guard settings.globalNotificationsEnabled,
+        guard dataSourceMode != .mock,
+              settings.globalNotificationsEnabled,
               settings.macOSNotificationsEnabled,
               !settings.isAlertsSnoozed(at: Date()),
               settings.budget.hasAnyBudget else {
@@ -1498,7 +1499,8 @@ final class TokenPilotViewModel: ObservableObject {
     }
 
     private func checkMilestoneNotifications() async {
-        guard settings.globalNotificationsEnabled,
+        guard dataSourceMode != .mock,
+              settings.globalNotificationsEnabled,
               settings.macOSNotificationsEnabled,
               !settings.isAlertsSnoozed(at: Date()) else {
             return
