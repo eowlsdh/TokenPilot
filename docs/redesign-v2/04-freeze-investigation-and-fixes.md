@@ -58,6 +58,9 @@ DeepSeek 잔액, MiniMax, ProviderStatus 등). `URLRequest(url:)`의 기본 타�
    - 어댑터 task와 타이머 task를 경쟁시켜, 20초가 지나면 어댑터에 취소를 요청하고 끝나기를
      기다리지 않은 채 `.timedOut`으로 기록한다. 처음에는 `withTaskGroup`이라 취소에 응답하지 않는
      호출(키체인 승인 대기)을 끝까지 기다렸다. 2026-12-22 M1-03에서 비구조화 task로 바꿨다.
+   - 막힌 호출은 돌아올 때까지 스레드를 하나 차지한다. M1-04부터 그동안은 같은 provider를 다시
+     시작하지 않고 바로 `refreshTimeout`으로 보고한다. 이 처리가 없으면 새로고침마다 하나씩 쌓여
+     동시성 스레드 풀이 차고 앱 전체가 멈춘다(수정 전 코드로 돌린 테스트에서 실제로 멈췄다).
    - 해당 provider는 `refreshTimeout` capacity error로 보고되고, 나머지 provider는 정상 반환.
    - 테스트용으로 `adapterDeadlineSeconds`를 주입할 수 있게 했다(기본 20초).
 3. **파일 감시 refresh 하한 15초** — `WakeRefreshGate.shouldRefresh(..., minimumInterval: 15)`로

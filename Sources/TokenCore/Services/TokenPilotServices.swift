@@ -1522,6 +1522,9 @@ public final class UsageStore: @unchecked Sendable {
 
     /// Hands the first outcome to the waiting refresh and drops the rest. A continuation may be
     /// resumed only once, and an adapter that missed its deadline can still answer later.
+    ///
+    /// `finish` tells its caller whether it was first. `onWin` runs before anyone else can learn that
+    /// they were not, so a note the winner leaves is always there for the loser to clear.
     private final class AdapterRace: Sendable {
         private let waiting: OSAllocatedUnfairLock<CheckedContinuation<ProviderAdapterOutcome, Never>?>
 
@@ -1529,12 +1532,16 @@ public final class UsageStore: @unchecked Sendable {
             waiting = OSAllocatedUnfairLock(initialState: continuation)
         }
 
-        func finish(_ outcome: ProviderAdapterOutcome) {
-            let continuation = waiting.withLock { waiting in
-                defer { waiting = nil }
-                return waiting
+        @discardableResult
+        func finish(_ outcome: ProviderAdapterOutcome, onWin: @Sendable () -> Void = {}) -> Bool {
+            let continuation = waiting.withLock { waiting -> CheckedContinuation<ProviderAdapterOutcome, Never>? in
+                guard let first = waiting else { return nil }
+                waiting = nil
+                onWin()
+                return first
             }
             continuation?.resume(returning: outcome)
+            return continuation != nil
         }
     }
 
@@ -1580,6 +1587,8 @@ public final class UsageStore: @unchecked Sendable {
     private let makeExperimentalWeeklyService: (@Sendable () -> any XAIExperimentalWeeklyService)?
     private let executionCapability: XAIExecutionCapability
     private let adapterDeadlineSeconds: TimeInterval
+    /// Providers whose adapter missed its deadline and has still not returned.
+    private let overdueProviders = OSAllocatedUnfairLock(initialState: Set<Provider>())
     private let lock = OSAllocatedUnfairLock()
     private var experimentalWeeklyService: (any XAIExperimentalWeeklyService)?
     private var refreshGeneration: UInt64 = 0
@@ -1741,11 +1750,18 @@ public final class UsageStore: @unchecked Sendable {
     /// Asking is all that can be done: `SecItemCopyMatching` waiting on a keychain prompt never looks
     /// at cancellation. The two sides are therefore unstructured tasks. A task group would wait for
     /// the blocked one before returning, and the deadline would bound nothing.
+    ///
+    /// The blocked call keeps its thread until it returns, so it is not started again before then.
+    /// Each further one would take another thread from the pool every refresh in the app runs on.
     private func refreshAdapterWithDeadline(
         _ adapter: any ProviderRefreshAdapter,
         settings: AppSettings,
         now: Date
     ) async -> ProviderAdapterOutcome {
+        let provider = adapter.provider
+        let overdue = overdueProviders
+        guard !overdue.withLock({ $0.contains(provider) }) else { return .timedOut }
+
         let timeoutNanoseconds = UInt64(adapterDeadlineSeconds * 1_000_000_000)
         let work = Task { () -> ProviderAdapterOutcome in
             let result = await adapter.refresh(settings: settings, now: now)
@@ -1760,11 +1776,13 @@ public final class UsageStore: @unchecked Sendable {
                     } catch {
                         return
                     }
-                    race.finish(.timedOut)
+                    race.finish(.timedOut, onWin: { overdue.withLock { _ = $0.insert(provider) } })
                     work.cancel()
                 }
                 Task {
-                    race.finish(await work.value)
+                    if !race.finish(await work.value) {
+                        overdue.withLock { _ = $0.remove(provider) }
+                    }
                     deadline.cancel()
                 }
             }

@@ -1,3 +1,4 @@
+import os
 import XCTest
 @testable import TokenCore
 
@@ -31,6 +32,32 @@ final class RefreshDeadlineTests: XCTestCase {
 
         private static func block(_ seconds: Double) {
             usleep(useconds_t(seconds * 1_000_000))
+        }
+    }
+
+    /// Blocks every call until the test lets one through, and counts how often it was started.
+    private final class GatedRefreshAdapter: ProviderRefreshAdapter {
+        let provider: Provider
+        private let gate = DispatchSemaphore(value: 0)
+        private let started = OSAllocatedUnfairLock(initialState: 0)
+        var startCount: Int { started.withLock { $0 } }
+
+        init(provider: Provider) {
+            self.provider = provider
+        }
+
+        func open(times: Int) {
+            for _ in 0..<times { gate.signal() }
+        }
+
+        func refresh(settings: AppSettings, now: Date) async -> ProviderRefreshResult {
+            started.withLock { $0 += 1 }
+            waitForGate()
+            return ProviderRefreshResult(snapshot: ProviderSnapshot(provider: provider, updatedAt: now), observedAt: now)
+        }
+
+        private func waitForGate() {
+            gate.wait()
         }
     }
 
@@ -82,6 +109,36 @@ final class RefreshDeadlineTests: XCTestCase {
         XCTAssertLessThan(elapsed, 1.5, "a call that ignores cancellation must not outlive the deadline")
         XCTAssertTrue(result.snapshots.contains { $0.provider == .codex }, "Healthy providers still report")
         XCTAssertTrue(result.capacityErrors.contains { $0.provider == .claude && $0.code == "refreshTimeout" })
+    }
+
+    /// Returning at the deadline leaves the blocked call running. Starting another on every refresh
+    /// parks one more thread each time: after about ten, the concurrency pool is full and nothing in
+    /// the app runs, the deadline included. It also runs an adapter alongside its own late copy.
+    func testAStillBlockedAdapterIsNotStartedAgain() async {
+        let blocked = GatedRefreshAdapter(provider: .claude)
+        let store = UsageStore(
+            refreshAdapters: [blocked, InstantRefreshAdapter(provider: .codex)],
+            adapterDeadlineSeconds: 0.2
+        )
+        // Whatever fails below, no thread stays parked behind the test.
+        defer { blocked.open(times: 100) }
+
+        _ = await store.refresh(settings: AppSettings())
+        let whileBlocked = await store.refresh(settings: AppSettings())
+
+        XCTAssertEqual(blocked.startCount, 1, "the call from the first refresh has not returned yet")
+        XCTAssertTrue(whileBlocked.capacityErrors.contains { $0.provider == .claude && $0.code == "refreshTimeout" })
+        XCTAssertTrue(whileBlocked.snapshots.contains { $0.provider == .codex }, "Healthy providers still report")
+
+        // Enough permits for every call below, so a regression fails here instead of hanging the run.
+        blocked.open(times: 100)
+        var recovered = false
+        for _ in 0..<50 where !recovered {
+            try? await Task.sleep(nanoseconds: 20_000_000)
+            recovered = await store.refresh(settings: AppSettings()).snapshots.contains { $0.provider == .claude }
+        }
+        XCTAssertTrue(recovered, "a provider that was slow once must come back when its call returns")
+        XCTAssertEqual(blocked.startCount, 2)
     }
 
     /// Cancelling the pass reaches the adapter but must not count as its deadline: "too slow" would be
