@@ -888,7 +888,7 @@ public enum CapacityObservationFactory {
                   let value = try? CapacityValue(usedPercent: used),
                   let observation = try? CapacityObservation(
                     seriesID: series,
-                    observedAt: observedAt,
+                    observedAt: window.observedAt ?? observedAt,
                     resetAt: window.resetAt,
                     value: value,
                     authority: authority,
@@ -910,6 +910,12 @@ public enum CapacityObservationFactory {
 
         func codexDurationMinutes(_ window: LimitWindow?, defaultMinutes: Int) -> Int {
             window?.durationMinutes ?? defaultMinutes
+        }
+
+        /// Only a window Codex wrote from its server's reply. The same snapshot can carry a hand-typed
+        /// window or one from the opt-in usage lookup, and neither came out of the session log.
+        func codexSessionLogWindow(_ window: LimitWindow?) -> LimitWindow? {
+            window?.providerWindowID == "rate-limit" ? window : nil
         }
 
         switch snapshot.provider {
@@ -996,6 +1002,36 @@ public enum CapacityObservationFactory {
                     maximumAge: 24 * 60 * 60,
                     comparability: .incomparable,
                     parserRevision: "codexManualV1"
+                )
+            } else if snapshot.dataSource == .localLog {
+                // Codex writes the quota its server reported into its own session log. The menu bar shows
+                // it, and without evidence here the popover had only a token count for the same reading.
+                // The log is not a published interface, so this is a bridge: shown, never alerted on.
+                appendPercent(
+                    provider: .codex,
+                    providerWindowID: "primary",
+                    kind: .rolling,
+                    durationMinutes: codexDurationMinutes(snapshot.fiveHour, defaultMinutes: 300),
+                    window: codexSessionLogWindow(snapshot.fiveHour),
+                    authority: .providerReported,
+                    stability: .compatibilityBridge,
+                    consent: .notRequired,
+                    maximumAge: 15 * 60,
+                    comparability: .comparable,
+                    parserRevision: "codexSessionLogV1"
+                )
+                appendPercent(
+                    provider: .codex,
+                    providerWindowID: "secondary",
+                    kind: .rolling,
+                    durationMinutes: codexDurationMinutes(snapshot.weekly, defaultMinutes: 10_080),
+                    window: codexSessionLogWindow(snapshot.weekly),
+                    authority: .providerReported,
+                    stability: .compatibilityBridge,
+                    consent: .notRequired,
+                    maximumAge: 15 * 60,
+                    comparability: .comparable,
+                    parserRevision: "codexSessionLogV1"
                 )
             }
         case .gemini:
@@ -1363,6 +1399,8 @@ public enum TokenPilotRefreshPolicy {
         previous.claudeStatusFileBookmarkData != next.claudeStatusFileBookmarkData ||
         previous.geminiTelemetryLogPath != next.geminiTelemetryLogPath ||
         previous.geminiTelemetrySourceBookmarkData != next.geminiTelemetrySourceBookmarkData ||
+        previous.monitoredProviders.customPaths != next.monitoredProviders.customPaths ||
+        previous.monitoredProviders.customBookmarks != next.monitoredProviders.customBookmarks ||
         previous.geminiDailyRequestCap != next.geminiDailyRequestCap ||
         previous.codexManual != next.codexManual ||
         previous.deepseekAPIKeyConfigured != next.deepseekAPIKeyConfigured ||

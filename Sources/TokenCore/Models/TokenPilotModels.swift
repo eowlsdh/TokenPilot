@@ -472,6 +472,9 @@ public struct LimitWindow: Codable, Equatable, Identifiable, Sendable {
     public var confidence: DataConfidence
     public var providerWindowID: String?
     public var durationMinutes: Int?
+    /// When the provider reported this window, if that is known apart from the snapshot. A Codex log can
+    /// gain usage rows after its last quota row, and the newer usage must not make the quota look newer.
+    public var observedAt: Date?
 
     public var remainingPercent: Int? {
         usedPercent.map { min(max(100 - $0, 0), 100) }
@@ -485,7 +488,8 @@ public struct LimitWindow: Codable, Equatable, Identifiable, Sendable {
         label: String? = nil,
         confidence: DataConfidence = .low,
         providerWindowID: String? = nil,
-        durationMinutes: Int? = nil
+        durationMinutes: Int? = nil,
+        observedAt: Date? = nil
     ) {
         let normalizedProviderWindowID = Self.normalizedProviderWindowID(providerWindowID)
         let normalizedDuration = durationMinutes.flatMap { $0 > 0 ? $0 : nil }
@@ -498,6 +502,7 @@ public struct LimitWindow: Codable, Equatable, Identifiable, Sendable {
         self.confidence = confidence
         self.providerWindowID = normalizedProviderWindowID
         self.durationMinutes = normalizedDuration
+        self.observedAt = observedAt
     }
 
     private static func makeID(kind: LimitWindowKind, providerWindowID: String?, durationMinutes: Int?) -> String {

@@ -828,11 +828,23 @@ public final class GeminiTelemetryAdapter: ProviderAdapter, Sendable {
         let path = settings.geminiTelemetryLogPath.trimmingCharacters(in: .whitespacesAndNewlines)
         let configuredURL = overrideLogURL ?? (path.isEmpty ? nil : URL(fileURLWithPath: resolvePath(path)))
         let bookmarkData = overrideLogURL == nil ? settings.geminiTelemetrySourceBookmarkData : nil
+        // The folder picked in the Inspector adds a location. A file chosen in the advanced window has
+        // its own bookmark and keeps working beside it.
+        let grant = overrideLogURL == nil
+            ? ProviderSourceAccess.resolve(provider: .gemini, settings: settings, defaults: [])
+            : nil
+        defer { grant?.release() }
+        let grantedURLs = grant?.roots ?? []
+        // Beside a granted folder, a default file that cannot be opened is the sandbox at work. Trying it
+        // anyway reported "could not be read" about a folder that had opened.
+        func isWorthOpening(_ url: URL) -> Bool {
+            grantedURLs.isEmpty || FileManager.default.isReadableFile(atPath: url.path)
+        }
         let configuredExists = configuredURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
         let scopedAccess: TokenPilotSecurityScopedResourceAccess?
         var inputURLs: [URL] = []
 
-        if let configuredURL, configuredExists || bookmarkData != nil {
+        if let configuredURL, bookmarkData != nil || (configuredExists && isWorthOpening(configuredURL)) {
             let access = TokenPilotSecurityScopedBookmarks.resolveIfAvailable(
                 bookmarkData: bookmarkData,
                 fallbackURL: configuredURL
@@ -844,7 +856,7 @@ public final class GeminiTelemetryAdapter: ProviderAdapter, Sendable {
         }
 
         let fallbackInputURLs = overrideLogURL == nil && bookmarkData == nil
-            ? fallbackLogURLsExcludingConfigured(configuredURL)
+            ? fallbackLogURLsExcludingConfigured(configuredURL).filter(isWorthOpening)
             : []
         let usesFallbackImmediately = shouldUseFallbackLogURLs(configuredPath: path, configuredExists: configuredExists)
         if overrideLogURL == nil,
@@ -856,12 +868,17 @@ public final class GeminiTelemetryAdapter: ProviderAdapter, Sendable {
         if overrideLogURL == nil, bookmarkData == nil, usesFallbackImmediately {
             inputURLs.append(contentsOf: fallbackInputURLs)
         }
+        inputURLs.append(contentsOf: grantedURLs)
         inputURLs = deduplicateURLs(inputURLs)
 
         guard !inputURLs.isEmpty else {
             return ProviderSnapshot(provider: .gemini, confidence: .low, statusMessage: "Select Antigravity statusline JSON or legacy Gemini source")
         }
         defer { scopedAccess?.stop() }
+        // The folder can be the wrong one, and "waiting for the first session" would never come true.
+        if !grantedURLs.isEmpty, (inputURLs + fallbackInputURLs).allSatisfy({ geminiInputFiles(from: $0).isEmpty }) {
+            return ProviderSnapshot(provider: .gemini, confidence: .low, statusMessage: "Antigravity statusline or Gemini telemetry not found")
+        }
 
         func readEvents(from urls: [URL]) -> ([UsageEvent], Error?, AntigravityCapacityPercent?) {
             let files = urls.flatMap { geminiInputFiles(from: $0) }
@@ -2428,13 +2445,13 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
             "long", "week_window", "weekWindow",
             "daily", "daily_window", "dailyWindow"
         ])
-        let fiveHour = codexLimitWindow(from: primary, fallbackKind: .fiveHour, now: now)
-        let weekly = codexLimitWindow(from: secondary, fallbackKind: .weekly, now: now)
+        let fiveHour = codexLimitWindow(from: primary, fallbackKind: .fiveHour, observedAt: timestamp, now: now)
+        let weekly = codexLimitWindow(from: secondary, fallbackKind: .weekly, observedAt: timestamp, now: now)
         guard fiveHour != nil || weekly != nil else { return nil }
         return CodexRateLimitSnapshot(timestamp: timestamp, fiveHour: fiveHour, weekly: weekly)
     }
 
-    private func codexLimitWindow(from dictionary: [String: Any]?, fallbackKind: LimitWindowKind, now: Date = Date()) -> LimitWindow? {
+    private func codexLimitWindow(from dictionary: [String: Any]?, fallbackKind: LimitWindowKind, observedAt: Date, now: Date = Date()) -> LimitWindow? {
         guard let payload = dictionary else { return nil }
 
         let windowMinutesKeys: [String] = ["window_minutes", "windowMinutes", "limit_window_minutes", "windowDurationMins", "window_duration_mins", "duration_minutes"]
@@ -2501,7 +2518,7 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
         guard used != nil || resetAt != nil else { return nil }
         // The local session log carries the same server-reported quota the app-server connector
         // returns; mark the window so the menu bar can present it as provider-reported percent.
-        return LimitWindow(kind: kind, usedPercent: used, resetAt: resetAt, confidence: .medium, providerWindowID: "rate-limit", durationMinutes: durationMinutes)
+        return LimitWindow(kind: kind, usedPercent: used, resetAt: resetAt, confidence: .medium, providerWindowID: "rate-limit", durationMinutes: durationMinutes, observedAt: observedAt)
     }
 
     private func firstCodexSessionValue(in dictionary: [String: Any], keys: [String]) -> Any? {

@@ -456,6 +456,85 @@ final class ProviderSourceAccessTests: XCTestCase {
         XCTAssertEqual(decoded.monitoredProviders.customBookmarks[.opencode], bookmark)
     }
 
+    /// The Inspector stored the Antigravity folder and nothing read it.
+    func testTheAntigravityFolderPickedInTheInspectorIsRead() async throws {
+        let home = directory.appendingPathComponent("home", isDirectory: true)
+        let picked = directory.appendingPathComponent("picked", isDirectory: true)
+        try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: picked, withIntermediateDirectories: true)
+        var settings = AppSettings(showMockDataWhenDisconnected: false)
+        settings.monitoredProviders.customPaths[.gemini] = picked.path
+        settings.monitoredProviders.customBookmarks[.gemini] = try TokenPilotSecurityScopedBookmarks.makeReadOnlyBookmarkData(for: picked)
+
+        // The bridge's own file is there and closed, as it is in the sandbox.
+        let bridge = home.appendingPathComponent("Library/Application Support/TokenPilot", isDirectory: true)
+        let legacy = home.appendingPathComponent("telemetry.log")
+        try FileManager.default.createDirectory(at: bridge, withIntermediateDirectories: true)
+        for closed in [bridge.appendingPathComponent("antigravity-statusline.json"), legacy] {
+            try Data("{}".utf8).write(to: closed)
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: closed.path)
+        }
+        let adapter = GeminiTelemetryAdapter(logURLs: [legacy], homeDirectory: home)
+
+        // A folder like `~/.gemini` also holds sign-in files. Only the two known usage files are opened,
+        // so these counts would show if one of the others were.
+        for (name, tokens) in [("oauth_creds.json", 9_000), ("settings.json", 70_000)] {
+            try Data(statusline(tokens: tokens).utf8).write(to: picked.appendingPathComponent(name))
+        }
+        let wrongFolder = await adapter.snapshot(settings: settings)
+        XCTAssertEqual(wrongFolder.statusMessage, "Antigravity statusline or Gemini telemetry not found", "the wrong folder must not read as connected")
+        XCTAssertEqual(wrongFolder.todayTokens, 0)
+
+        let file = picked.appendingPathComponent("antigravity-statusline.json")
+        try Data("{}".utf8).write(to: file)
+        let waiting = await adapter.snapshot(settings: settings)
+        XCTAssertEqual(waiting.statusMessage, "Statusline connected · waiting for the first session")
+
+        try Data(statusline(tokens: 600).utf8).write(to: file)
+        let snapshot = await adapter.snapshot(settings: settings)
+        XCTAssertEqual(snapshot.statusMessage, "Connected")
+        XCTAssertEqual(snapshot.todayTokens, 600)
+        XCTAssertEqual(snapshot.events.count, 1)
+    }
+
+    private func statusline(tokens: Int) -> String {
+        "{\"product\":\"antigravity-cli\",\"model\":{\"id\":\"gemini-3-pro\"},\"context_window\":{\"current_usage\":{\"input_tokens\":\(tokens),\"output_tokens\":0}}}"
+    }
+
+    /// In the sandbox the default path exists and cannot be opened. That said "no permission" above
+    /// numbers that came from the folder the user had granted.
+    func testAGrantedFolderIsNotReportedAsUnreadable() async throws {
+        let home = directory.appendingPathComponent("home", isDirectory: true)
+        let store = home.appendingPathComponent(".local/share/opencode", isDirectory: true)
+        let picked = directory.appendingPathComponent("picked", isDirectory: true)
+        try FileManager.default.createDirectory(at: store, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: picked, withIntermediateDirectories: true)
+        let unreadable = store.appendingPathComponent("opencode.db")
+        try Data("x".utf8).write(to: unreadable)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: unreadable.path)
+        let service = DataSourceConnectionService(
+            pathResolver: DefaultPathResolver(environment: ["HOME": home.path], currentHomeDirectory: home, additionalHomeDirectories: [])
+        )
+        let noRows = ProviderSnapshot(provider: .opencode, confidence: .low, dataSource: .unknown, statusMessage: "opencode session store not found")
+        var settings = AppSettings(showMockDataWhenDisconnected: false)
+
+        let ungranted = await service.check(settings: settings, provider: .opencode, existingSnapshot: noRows)
+        XCTAssertEqual(ungranted.status, .permissionDenied)
+
+        settings.monitoredProviders.customPaths[.opencode] = picked.path
+        settings.monitoredProviders.customBookmarks[.opencode] = try TokenPilotSecurityScopedBookmarks.makeReadOnlyBookmarkData(for: picked)
+        let withoutRows = await service.check(settings: settings, provider: .opencode, existingSnapshot: noRows)
+        XCTAssertEqual(withoutRows.status, .noUsableData, "the folder opened; it only holds nothing yet")
+
+        let withRows = await service.check(
+            settings: settings,
+            provider: .opencode,
+            existingSnapshot: ProviderSnapshot(provider: .opencode, todayTokens: 3_210, confidence: .medium, dataSource: .localLog, statusMessage: "Local session store · no quota window")
+        )
+        XCTAssertEqual(withRows.status, .connected)
+        XCTAssertEqual(withRows.statusMessage, "Local session store · no quota window")
+    }
+
     func testAdapterReportsTheGrantInsteadOfAMissingFolder() async {
         var settings = AppSettings()
         _ = settings.setProviderEnabled(.commandcode, isEnabled: true)

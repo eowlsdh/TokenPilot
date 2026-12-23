@@ -338,6 +338,137 @@ final class IngestionEngineV2Tests: XCTestCase {
         XCTAssertEqual(snapshot.events.count, 0)
     }
 
+    /// The menu bar read Codex's limit off the snapshot while the popover, which draws only evidence,
+    /// had a token count for the same reading.
+    func testCodexSessionLogQuotaReachesTheBoardAsABridge() async throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let result = try await refreshCodexSession(now: now, rows: [
+            codexRow(at: now, tokens: 25, rateLimits: codexRateLimits(now: now, primaryUsed: 63, secondaryUsed: 41))
+        ])
+
+        XCTAssertEqual(result.snapshot.dataSource, .localLog)
+        XCTAssertEqual(result.capacityObservations.map(\.seriesID.providerWindowID), ["primary", "secondary"])
+        XCTAssertTrue(result.capacityObservations.allSatisfy {
+            $0.authority == .providerReported && $0.stability == .compatibilityBridge && $0.consent == .notRequired
+        })
+
+        let assessments = result.capacityObservations.map { CapacityAssessmentService().assess($0, now: now) }
+        XCTAssertTrue(assessments.allSatisfy { $0.alertEligibility == .ineligible }, "showing the limit must not start alerting on it")
+
+        let board = LedgerBoard.build(
+            snapshots: [result.snapshot],
+            assessments: assessments,
+            presentations: assessments.map { CapacityPresentationMapper().map($0) },
+            errors: [],
+            enabledProviders: [.codex],
+            percentDisplay: .remaining,
+            language: .en,
+            now: now
+        )
+        let windows = try XCTUnwrap(board.providers.first).percentWindows
+        XCTAssertEqual(Set(windows.map(\.label)), ["5h", "7d"])
+        XCTAssertEqual(windows.first { $0.label == "5h" }?.remainingPercent, 37)
+        XCTAssertEqual(windows.first { $0.label == "7d" }?.remainingPercent, 59)
+        XCTAssertTrue(windows.allSatisfy { $0.source == .bridge })
+        XCTAssertEqual(board.binding?.provider, .codex)
+    }
+
+    /// Usage written after the last quota row is newer than the quota, and must not make it look current.
+    func testCodexQuotaKeepsItsOwnAgeWhenNewerRowsCarryNoQuota() async throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let quotaAt = now.addingTimeInterval(-20 * 60)
+        let result = try await refreshCodexSession(now: now, rows: [
+            codexRow(at: quotaAt, tokens: 25, rateLimits: codexRateLimits(now: now, primaryUsed: 63, secondaryUsed: 41)),
+            codexRow(at: now, tokens: 40, rateLimits: nil)
+        ])
+
+        XCTAssertFalse(result.snapshot.isStale, "the session itself is active")
+        XCTAssertEqual(result.capacityObservations.count, 2)
+        for observation in result.capacityObservations {
+            XCTAssertEqual(observation.observedAt, quotaAt)
+            XCTAssertEqual(CapacityAssessmentService().assess(observation, now: now).freshness, .stale)
+        }
+
+        // The menu bar reads the snapshot, and has to call the same reading old.
+        var settings = AppSettings(showMockDataWhenDisconnected: false)
+        settings.localization.language = .en
+        settings.menuBarDisplayTarget = .codex
+        let menuBar = MenuBarStatusService()
+        XCTAssertTrue(menuBar.title(snapshots: [result.snapshot], settings: settings, modeLabel: "LIVE", now: now).contains("STALE"))
+        XCTAssertFalse(menuBar.title(snapshots: [result.snapshot], settings: settings, modeLabel: "LIVE", now: quotaAt).contains("STALE"))
+
+        // The default layout draws the bare percent for every provider and speaks its age.
+        settings.menuBarMetricProviders = [.codex]
+        let spoken = try XCTUnwrap(menuBar.providerMetricsSegments(snapshots: [result.snapshot], settings: settings, now: now).first)
+        XCTAssertTrue(spoken.accessibilityLabel.contains(TokenPilotLocalizer.localized("Stale", language: .en)), spoken.accessibilityLabel)
+    }
+
+    /// The opt-in usage lookup can answer for one window only. The other keeps its old log row, and that
+    /// row's age must not reach the value that was just fetched.
+    func testAFreshCodexWindowIsNotCalledStaleBecauseTheOtherOneIs() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let old = now.addingTimeInterval(-20 * 60)
+        let fetched = LimitWindow(kind: .fiveHour, usedPercent: 30, providerWindowID: "codex-oauth-experimental")
+        let logged = LimitWindow(kind: .weekly, usedPercent: 41, providerWindowID: "rate-limit", observedAt: old)
+        var settings = AppSettings(showMockDataWhenDisconnected: false)
+        settings.localization.language = .en
+        settings.menuBarDisplayStyle = .compact
+        settings.menuBarDisplayTarget = .codex
+        func title(_ fiveHour: LimitWindow?) -> String {
+            let snapshot = ProviderSnapshot(provider: .codex, updatedAt: now, fiveHour: fiveHour, weekly: logged, dataSource: .localLog, isExperimental: true)
+            return MenuBarStatusService().title(snapshots: [snapshot], settings: settings, modeLabel: "LIVE", now: now)
+        }
+
+        XCTAssertTrue(title(fetched).contains("70%"), title(fetched))
+        XCTAssertFalse(title(fetched).contains("STALE"), title(fetched))
+        XCTAssertTrue(title(nil).contains("STALE"), title(nil))
+
+        // A row with a reset time and no percent draws nothing, so it cannot age today's activity.
+        let resetOnly = LimitWindow(kind: .weekly, resetAt: now.addingTimeInterval(3_600), providerWindowID: "rate-limit", observedAt: old)
+        let active = ProviderSnapshot(provider: .codex, updatedAt: now, weekly: resetOnly, todayTokens: 400, dataSource: .localLog, isExperimental: true)
+        XCTAssertFalse(MenuBarStatusService().title(snapshots: [active], settings: settings, modeLabel: "LIVE", now: now).contains("STALE"))
+    }
+
+    /// Token counts alone are activity, and a hand-typed window is not something Codex reported.
+    func testCodexActivityWithoutReportedQuotaProducesNoEvidence() async throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let result = try await refreshCodexSession(now: now, rows: [codexRow(at: now, tokens: 25, rateLimits: nil)])
+        XCTAssertEqual(result.snapshot.todayTokens, 25)
+        XCTAssertTrue(result.capacityObservations.isEmpty)
+
+        let typed = ProviderSnapshot(
+            provider: .codex,
+            updatedAt: now,
+            fiveHour: LimitWindow(kind: .fiveHour, usedPercent: 50),
+            weekly: LimitWindow(kind: .weekly, usedPercent: 20, providerWindowID: "codex-oauth-experimental"),
+            dataSource: .localLog
+        )
+        XCTAssertTrue(CapacityObservationFactory.observations(from: typed, settings: AppSettings(), observedAt: now).isEmpty)
+    }
+
+    private func refreshCodexSession(now: Date, rows: [String]) async throws -> ProviderRefreshResult {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("rollout.jsonl")
+        try Data((rows.joined(separator: "\n") + "\n").utf8).write(to: file)
+        try FileManager.default.setAttributes([.modificationDate: now], ofItemAtPath: file.path)
+        return await CodexLocalSessionAdapter(sessionRoots: [directory])
+            .refresh(settings: AppSettings(showMockDataWhenDisconnected: false), now: now)
+    }
+
+    private func codexRow(at timestamp: Date, tokens: Int, rateLimits: String?) -> String {
+        let limits = rateLimits.map { ",\"rate_limits\":\($0)" } ?? ""
+        return "{\"type\":\"event_msg\",\"timestamp\":\"\(ISO8601DateFormatter().string(from: timestamp))\",\"payload\":{\"type\":\"token_count\",\"info\":{\"last_token_usage\":{\"input_tokens\":\(tokens),\"output_tokens\":0,\"total_tokens\":\(tokens)}}\(limits)}}"
+    }
+
+    private func codexRateLimits(now: Date, primaryUsed: Int, secondaryUsed: Int) -> String {
+        let iso = ISO8601DateFormatter()
+        let fiveHour = iso.string(from: now.addingTimeInterval(3_600))
+        let weekly = iso.string(from: now.addingTimeInterval(2 * 86_400))
+        return "{\"primary\":{\"used_percent\":\(primaryUsed),\"resets_at\":\"\(fiveHour)\",\"window_minutes\":300},\"secondary\":{\"used_percent\":\(secondaryUsed),\"resets_at\":\"\(weekly)\",\"window_minutes\":10080}}"
+    }
+
     func testIngestionDiagnosticsServiceRedactsAndProvidesHints() {
         var settings = AppSettings(showMockDataWhenDisconnected: false)
         _ = settings.setProviderEnabled(.claude, isEnabled: true)

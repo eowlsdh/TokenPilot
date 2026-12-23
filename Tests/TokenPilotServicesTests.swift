@@ -7862,6 +7862,16 @@ final class TokenPilotServicesTests: XCTestCase {
         next = previous
         next.deepSeekBalance.manualBalanceText = "12.34"
         XCTAssertTrue(TokenPilotRefreshPolicy.usageRefreshNeeded(from: previous, to: next))
+
+        // A folder just picked in the Inspector has to be read now, not at the next timer tick.
+        previous = AppSettings()
+        next = previous
+        next.monitoredProviders.customPaths[.opencode] = "/tmp/opencode"
+        XCTAssertTrue(TokenPilotRefreshPolicy.usageRefreshNeeded(from: previous, to: next))
+
+        previous = next
+        next.monitoredProviders.customBookmarks[.opencode] = Data([1])
+        XCTAssertTrue(TokenPilotRefreshPolicy.usageRefreshNeeded(from: previous, to: next))
     }
 
     func testRefreshPolicyIgnoresDisplayOnlySettings() {
