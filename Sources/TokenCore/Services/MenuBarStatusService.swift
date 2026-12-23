@@ -1493,7 +1493,9 @@ public final class MenuBarStatusService: @unchecked Sendable {
     /// A Codex session can stay active without a new quota row. The popover ages the quota by its own
     /// timestamp, so the menu bar has to as well, or the two disagree about one reading.
     private func agedByReportedQuota(_ snapshot: ProviderSnapshot, now: Date) -> ProviderSnapshot {
-        guard let reportedAt = [snapshot.fiveHour, snapshot.weekly].compactMap({ $0?.observedAt }).max(),
+        // A window that names only its reset time draws no percent, so its age says nothing here.
+        let quotas = [snapshot.fiveHour, snapshot.weekly].compactMap { $0 }.filter { $0.usedPercent != nil }
+        guard let reportedAt = quotas.compactMap(\.observedAt).max(),
               now.timeIntervalSince(reportedAt) > CodexLocalSessionAdapter.sessionStaleThreshold else { return snapshot }
         var aged = snapshot
         aged.isStale = true
