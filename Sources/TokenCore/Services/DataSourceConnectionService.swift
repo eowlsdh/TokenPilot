@@ -242,6 +242,12 @@ public final class DataSourceConnectionService: @unchecked Sendable {
         let fileCandidate = bestFileCandidate(provider: provider, configuredPath: configured, candidates: candidates, relevantKinds: relevantKinds)
         let now = Date()
 
+        // The candidates are the default and configured paths. A folder the user granted is not one of
+        // them, so in the sandbox they stay unreadable while the adapter reads the granted folder.
+        if snapshotHasUsableData(snapshot) || canReadGrantedSource(provider: provider, settings: settings) {
+            return readableSource(provider: provider, configured: configured, candidates: candidates, snapshot: snapshot, now: now)
+        }
+
         guard let fileCandidate, !fileCandidate.path.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             return ProviderDataSource(
                 provider: provider,
@@ -278,6 +284,24 @@ public final class DataSourceConnectionService: @unchecked Sendable {
             )
         }
 
+        return readableSource(provider: provider, configured: configured, candidates: candidates, snapshot: snapshot, now: now)
+    }
+
+    /// True when the user picked a source for this provider in the Inspector and it can be read now.
+    private func canReadGrantedSource(provider: Provider, settings: AppSettings) -> Bool {
+        let resolution = ProviderSourceAccess.resolve(provider: provider, settings: settings, defaults: [])
+        defer { resolution.release() }
+        return resolution.roots.contains { fileManager.isReadableFile(atPath: $0.path) }
+    }
+
+    /// What the adapter made of a source it could open.
+    private func readableSource(
+        provider: Provider,
+        configured: String?,
+        candidates: [ProviderPathCandidate],
+        snapshot: ProviderSnapshot,
+        now: Date
+    ) -> ProviderDataSource {
         let message = snapshot.statusMessage ?? "Connected"
         let lowered = message.lowercased()
         let status: ProviderDataSourceStatus
