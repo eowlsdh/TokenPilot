@@ -1492,18 +1492,16 @@ public final class MenuBarStatusService: @unchecked Sendable {
 
     /// A Codex session can stay active without a new quota row. The popover ages the quota by its own
     /// timestamp, so the menu bar has to as well, or the two disagree about one reading.
-    private func agedByReportedQuota(_ snapshot: ProviderSnapshot, now: Date) -> ProviderSnapshot {
-        // A window that names only its reset time draws no percent, so its age says nothing here.
-        let quotas = [snapshot.fiveHour, snapshot.weekly].compactMap { $0 }.filter { $0.usedPercent != nil }
-        guard let reportedAt = quotas.compactMap(\.observedAt).max(),
+    /// Each window is judged alone: the usage lookup can renew one and leave the other from an old log row.
+    private func aged(_ snapshot: ProviderSnapshot, by window: LimitWindow, now: Date) -> ProviderSnapshot {
+        guard let reportedAt = window.observedAt,
               now.timeIntervalSince(reportedAt) > CodexLocalSessionAdapter.sessionStaleThreshold else { return snapshot }
         var aged = snapshot
         aged.isStale = true
         return aged
     }
 
-    private func candidates(for original: ProviderSnapshot, now: Date) -> [Candidate] {
-        let snapshot = agedByReportedQuota(original, now: now)
+    private func candidates(for snapshot: ProviderSnapshot, now: Date) -> [Candidate] {
         guard snapshot.dataSource != .mock else { return [] }
         if snapshot.provider == .xai {
             return []
@@ -1548,8 +1546,8 @@ public final class MenuBarStatusService: @unchecked Sendable {
             _ = balance
         }
 
-        appendPercentCandidate(snapshot: snapshot, window: snapshot.fiveHour, defaultDurationMinutes: 300, defaultWindowID: "five-hour", into: &candidates)
-        appendPercentCandidate(snapshot: snapshot, window: snapshot.weekly, defaultDurationMinutes: 10_080, defaultWindowID: "seven-day", into: &candidates)
+        appendPercentCandidate(snapshot: snapshot, window: snapshot.fiveHour, defaultDurationMinutes: 300, defaultWindowID: "five-hour", now: now, into: &candidates)
+        appendPercentCandidate(snapshot: snapshot, window: snapshot.weekly, defaultDurationMinutes: 10_080, defaultWindowID: "seven-day", now: now, into: &candidates)
         appendBridgeContextCandidate(snapshot: snapshot, into: &candidates)
 
         if candidates.isEmpty {
@@ -1579,8 +1577,9 @@ public final class MenuBarStatusService: @unchecked Sendable {
         return candidates
     }
 
-    private func appendPercentCandidate(snapshot: ProviderSnapshot, window: LimitWindow?, defaultDurationMinutes: Int, defaultWindowID: String, into candidates: inout [Candidate]) {
+    private func appendPercentCandidate(snapshot original: ProviderSnapshot, window: LimitWindow?, defaultDurationMinutes: Int, defaultWindowID: String, now: Date, into candidates: inout [Candidate]) {
         guard let window, let used = window.usedPercent else { return }
+        let snapshot = aged(original, by: window, now: now)
         guard let classification = percentClassification(for: snapshot) else { return }
         let remaining = min(max(100 - used, 0), 100)
         candidates.append(Candidate(

@@ -396,6 +396,37 @@ final class IngestionEngineV2Tests: XCTestCase {
         let menuBar = MenuBarStatusService()
         XCTAssertTrue(menuBar.title(snapshots: [result.snapshot], settings: settings, modeLabel: "LIVE", now: now).contains("STALE"))
         XCTAssertFalse(menuBar.title(snapshots: [result.snapshot], settings: settings, modeLabel: "LIVE", now: quotaAt).contains("STALE"))
+
+        // The default layout draws the bare percent for every provider and speaks its age.
+        settings.menuBarMetricProviders = [.codex]
+        let spoken = try XCTUnwrap(menuBar.providerMetricsSegments(snapshots: [result.snapshot], settings: settings, now: now).first)
+        XCTAssertTrue(spoken.accessibilityLabel.contains(TokenPilotLocalizer.localized("Stale", language: .en)), spoken.accessibilityLabel)
+    }
+
+    /// The opt-in usage lookup can answer for one window only. The other keeps its old log row, and that
+    /// row's age must not reach the value that was just fetched.
+    func testAFreshCodexWindowIsNotCalledStaleBecauseTheOtherOneIs() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+        let old = now.addingTimeInterval(-20 * 60)
+        let fetched = LimitWindow(kind: .fiveHour, usedPercent: 30, providerWindowID: "codex-oauth-experimental")
+        let logged = LimitWindow(kind: .weekly, usedPercent: 41, providerWindowID: "rate-limit", observedAt: old)
+        var settings = AppSettings(showMockDataWhenDisconnected: false)
+        settings.localization.language = .en
+        settings.menuBarDisplayStyle = .compact
+        settings.menuBarDisplayTarget = .codex
+        func title(_ fiveHour: LimitWindow?) -> String {
+            let snapshot = ProviderSnapshot(provider: .codex, updatedAt: now, fiveHour: fiveHour, weekly: logged, dataSource: .localLog, isExperimental: true)
+            return MenuBarStatusService().title(snapshots: [snapshot], settings: settings, modeLabel: "LIVE", now: now)
+        }
+
+        XCTAssertTrue(title(fetched).contains("70%"), title(fetched))
+        XCTAssertFalse(title(fetched).contains("STALE"), title(fetched))
+        XCTAssertTrue(title(nil).contains("STALE"), title(nil))
+
+        // A row with a reset time and no percent draws nothing, so it cannot age today's activity.
+        let resetOnly = LimitWindow(kind: .weekly, resetAt: now.addingTimeInterval(3_600), providerWindowID: "rate-limit", observedAt: old)
+        let active = ProviderSnapshot(provider: .codex, updatedAt: now, weekly: resetOnly, todayTokens: 400, dataSource: .localLog, isExperimental: true)
+        XCTAssertFalse(MenuBarStatusService().title(snapshots: [active], settings: settings, modeLabel: "LIVE", now: now).contains("STALE"))
     }
 
     /// Token counts alone are activity, and a hand-typed window is not something Codex reported.
