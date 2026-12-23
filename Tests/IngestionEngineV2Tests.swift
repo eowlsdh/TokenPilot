@@ -388,6 +388,14 @@ final class IngestionEngineV2Tests: XCTestCase {
             XCTAssertEqual(observation.observedAt, quotaAt)
             XCTAssertEqual(CapacityAssessmentService().assess(observation, now: now).freshness, .stale)
         }
+
+        // The menu bar reads the snapshot, and has to call the same reading old.
+        var settings = AppSettings(showMockDataWhenDisconnected: false)
+        settings.localization.language = .en
+        settings.menuBarDisplayTarget = .codex
+        let menuBar = MenuBarStatusService()
+        XCTAssertTrue(menuBar.title(snapshots: [result.snapshot], settings: settings, modeLabel: "LIVE", now: now).contains("STALE"))
+        XCTAssertFalse(menuBar.title(snapshots: [result.snapshot], settings: settings, modeLabel: "LIVE", now: quotaAt).contains("STALE"))
     }
 
     /// Token counts alone are activity, and a hand-typed window is not something Codex reported.

@@ -828,11 +828,23 @@ public final class GeminiTelemetryAdapter: ProviderAdapter, Sendable {
         let path = settings.geminiTelemetryLogPath.trimmingCharacters(in: .whitespacesAndNewlines)
         let configuredURL = overrideLogURL ?? (path.isEmpty ? nil : URL(fileURLWithPath: resolvePath(path)))
         let bookmarkData = overrideLogURL == nil ? settings.geminiTelemetrySourceBookmarkData : nil
+        // The folder picked in the Inspector adds a location. A file chosen in the advanced window has
+        // its own bookmark and keeps working beside it.
+        let grant = overrideLogURL == nil
+            ? ProviderSourceAccess.resolve(provider: .gemini, settings: settings, defaults: [])
+            : nil
+        defer { grant?.release() }
+        let grantedURLs = grant?.roots ?? []
+        // Beside a granted folder, a default file that cannot be opened is the sandbox at work. Trying it
+        // anyway reported "could not be read" about a folder that had opened.
+        func isWorthOpening(_ url: URL) -> Bool {
+            grantedURLs.isEmpty || FileManager.default.isReadableFile(atPath: url.path)
+        }
         let configuredExists = configuredURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
         let scopedAccess: TokenPilotSecurityScopedResourceAccess?
         var inputURLs: [URL] = []
 
-        if let configuredURL, configuredExists || bookmarkData != nil {
+        if let configuredURL, bookmarkData != nil || (configuredExists && isWorthOpening(configuredURL)) {
             let access = TokenPilotSecurityScopedBookmarks.resolveIfAvailable(
                 bookmarkData: bookmarkData,
                 fallbackURL: configuredURL
@@ -844,7 +856,7 @@ public final class GeminiTelemetryAdapter: ProviderAdapter, Sendable {
         }
 
         let fallbackInputURLs = overrideLogURL == nil && bookmarkData == nil
-            ? fallbackLogURLsExcludingConfigured(configuredURL)
+            ? fallbackLogURLsExcludingConfigured(configuredURL).filter(isWorthOpening)
             : []
         let usesFallbackImmediately = shouldUseFallbackLogURLs(configuredPath: path, configuredExists: configuredExists)
         if overrideLogURL == nil,
@@ -856,13 +868,6 @@ public final class GeminiTelemetryAdapter: ProviderAdapter, Sendable {
         if overrideLogURL == nil, bookmarkData == nil, usesFallbackImmediately {
             inputURLs.append(contentsOf: fallbackInputURLs)
         }
-        // The folder picked in the Inspector adds a location. A file chosen in the advanced window has
-        // its own bookmark and keeps working beside it.
-        let grant = overrideLogURL == nil
-            ? ProviderSourceAccess.resolve(provider: .gemini, settings: settings, defaults: [])
-            : nil
-        defer { grant?.release() }
-        let grantedURLs = grant?.roots ?? []
         inputURLs.append(contentsOf: grantedURLs)
         inputURLs = deduplicateURLs(inputURLs)
 

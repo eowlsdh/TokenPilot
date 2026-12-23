@@ -1300,7 +1300,7 @@ public final class MenuBarStatusService: @unchecked Sendable {
         xaiOAuthResult: XAIRefreshResult? = nil
     ) -> [Candidate] {
         var result = presentationSnapshots(from: snapshots, settings: settings)
-            .flatMap { candidates(for: $0) }
+            .flatMap { candidates(for: $0, now: now) }
         if let oauthSnapshot = oauthSnapshot(from: xaiOAuthResult) {
             result.removeAll { $0.snapshot.provider == .xai }
             if let manual = grokWeeklyManualCandidate(settings: settings, now: now) {
@@ -1320,7 +1320,7 @@ public final class MenuBarStatusService: @unchecked Sendable {
         if let oauthSnapshot = oauthSnapshot(from: xaiOAuthResult) {
             let nonXAI = presentationSnapshots(from: snapshots, settings: settings)
                 .filter { $0.provider != .xai }
-                .flatMap { candidates(for: $0) }
+                .flatMap { candidates(for: $0, now: now) }
             if let manual = grokWeeklyManualCandidate(settings: settings, now: now) {
                 return nonXAI + [manual]
             }
@@ -1350,7 +1350,7 @@ public final class MenuBarStatusService: @unchecked Sendable {
                 }
                 continue
             }
-            result.append(contentsOf: candidates(for: snapshot))
+            result.append(contentsOf: candidates(for: snapshot, now: now))
         }
         return result
     }
@@ -1490,7 +1490,18 @@ public final class MenuBarStatusService: @unchecked Sendable {
             candidate.snapshot.statusMessage?.contains("OpenCode Bar") == true
     }
 
-    private func candidates(for snapshot: ProviderSnapshot) -> [Candidate] {
+    /// A Codex session can stay active without a new quota row. The popover ages the quota by its own
+    /// timestamp, so the menu bar has to as well, or the two disagree about one reading.
+    private func agedByReportedQuota(_ snapshot: ProviderSnapshot, now: Date) -> ProviderSnapshot {
+        guard let reportedAt = [snapshot.fiveHour, snapshot.weekly].compactMap({ $0?.observedAt }).max(),
+              now.timeIntervalSince(reportedAt) > CodexLocalSessionAdapter.sessionStaleThreshold else { return snapshot }
+        var aged = snapshot
+        aged.isStale = true
+        return aged
+    }
+
+    private func candidates(for original: ProviderSnapshot, now: Date) -> [Candidate] {
+        let snapshot = agedByReportedQuota(original, now: now)
         guard snapshot.dataSource != .mock else { return [] }
         if snapshot.provider == .xai {
             return []

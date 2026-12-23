@@ -466,21 +466,39 @@ final class ProviderSourceAccessTests: XCTestCase {
         settings.monitoredProviders.customPaths[.gemini] = picked.path
         settings.monitoredProviders.customBookmarks[.gemini] = try TokenPilotSecurityScopedBookmarks.makeReadOnlyBookmarkData(for: picked)
 
-        let empty = await GeminiTelemetryAdapter(homeDirectory: home).snapshot(settings: settings)
-        XCTAssertEqual(empty.statusMessage, "Antigravity statusline or Gemini telemetry not found", "the wrong folder must not read as connected")
+        // The bridge's own file is there and closed, as it is in the sandbox.
+        let bridge = home.appendingPathComponent("Library/Application Support/TokenPilot", isDirectory: true)
+        let legacy = home.appendingPathComponent("telemetry.log")
+        try FileManager.default.createDirectory(at: bridge, withIntermediateDirectories: true)
+        for closed in [bridge.appendingPathComponent("antigravity-statusline.json"), legacy] {
+            try Data("{}".utf8).write(to: closed)
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: closed.path)
+        }
+        let adapter = GeminiTelemetryAdapter(logURLs: [legacy], homeDirectory: home)
 
-        let statusline = """
-        {"product":"antigravity-cli","model":{"id":"gemini-3-pro"},"context_window":{"current_usage":{"input_tokens":500,"output_tokens":100}}}
-        """
-        try Data(statusline.utf8).write(to: picked.appendingPathComponent("antigravity-statusline.json"))
-        // A folder like `~/.gemini` also holds sign-in files. Only the two known usage files are opened.
-        try Data(statusline.utf8).write(to: picked.appendingPathComponent("oauth_creds.json"))
-        try Data(statusline.utf8).write(to: picked.appendingPathComponent("settings.json"))
+        // A folder like `~/.gemini` also holds sign-in files. Only the two known usage files are opened,
+        // so these counts would show if one of the others were.
+        for (name, tokens) in [("oauth_creds.json", 9_000), ("settings.json", 70_000)] {
+            try Data(statusline(tokens: tokens).utf8).write(to: picked.appendingPathComponent(name))
+        }
+        let wrongFolder = await adapter.snapshot(settings: settings)
+        XCTAssertEqual(wrongFolder.statusMessage, "Antigravity statusline or Gemini telemetry not found", "the wrong folder must not read as connected")
+        XCTAssertEqual(wrongFolder.todayTokens, 0)
 
-        let snapshot = await GeminiTelemetryAdapter(homeDirectory: home).snapshot(settings: settings)
+        let file = picked.appendingPathComponent("antigravity-statusline.json")
+        try Data("{}".utf8).write(to: file)
+        let waiting = await adapter.snapshot(settings: settings)
+        XCTAssertEqual(waiting.statusMessage, "Statusline connected · waiting for the first session")
+
+        try Data(statusline(tokens: 600).utf8).write(to: file)
+        let snapshot = await adapter.snapshot(settings: settings)
         XCTAssertEqual(snapshot.statusMessage, "Connected")
         XCTAssertEqual(snapshot.todayTokens, 600)
         XCTAssertEqual(snapshot.events.count, 1)
+    }
+
+    private func statusline(tokens: Int) -> String {
+        "{\"product\":\"antigravity-cli\",\"model\":{\"id\":\"gemini-3-pro\"},\"context_window\":{\"current_usage\":{\"input_tokens\":\(tokens),\"output_tokens\":0}}}"
     }
 
     /// In the sandbox the default path exists and cannot be opened. That said "no permission" above
