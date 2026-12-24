@@ -86,7 +86,7 @@ submit.
       — app-sandbox, user-selected read-only, and network client all present in the signed bundle.
 - [x] `make build-strict` and `make test` exit 0; `gitleaks` clean on history, worktree, and staged
       diff.
-- [x] Bundle metadata: version 1.1.0 (2), `LSMinimumSystemVersion` 15.0, `LSUIElement`,
+- [x] Bundle metadata: version 1.1.1 (3), `LSMinimumSystemVersion` 15.0, `LSUIElement`,
       `com.tokenpilot.macos`, privacy manifest, icon, and string catalog all present.
 - [ ] The build you submit is signed with the real Team ID.
 - [x] Version and OS floor each have exactly one source (`project.yml`); tests pin that `build.sh`
@@ -99,8 +99,9 @@ submit.
 
 - [ ] **Screenshots.** Five shots specified in `docs/app-store-listing.md`. The popover has to be
       opened by hand and screen capture needs permission this environment does not have.
-- [ ] **Grant one folder in the sandboxed build** (Inspector → Providers → "Choose folder…") and confirm
-      the provider's values appear on the board. Needs the open panel, and has not been confirmed yet.
+- [x] **Grant one folder in the sandboxed build** (Inspector → Providers → "Choose folder…") and confirm
+      the provider's values appear. Confirmed on 2026-12-24 with made-up data on the Mac used for
+      development; not on macOS 15, and not with a real account.
 - [ ] **Decide whether the Claude connect command ships in the App Store build.** The path was run end to end
       in a sandboxed build on 2026-12-24 with made-up values. Whether review accepts a command that the user
       pastes into Terminal (guidelines 2.4.5 and 2.5.2) is Apple's call.
