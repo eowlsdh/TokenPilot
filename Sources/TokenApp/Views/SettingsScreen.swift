@@ -1759,9 +1759,9 @@ struct SettingsScreen: View {
                     detail: model.sourceDetailText(.claude),
                     explanation: model.t("Install the statusline bridge to read 5-hour and weekly limits. Your existing status line is preserved."),
                     primaryAction: model.t("Check Connection"),
-                    copyText: claudeStatuslineSnippet,
+                    copyText: model.isSandboxedRuntime ? model.claudeConnectCommand : claudeStatuslineSnippet,
                     onPrimary: { Task { await model.checkConnection(.claude) } },
-                    onCopy: { model.copyToClipboard(claudeStatuslineSnippet) }
+                    onCopy: { model.copyClaudeSetup(script: claudeStatuslineSnippet) }
                 )
                 GuideCard(
                     title: model.t("Command Code"),

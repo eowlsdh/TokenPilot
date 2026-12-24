@@ -26,6 +26,14 @@ with zero, one, or several folders granted — each assistant is optional.
 | Grok | `~/.grok/sessions` |
 | JetBrains AI Assistant | `~/Library/Application Support/JetBrains` |
 
+**Claude Code limits (optional).** Claude Code reports its 5-hour and weekly limits only to its status
+line command. Inspector → Providers → Claude Code has a "Copy connect command" button: the user pastes the
+command into Terminal, and their own shell backs up Claude Code's settings and adds this app's executable
+to the status line. The app never opens or changes those settings itself, installs no script, and downloads
+nothing. Claude Code then runs our executable with the `capture` argument; it reads the JSON on stdin and
+saves the limits, token counts, model name, and cost inside the app's container. "Copy disconnect command"
+undoes it.
+
 **To see the app do something without installing an assistant:** click the menu bar item, then
 **Settings** at the bottom right of the popover → **Privacy** → turn on "Preview sample data when no
 source is connected". The popover fills with example values and shows a MOCK label.
@@ -93,6 +101,9 @@ submit.
       opened by hand and screen capture needs permission this environment does not have.
 - [ ] **Grant one folder in the sandboxed build** (Inspector → Providers → "Choose folder…") and confirm
       the provider's values appear on the board. Needs the open panel, and has not been confirmed yet.
+- [ ] **Decide whether the Claude connect command ships in the App Store build.** The path was run end to end
+      in a sandboxed build on 2026-12-24 with made-up values. Whether review accepts a command that the user
+      pastes into Terminal (guidelines 2.4.5 and 2.5.2) is Apple's call.
 - [ ] **Decide whether the optional usage lookups ship in the App Store build.** They use another
       tool's saved sign-in token, which a reviewer may question. Apart from Grok weekly, how they
       behave in the sandbox has not been checked. If they are removed, delete their paragraph above

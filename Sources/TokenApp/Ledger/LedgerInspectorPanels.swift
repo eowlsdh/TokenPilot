@@ -87,6 +87,9 @@ private struct LedgerProviderSetupRow: View {
             if enabled, needsKey {
                 key.padding(.leading, Self.textInset)
             }
+            if enabled, provider == .claude {
+                claudeLimits.padding(.leading, Self.textInset)
+            }
         }
         .padding(.vertical, enabled ? 9 : 7)
         // Every row has the same "Check connection"; the group says whose it is.
@@ -109,6 +112,23 @@ private struct LedgerProviderSetupRow: View {
         } else {
             LedgerTextLink(title: LedgerL10n.text("providers.chooseFolder", language)) {
                 model.chooseProviderSourceFolder(provider)
+            }
+        }
+    }
+
+    /// Claude Code gives its limits to its status line and nowhere else, so this row has a step of its own.
+    private var claudeLimits: some View {
+        let connection = model.claudeLimitConnection
+        return HStack(alignment: .firstTextBaseline, spacing: 16) {
+            Text(LedgerL10n.text(connection == .connected ? "connect.connected" : connection == .waiting ? "connect.waiting" : "connect.hint", language))
+                .font(LedgerType.label(11, .regular))
+                .foregroundStyle(LedgerPalette.textMuted(scheme))
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if connection == .notConnected {
+                LedgerButton(title: LedgerL10n.text("connect.copy", language)) { model.copyClaudeConnectCommand() }
+            } else if !model.usesClaudeBridgeScript {
+                LedgerTextLink(title: LedgerL10n.text("connect.undo", language)) { model.copyClaudeDisconnectCommand() }
             }
         }
     }

@@ -38,6 +38,7 @@ TokenPilot/
 | 고급 창 디자인 토큰 | `Sources/TokenApp/DesignSystem/TokenPilotDesign.swift` | palette, spacing, glass, status colors |
 | 도메인 모델 | `Sources/TokenCore/Models/TokenPilotModels.swift` | provider, event, snapshot, settings |
 | provider 파싱 | `Sources/TokenCore/Services/DataSourceAdapters.swift` | Claude/Codex/Gemini ingestion hotspot |
+| Claude 한도 연결 | `Sources/TokenCore/Services/ClaudeLimitCommand.swift`, `ClaudeLimitCapture.swift` | 사용자가 터미널에 붙여넣는 연결·해제 명령과, 상태줄 JSON에서 허용한 값만 저장하는 `capture`. 앱은 Claude Code 설정을 열지 않는다 |
 | 서비스 조립 | `Sources/TokenCore/Services/TokenPilotServices.swift` | settings, mock data, usage store, keychain |
 | 경로/권한 | `Sources/TokenCore/Services/DefaultPathResolver.swift`, `SecurityScopedBookmarks.swift` | local source detection and scoped access |
 | 메뉴바 문구 | `Sources/TokenCore/Services/MenuBarStatusService.swift` | compact status, risk level, accessibility |

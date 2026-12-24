@@ -75,6 +75,7 @@
 		71EF01D84EC258C83F82E44A /* TokenPilotRelativeTimestamp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65E88F5E223DC79C030158CC /* TokenPilotRelativeTimestamp.swift */; };
 		73BC7EC05DA3779CAF762F2E /* RequestHistoryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 044DD90827BC343966DC6132 /* RequestHistoryService.swift */; };
 		75A9B33EC6BE215468C025DC /* TokenPilot.icns in Resources */ = {isa = PBXBuildFile; fileRef = F417840E7E6C1164FF7B7487 /* TokenPilot.icns */; };
+		7DFECD5B2724E1037DE8C387 /* ClaudeLimitCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFD3364DFD9743D8F483FC9C /* ClaudeLimitCapture.swift */; };
 		7EF5DB9E4D8DE59641E1C29D /* SecurityScopedBookmarks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F485074C073DA1833A23027 /* SecurityScopedBookmarks.swift */; };
 		7FC830422B65857BF50117CF /* SmartPilotRecommendationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF5B08F89A2EE34C496C9F7C /* SmartPilotRecommendationService.swift */; };
 		8106B700D5A638BC92BDA283 /* TokenCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E4EED30F2F00F8FF408170B3 /* TokenCore.framework */; };
@@ -132,6 +133,7 @@
 		F59944DA532F8602E5DA6A59 /* KiroUsageLimitsAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD3DA404FED04A696DED2806 /* KiroUsageLimitsAdapter.swift */; };
 		F71851BC890F55E24D2624C8 /* ProviderCacheEfficiencyService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 724C1A61B414D5167A36B5EA /* ProviderCacheEfficiencyService.swift */; };
 		F8EC41E471E43AB51251B1EA /* BudgetHistoryService.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6AB829304E758493E32E82E /* BudgetHistoryService.swift */; };
+		FBBC1B670CD99FB829A2C3ED /* ClaudeLimitCommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F343428A1436E1C50B7A1CA /* ClaudeLimitCommand.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -169,6 +171,7 @@
 		0A4C72763B1C3C05AF1B5171 /* FloatingHUDView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloatingHUDView.swift; sourceTree = "<group>"; };
 		0D9BF8AEB4219BBD6B6CFF6B /* HistoryScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryScreen.swift; sourceTree = "<group>"; };
 		0DD40933E2EA8DCB74662733 /* GrokOAuthWeeklyUsageAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GrokOAuthWeeklyUsageAdapter.swift; sourceTree = "<group>"; };
+		0F343428A1436E1C50B7A1CA /* ClaudeLimitCommand.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeLimitCommand.swift; sourceTree = "<group>"; };
 		0F8776E09331508FD8D157ED /* CapacityAlertReconciler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacityAlertReconciler.swift; sourceTree = "<group>"; };
 		10E0AE18928604BEA0CEB15D /* CommandCodeAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandCodeAdapter.swift; sourceTree = "<group>"; };
 		165CFC5DEE6A0B03E4E6F62C /* WakeRefreshGate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WakeRefreshGate.swift; sourceTree = "<group>"; };
@@ -256,6 +259,7 @@
 		B9F3DFF57EA7869285E764AB /* CacheTrendService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CacheTrendService.swift; sourceTree = "<group>"; };
 		BD3DA404FED04A696DED2806 /* KiroUsageLimitsAdapter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KiroUsageLimitsAdapter.swift; sourceTree = "<group>"; };
 		BF5B08F89A2EE34C496C9F7C /* SmartPilotRecommendationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartPilotRecommendationService.swift; sourceTree = "<group>"; };
+		BFD3364DFD9743D8F483FC9C /* ClaudeLimitCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeLimitCapture.swift; sourceTree = "<group>"; };
 		C01AF648B74087EA2A13B3BE /* TokenPilotMark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = TokenPilotMark.png; sourceTree = "<group>"; };
 		C0A0828BDA679ABB71EFC367 /* LaunchAtLoginService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchAtLoginService.swift; sourceTree = "<group>"; };
 		C171CC676037A7493F4CB110 /* ProviderMark-gemini.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ProviderMark-gemini.png"; sourceTree = "<group>"; };
@@ -494,6 +498,8 @@
 				AB1DCCFE3239237F51E4359C /* CapacityPaceService.swift */,
 				9645CFACAD9F32CFAF4615F8 /* CapacityPresentationMapper.swift */,
 				27A930F156505F53250858C9 /* CapacityRiskThresholds.swift */,
+				BFD3364DFD9743D8F483FC9C /* ClaudeLimitCapture.swift */,
+				0F343428A1436E1C50B7A1CA /* ClaudeLimitCommand.swift */,
 				4D0C41F4153A5CD00C2A9F7E /* CLIExecutableResolver.swift */,
 				FB86179B6D8CA411AF99F74B /* CodexIncrementalSessionReader.swift */,
 				AC7A087E3AFC24BF561B671B /* CodexStatusParser.swift */,
@@ -692,6 +698,8 @@
 				42D0E68728803E336ADF7DFC /* CapacityPaceService.swift in Sources */,
 				183A0CA98BE8D4DA446797D2 /* CapacityPresentationMapper.swift in Sources */,
 				2C7C80A236DFE4DE6C0DE18D /* CapacityRiskThresholds.swift in Sources */,
+				7DFECD5B2724E1037DE8C387 /* ClaudeLimitCapture.swift in Sources */,
+				FBBC1B670CD99FB829A2C3ED /* ClaudeLimitCommand.swift in Sources */,
 				D751E885CC714F90931AFF93 /* CodexIncrementalSessionReader.swift in Sources */,
 				4B1738998CA4BFC1D592F863 /* CodexStatusParser.swift in Sources */,
 				ED728F1C925713865F7FDA5B /* CommandCodeAdapter.swift in Sources */,

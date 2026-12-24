@@ -483,14 +483,16 @@ struct ClaudeJSONLLine: Sendable {
 public final class ClaudeStatuslineAdapter: ProviderAdapter, Sendable {
     public let provider: Provider = .claude
     private let overrideFileURL: URL?
+    private let connectedFileURL: URL
     private let fallbackProjectRoots: [URL]?
     private let staleThreshold: TimeInterval
     private let makeUsageProbe: (@Sendable () -> ClaudeOAuthUsageProbe)?
     /// Session files are read once and then only for what was appended — see `IncrementalJSONLReader`.
     private let jsonlReader = IncrementalJSONLReader<ClaudeJSONLLine>(requiredFragment: "\"usage\"")
 
-    public init(fileURL: URL? = nil, fallbackProjectRoots: [URL]? = nil, staleThreshold: TimeInterval = 300, makeUsageProbe: (@Sendable () -> ClaudeOAuthUsageProbe)? = nil) {
+    public init(fileURL: URL? = nil, connectedFileURL: URL = ClaudeLimitCapture.defaultFileURL, fallbackProjectRoots: [URL]? = nil, staleThreshold: TimeInterval = 300, makeUsageProbe: (@Sendable () -> ClaudeOAuthUsageProbe)? = nil) {
         self.overrideFileURL = fileURL
+        self.connectedFileURL = connectedFileURL
         self.fallbackProjectRoots = fallbackProjectRoots
         self.staleThreshold = staleThreshold
         self.makeUsageProbe = makeUsageProbe
@@ -503,6 +505,18 @@ public final class ClaudeStatuslineAdapter: ProviderAdapter, Sendable {
 
         let fileURL = overrideFileURL ?? URL(fileURLWithPath: expandTilde(settings.claudeStatusFilePath))
         let bookmarkData = overrideFileURL == nil ? settings.claudeStatusFileBookmarkData : nil
+        // The configured source can be the projects folder ("Check all" settles on it), which has activity but
+        // no limits. A connected status line is still read then, and the folder supplies the activity.
+        if overrideFileURL == nil, FileManager.default.fileExists(atPath: connectedFileURL.path) {
+            let source = TokenPilotSecurityScopedBookmarks.resolveIfAvailable(bookmarkData: bookmarkData, fallbackURL: fileURL)
+            defer { source.stop() }
+            if isDirectory(source.url) {
+                return SnapshotFusionService.fuseClaude(
+                    statusline: parseStatuslineFile(connectedFileURL, bookmarkData: nil),
+                    localJSONL: parseLocalJSONLFallback(roots: [source.url])
+                )
+            }
+        }
         if FileManager.default.fileExists(atPath: fileURL.path) || bookmarkData != nil {
             if isDirectory(fileURL) {
                 if let fallback = parseLocalJSONLFallback(roots: [fileURL]) {
@@ -584,8 +598,8 @@ public final class ClaudeStatuslineAdapter: ProviderAdapter, Sendable {
             let isStale = Date().timeIntervalSince(modDate) > staleThreshold
 
             let rateLimits = dictionary(json["rate_limits"])
-            let fiveHour = parseWindow(from: firstDictionary(in: rateLimits, keys: ["five_hour", "fiveHour", "5h", "primary"]), kind: .fiveHour, stale: isStale)
-            let weekly = parseWindow(from: firstDictionary(in: rateLimits, keys: ["seven_day", "weekly", "week", "7d", "secondary"]), kind: .weekly, stale: isStale)
+            let fiveHour = parseWindow(from: firstDictionary(in: rateLimits, keys: ["five_hour", "fiveHour", "5h", "primary"]), kind: .fiveHour, stale: isStale, observedAt: modDate)
+            let weekly = parseWindow(from: firstDictionary(in: rateLimits, keys: ["seven_day", "weekly", "week", "7d", "secondary"]), kind: .weekly, stale: isStale, observedAt: modDate)
 
             let contextWindow = dictionary(json["context_window"])
             let contextWindowUsedPercent = intValue(contextWindow?["used_percentage"] ?? contextWindow?["used_percent"] ?? contextWindow?["usage_percent"])
@@ -773,7 +787,9 @@ public final class ClaudeStatuslineAdapter: ProviderAdapter, Sendable {
         return keys
     }
 
-    private func parseWindow(from dict: [String: Any]?, kind: LimitWindowKind, stale: Bool, now: Date = Date()) -> LimitWindow? {
+    /// `observedAt` keeps the limit's own age: Claude Code logs activity without its status line too (the IDE
+    /// extension, `claude -p`), and newer activity must not make an old limit look new.
+    private func parseWindow(from dict: [String: Any]?, kind: LimitWindowKind, stale: Bool, observedAt: Date, now: Date = Date()) -> LimitWindow? {
         guard let dict else { return nil }
         let used = intValue(dict["used_percentage"] ?? dict["used_percent"] ?? dict["percent"] ?? dict["usage_percent"] ?? dict["usedPercent"])
         let resetAt = dateValue(dict["resets_at"] ?? dict["reset_at"] ?? dict["resetAt"] ?? dict["resetsAt"] ?? dict["reset_at_time"] ?? dict["resetAtTime"])
@@ -783,7 +799,7 @@ public final class ClaudeStatuslineAdapter: ProviderAdapter, Sendable {
         // The Codex parsers already drop these.
         if let resetAt, resetAt <= now { return nil }
         guard used != nil || resetAt != nil else { return nil }
-        return LimitWindow(kind: kind, usedPercent: used, resetAt: resetAt, confidence: stale ? .medium : .high)
+        return LimitWindow(kind: kind, usedPercent: used, resetAt: resetAt, confidence: stale ? .medium : .high, observedAt: observedAt)
     }
 
     private func defaultClaudeProjectRoots() -> [URL] {

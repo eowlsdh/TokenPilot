@@ -7,6 +7,7 @@ External notifications are optional and off by default.
 ## Data TokenPilot May Process Locally
 
 - AI tool usage metadata such as token counts, request counts, limit window percentages, reset hints, timestamps, and model labels.
+- After you run the connect command for Claude Code: the 5-hour and weekly limits, token counts, model name, and session cost from the status line JSON Claude Code passes to TokenPilot. Working folders, transcript paths, session IDs, and every other field in that JSON are dropped before anything is saved.
 - User-selected local file or folder paths for supported metadata sources.
 - Security-scoped bookmark data for user-selected Claude, Antigravity, or exact Gemini metadata files, so the app can attempt to read those sources again after relaunch.
 - App preferences such as enabled providers, language, alert thresholds, and display settings.

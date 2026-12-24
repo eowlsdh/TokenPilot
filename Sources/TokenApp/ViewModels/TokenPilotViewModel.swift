@@ -2306,6 +2306,58 @@ final class TokenPilotViewModel: ObservableObject {
         return StatuslineBridgeInstaller().status(for: target)
     }
 
+    /// The direct build can also install a bridge script, which its own card reinstalls. The commands below
+    /// would only wrap it, so they are not offered then.
+    var usesClaudeBridgeScript: Bool {
+#if DEBUG
+        guard !debugFixtureMode else { return false }
+#endif
+        return [.installed, .installedChained].contains(statuslineBridgeStatus(for: .claude))
+    }
+
+    var claudeLimitConnection: ClaudeLimitConnection {
+        let connection = ClaudeLimitConnection(snapshot: snapshots.first { $0.provider == .claude })
+        return connection == .notConnected && usesClaudeBridgeScript ? .waiting : connection
+    }
+
+    var claudeConnectCommand: String {
+        ClaudeLimitCommand.connect(executable: Self.executablePath, language: settings.localization.language)
+    }
+
+    func copyClaudeConnectCommand() {
+#if DEBUG
+        guard !blockDebugFixtureExternalAction() else { return }
+#endif
+        // A status file picked by hand would still be read instead of the one this connection fills.
+        if settings.claudeStatusFilePath.lowercased().hasSuffix(".json") {
+            settings.claudeStatusFilePath = AppSettings().claudeStatusFilePath
+            settings.claudeStatusFileBookmarkData = nil
+        }
+        copyToClipboard(claudeConnectCommand)
+        bannerMessage = LedgerL10n.text("connect.copied", settings.localization.language)
+    }
+
+    /// The advanced settings' script writes outside the container, where a sandboxed build cannot read it.
+    func copyClaudeSetup(script: String) {
+        if isSandboxedRuntime {
+            copyClaudeConnectCommand()
+        } else {
+            copyToClipboard(script)
+        }
+    }
+
+    func copyClaudeDisconnectCommand() {
+#if DEBUG
+        guard !blockDebugFixtureExternalAction() else { return }
+#endif
+        copyToClipboard(ClaudeLimitCommand.disconnect(executable: Self.executablePath, language: settings.localization.language))
+        bannerMessage = LedgerL10n.text("connect.copied", settings.localization.language)
+    }
+
+    private static var executablePath: String {
+        Bundle.main.executableURL?.path ?? "/Applications/TokenPilot.app/Contents/MacOS/TokenPilot"
+    }
+
     func installStatuslineBridge(for target: StatuslineBridgeTarget) {
         do {
             let result = try StatuslineBridgeInstaller().install(target: target)

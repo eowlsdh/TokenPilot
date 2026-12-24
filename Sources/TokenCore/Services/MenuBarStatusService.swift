@@ -1490,7 +1490,7 @@ public final class MenuBarStatusService: @unchecked Sendable {
             candidate.snapshot.statusMessage?.contains("OpenCode Bar") == true
     }
 
-    /// A Codex session can stay active without a new quota row. The popover ages the quota by its own
+    /// Codex and Claude Code can stay active without a new quota reading. The popover ages the quota by its own
     /// timestamp, so the menu bar has to as well, or the two disagree about one reading.
     /// Each window is judged alone: the usage lookup can renew one and leave the other from an old log row.
     private func aged(_ snapshot: ProviderSnapshot, by window: LimitWindow, now: Date) -> ProviderSnapshot {

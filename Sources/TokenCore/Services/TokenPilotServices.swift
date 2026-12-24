@@ -1711,7 +1711,7 @@ public final class UsageStore: @unchecked Sendable {
             .map { URL(fileURLWithPath: $0.path, isDirectory: true) }
 
         return [
-            ClaudeStatuslineAdapter(fallbackProjectRoots: claudeProjectRoots.isEmpty ? nil : claudeProjectRoots, makeUsageProbe: { ClaudeOAuthUsageProbe() }),
+            ClaudeStatuslineAdapter(connectedFileURL: pathResolver.claudeStatuslineURL, fallbackProjectRoots: claudeProjectRoots.isEmpty ? nil : claudeProjectRoots, makeUsageProbe: { ClaudeOAuthUsageProbe() }),
             GeminiTelemetryAdapter(logURLs: geminiSourceURLs, homeDirectory: pathResolver.homeDirectory),
             CodexLocalSessionAdapter(sessionRoots: codexSessionRoots.isEmpty ? nil : codexSessionRoots, makeUsageProbe: { CodexOAuthUsageProbe() }),
             DeepSeekBalanceAdapter(),

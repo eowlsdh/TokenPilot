@@ -7,6 +7,11 @@ public final class DefaultPathResolver: Sendable {
 
     public var homeDirectory: URL { currentHomeDirectory }
 
+    /// Where the Claude Code status line's reading is saved.
+    var claudeStatuslineURL: URL {
+        currentHomeDirectory.appendingPathComponent("Library/Application Support/TokenPilot/claude-statusline.json")
+    }
+
     public init() {
         self.environment = ProcessInfo.processInfo.environment
         self.currentHomeDirectory = FileManager.default.homeDirectoryForCurrentUser.standardizedFileURL
