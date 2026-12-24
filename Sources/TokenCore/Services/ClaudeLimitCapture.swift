@@ -19,7 +19,6 @@ public enum ClaudeLimitCapture {
         }
 
         struct Context: Encodable, Equatable {
-            var usedPercentage: Double?
             var currentUsage: Usage
         }
 
@@ -121,15 +120,12 @@ public enum ClaudeLimitCapture {
 
         return Reading(
             model: .init(displayName: text(model?["display_name"])),
-            contextWindow: .init(
-                usedPercentage: number(context?["used_percentage"]),
-                currentUsage: .init(
-                    inputTokens: count(usage?["input_tokens"]),
-                    outputTokens: count(usage?["output_tokens"]),
-                    cacheCreationInputTokens: count(usage?["cache_creation_input_tokens"]),
-                    cacheReadInputTokens: count(usage?["cache_read_input_tokens"])
-                )
-            ),
+            contextWindow: .init(currentUsage: .init(
+                inputTokens: count(usage?["input_tokens"]),
+                outputTokens: count(usage?["output_tokens"]),
+                cacheCreationInputTokens: count(usage?["cache_creation_input_tokens"]),
+                cacheReadInputTokens: count(usage?["cache_read_input_tokens"])
+            )),
             rateLimits: windows.fiveHour == nil && windows.sevenDay == nil ? nil : windows,
             cost: cost.flatMap { $0 >= 0 ? .init(totalCostUsd: $0) : nil }
         )

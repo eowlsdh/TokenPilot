@@ -2,8 +2,8 @@ import Foundation
 
 /// The commands a user pastes into Terminal to connect Claude Code's limits, and to disconnect them.
 ///
-/// The app does not open Claude Code's settings: a sandboxed build cannot, and this way the change is made
-/// by the user's own shell. The status line gets TokenPilot's `capture` in front of whatever it ran before;
+/// Connecting this way, the app does not open Claude Code's settings: a sandboxed build cannot, and the change
+/// is made by the user's own shell. The status line gets TokenPilot's `capture` in front of whatever it ran before;
 /// every other setting stays as it was.
 public enum ClaudeLimitCommand {
     public static func connect(executable: String, language: TokenPilotLanguage) -> String {
@@ -35,9 +35,10 @@ public enum ClaudeLimitCommand {
         return (["/bin/sh", "-c"] + ([script, path] + arguments).map(quoted)).joined(separator: " ")
     }
 
-    /// Backslashes leave the quotes as well: fish, unlike sh, reads them inside single quotes.
+    /// Backslashes leave the quotes as well: fish, unlike sh, reads them inside single quotes. By scalar, as
+    /// the shell does, because a quote with a combining accent is a `Character` of its own.
     private static func quoted(_ text: String) -> String {
-        "'" + text.map { $0 == "'" || $0 == "\\" ? "'\\\($0)'" : String($0) }.joined() + "'"
+        "'" + text.unicodeScalars.map { $0 == "'" || $0 == "\\" ? "'\\\($0)'" : String($0) }.joined() + "'"
     }
 
     /// Lines are joined so that the command stays one line. `edit` writes the new settings next to the old ones

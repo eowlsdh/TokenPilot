@@ -91,7 +91,7 @@ TokenPilot's niche is the combination they do not offer: a native, zero-cookie m
 
 ## CLI Usage (`tokenpilot` / `TokenMonitor`)
 
-The app binary doubles as a CLI for terminal statuslines, scripts, and exports. It only reads what is stored on this Mac, except for `capture`, which [saves Claude Code's limits](#claude-code-limits):
+The app binary doubles as a CLI for terminal statuslines, scripts, and exports. It is read-only, except for `capture`, which [saves Claude Code's limits](#claude-code-limits):
 
 ```bash
 # Today's local usage totals

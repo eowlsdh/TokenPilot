@@ -47,7 +47,6 @@ final class ClaudeLimitCaptureTests: XCTestCase {
         XCTAssertEqual(saved, [
             "model": ["display_name": "Opus 5"],
             "context_window": [
-                "used_percentage": 12.5,
                 "current_usage": ["input_tokens": 10, "output_tokens": 20, "cache_creation_input_tokens": 30, "cache_read_input_tokens": 40]
             ],
             "rate_limits": [
@@ -192,7 +191,10 @@ final class ClaudeLimitCommandTests: XCTestCase {
     private var root = FileManager.default.temporaryDirectory
     private var config: URL { root.appendingPathComponent("home/.claude") }
     private var settings: URL { config.appendingPathComponent("settings.json") }
-    private var app: URL { root.appendingPathComponent(#"It's \ My\'App/TokenPilot"#) }
+    /// The last quote carries a combining accent, which makes the two one `Character` that is not a quote.
+    private var app: URL {
+        root.appendingPathComponent(#"It's \ My\'App"# + String(decoding: [0x27, 0xCC, 0x81], as: UTF8.self) + "/TokenPilot")
+    }
     private var captured: URL { root.appendingPathComponent("captured") }
 
     override func setUpWithError() throws {
