@@ -44,7 +44,7 @@ browser cookies, other apps' Keychain items, or the sign-in tokens and credentia
 (The version we distribute outside the App Store has opt-in lookups that use an assistant's own sign-in. Our
 privacy policy lists them and says they are not in this build.)
 
-**Other companies' names.** The names of the tools appear only as text, to say which tool a number belongs
+**Other companies' names:** the names of the tools appear only as text, to say which tool a number belongs
 to. This build contains none of their logos, and the app is not affiliated with them.
 
 **Network use.** Nothing is sent anywhere by default. The app makes a request only for: balance and
@@ -97,7 +97,7 @@ submit.
 - [x] **Grant one folder in the sandboxed build** (Inspector → Providers → "Choose folder…") and confirm
       the provider's values appear. Confirmed on 2026-12-24 with made-up data on the Mac used for
       development; not on macOS 15, and not with a real account.
-- [ ] **Decide whether the Claude connect command ships in the App Store build.** The path was run end to end
+- [x] **The Claude connect command ships in the submitted build.** The path was run end to end
       in a sandboxed build on 2026-12-24 with made-up values. Whether review accepts a command that the user
       pastes into Terminal (guidelines 2.4.5 and 2.5.2) is Apple's call.
 - [x] **The optional usage lookups do not ship in the App Store build** (2026-12-25). A sandboxed build hides
@@ -114,6 +114,8 @@ submit.
       gives a contact email.
 - [x] App Store Connect record created on 2026-12-25 (macOS, primary language English, `com.tokenpilot.macos`).
       Set its version to the one you upload; it starts as 1.0.
-- [x] Build 1.2.1 (5) uploaded and attached; (6), without third-party logos, replaces it before submission, listing entered in five languages, App Privacy answered but not yet
-      published (2026-12-25).
-- [ ] Review contact, age rating, content rights, price, and countries. Mainland China asks for extra filings.
+- [x] Build 1.2.1 (6), without third-party logos, attached in place of (5); listing entered in five languages,
+      screenshots replaced, App Privacy published as "Data Not Collected" (2026-12-25).
+- [x] Review contact, age rating (4+), content rights (no third-party content), price (free), and countries
+      (174, without mainland China, which asks for extra filings).
+- [x] Submitted for review on 2026-12-25 at 14:36 KST. The version is released by hand after approval.
