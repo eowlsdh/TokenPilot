@@ -88,6 +88,7 @@ public final class LocalSourceFileWatcher: @unchecked Sendable {
         // newly created daily subdirectories (e.g. ~/.codex/sessions/2026/11/28) and projects.
         if settings.isProviderEnabled(.claude) {
             appendParentOrDirectory(settings.claudeStatusFilePath)
+            appendParentOrDirectory(pathResolver.claudeStatuslineURL.path)
             let projectRoots = pathResolver.resolveDefaultPaths(for: .claude)
                 .filter { ["projects", "config_projects"].contains($0.kind) && $0.exists && $0.readable }
                 .map { URL(fileURLWithPath: $0.path, isDirectory: true) }

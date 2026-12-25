@@ -472,6 +472,21 @@ private enum TokenPilotCLIRunner {
             return 0
         case .success(.diagnose(let includesJSON)):
             return await runDiagnose(includesJSON: includesJSON)
+        case .success(.capture(let forget)):
+            do {
+                if forget {
+                    try ClaudeLimitCapture.forget()
+                } else if let line = try ClaudeLimitCapture.record(readPipedStandardInput()) {
+                    print(line)
+                } else {
+                    writeError("TokenPilot: capture needs Claude Code's status line JSON on stdin.")
+                    return 1
+                }
+                return 0
+            } catch {
+                writeError("TokenPilot: capture failed: \(error.localizedDescription)")
+                return 1
+            }
         case .success(.export(let format, let period, let outputPath, let includesCapacity, let since, let until, let days, let includesCost, let timeZone, let project, let weekStartDay, let sections, let instances, let provider, let model, let sort)):
             return await runExport(
                 format: format,

@@ -195,7 +195,7 @@ struct StatuslineBridgeInstallCard: View {
                     systemImage: "doc.on.doc",
                     tint: palette.status(.goal),
                     isProminent: true,
-                    action: { model.copyToClipboard(snippet) }
+                    action: { target == .claude ? model.copyClaudeSetup(script: snippet) : model.copyToClipboard(snippet) }
                 )
             } else {
                 HStack(spacing: TokenPilotDesign.Spacing.sm) {

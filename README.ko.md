@@ -77,7 +77,7 @@ TokenPilot의 틈새는 그들이 함께 제공하지 않는 조합입니다. �
 - **메뉴바 2단 지표**: 공급자 이름과 퍼센트를 두 줄로 보여 줍니다. 표시 방식(`자세히/간단히/공급자별/아이콘만`), 배치(`합치기/나누기`), 너비(`전체/표준/좁게`), 추세(`추세선/막대/끔`)를 고를 수 있습니다.
 - **플로팅 HUD**: 항상 위에 떠 있는 작은 패널입니다. 메뉴바 항목을 우클릭해 켭니다.
 - **고급 창**: 예산, 상태줄 설치, 실험 기능, 내보내기, 히트맵, 공유 카드는 Inspector → 일반 → "고급"에서 별도 창으로 열립니다.
-- **단일 바이너리 CLI**: `tokenpilot summary`(오늘 합계), `tokenpilot statusline`(상태 표시줄 한 줄), `tokenpilot blocks --watch`(현재 한도 창), `tokenpilot stats|report|audit|export`.
+- **단일 바이너리 CLI**: `tokenpilot summary`(오늘 합계), `tokenpilot statusline`(상태 표시줄 한 줄), `tokenpilot blocks --watch`(현재 한도 창), `tokenpilot stats|report|audit|export`. `tokenpilot capture`는 Claude Code 한도를 저장할 때 씁니다(아래 "Claude Code 한도 연결").
 
 ---
 
@@ -91,6 +91,16 @@ TokenPilot은 사용량 **메타데이터** 중심으로 동작합니다. 프롬
 - **opencode / Kiro / Command Code / JetBrains**: 읽기 전용 로컬 세션 DB(`opencode.db`), Kiro 크레딧(`usage_summary`), 로컬 JSONL, IDE 캐시(`AIAssistantQuotaManager2.xml`) 지원. OpenCode Go와 Kiro는 동의형 한도 조회를 켤 수 있습니다.
 - **DeepSeek / MiniMax / Z.ai / OpenRouter**: 사용자가 Keychain에 저장한 API key로만 공식 잔액/사용량 API 호출(DeepSeek는 `/user/balance`의 `topped_up_balance`를 native currency로 표시하며 실패 시 stale/manual fallback 구분 표시).
 - **Grok / xAI**: 로컬 context 경로는 `~/.grok/sessions/**/signals.json`의 숫자 메타데이터(`100 - contextWindowUsage`)만 읽으며 `auth.json`/OAuth 토큰을 읽지 않습니다. 별도의 기본 OFF EXPERIMENTAL OAuth 주간 기능만 명시적 동의 후 고정 `~/.grok/auth.json`을 메모리 전용 1회 billing 요청에 사용합니다.
+
+### Claude Code 한도 연결
+
+Claude Code는 5시간·주간 한도를 상태줄 명령에만 알려 줍니다.
+
+1. **Inspector → 공급자**의 Claude Code 아래에서 **연결 명령 복사**를 누릅니다.
+2. 터미널에 한 번 붙여넣습니다. `CLAUDE_CONFIG_DIR`을 쓰면 그 값이 설정된 셸에서 실행하세요.
+3. Claude Code에서 다음 응답을 받으면 "연결됨"으로 바뀝니다. 한도는 구독 계정에서만 나옵니다.
+
+명령은 `settings.json`을 백업한 뒤 `statusLine`만 바꿉니다. 쓰던 상태줄은 그대로 실행되고, TokenPilot의 `capture`가 상태줄 JSON의 사본을 받습니다. `capture`는 한도, 토큰 수, 모델 이름, 세션 비용만 저장하고 경로와 세션 ID를 포함한 나머지는 버립니다. 같은 자리의 **해제 명령 복사**로 이전 상태줄로 되돌립니다. 명령은 `jq`를 쓰며, Mac에 없으면 그렇다고 알리고 아무것도 바꾸지 않습니다.
 
 ---
 

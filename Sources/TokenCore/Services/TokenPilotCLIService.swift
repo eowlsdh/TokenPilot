@@ -2,9 +2,9 @@ import Foundation
 
 /// Commands accepted by the `TokenPilot export|summary|help` CLI surface.
 ///
-/// The CLI is intentionally a read-only view over locally stored usage events: it never reads
-/// provider credentials, never starts the AppKit app, and every exported payload goes through
-/// the same redaction pipeline as GUI export.
+/// The CLI is a view over locally stored usage events: it never reads provider credentials, never
+/// starts the AppKit app, and every exported payload goes through the same redaction pipeline as
+/// GUI export. `capture` is the one command that takes something in; see `ClaudeLimitCapture`.
 /// Output format for the `report` command.
 public enum TokenPilotReportFormat: String, Equatable, Sendable {
     case text
@@ -30,6 +30,7 @@ public enum TokenPilotCLICommand: Equatable, Sendable {
     case blocks(includesJSON: Bool = false, active: Bool = false, recent: Bool = false, timeZone: TimeZone? = nil, since: Date? = nil, until: Date? = nil, days: Int? = nil, includesCSV: Bool = false, includesMarkdown: Bool = false, provider: Provider? = nil, watch: Bool = false, watchIntervalSeconds: Int = TokenPilotCLIService.defaultWatchIntervalSeconds)
     case statusline(components: [StatuslineComponent], provider: Provider? = nil, colorized: Bool = true, timeZone: TimeZone? = nil)
     case diagnose(includesJSON: Bool = false)
+    case capture(forget: Bool = false)
     case help
 }
 
@@ -92,7 +93,7 @@ public enum TokenPilotCLIService {
         guard let first = arguments.first else { return false }
         return first == "export" || first == "summary" || first == "stats" || first == "report" ||
             first == "audit" || first == "blocks" || first == "statusline" || first == "diagnose" ||
-            first == "help" || first == "-h" || first == "--help"
+            first == "capture" || first == "help" || first == "-h" || first == "--help"
     }
 
     public static func parse(arguments: [String]) -> Result<TokenPilotCLICommand, TokenPilotCLIError> {
@@ -116,6 +117,12 @@ public enum TokenPilotCLIService {
             return parseStatusline(Array(arguments.dropFirst()))
         case "diagnose":
             return parseDiagnose(Array(arguments.dropFirst()))
+        case "capture":
+            switch arguments.dropFirst() {
+            case []: return .success(.capture())
+            case ["--forget"]: return .success(.capture(forget: true))
+            default: return .failure(.unknownCommand(arguments[1]))
+            }
         case "export":
             return parseExport(Array(arguments.dropFirst()))
         default:
@@ -992,6 +999,7 @@ public enum TokenPilotCLIService {
           TokenPilot blocks [--json|--csv|--md] [--active] [--recent] [--timezone <zone>] [--since yyyy-MM-dd] [--until yyyy-MM-dd] [--days N] [--provider <name>] [--watch] [--interval 2-60]
           TokenPilot statusline [--components model,capacity,today,cost,block,burn,session] [--provider <name>] [--timezone <zone>] [--no-color]
           TokenPilot diagnose [--json]
+          TokenPilot capture [--forget]
           TokenPilot help
 
         export writes locally stored usage events as JSON (default) or CSV to stdout, or to <path>
@@ -1078,6 +1086,11 @@ public enum TokenPilotCLIService {
         and audits never
         include prompts, responses, local paths, chat IDs, webhooks, or provider credentials.
         The statusline never prints paths, project labels, or session identifiers.
+
+        capture reads Claude Code's status line JSON from stdin and saves the 5-hour and weekly
+        limits, token counts, model name, and session cost for the app; everything else in that
+        JSON is dropped. The connect command in Settings > Providers sets it up. --forget removes
+        the saved reading.
         """
     }
 

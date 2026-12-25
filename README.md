@@ -73,7 +73,7 @@ TokenPilot is deliberately narrower than an all-provider dashboard:
 - **Honest labels.** Provider-reported quota, local activity, manual values, and estimates are shown as different things. Local activity is never presented as official remaining quota.
 - **Tested surface over raw provider count.** The 12 adapters here are covered end to end by the test suite. CodexBar covers 100+ providers and macOS 14+; ccusage and codeburn are mature cross-platform CLIs. If breadth or Windows/Linux is your priority, use them.
 
-TokenPilot's niche is the combination they do not offer: a native, zero-cookie macOS menu bar app and a read-only CLI in one binary, with an explicit privacy boundary.
+TokenPilot's niche is the combination they do not offer: a native, zero-cookie macOS menu bar app and a CLI in one binary, with an explicit privacy boundary.
 
 ---
 
@@ -91,7 +91,7 @@ TokenPilot's niche is the combination they do not offer: a native, zero-cookie m
 
 ## CLI Usage (`tokenpilot` / `TokenMonitor`)
 
-The app binary doubles as a read-only CLI for terminal statuslines, scripts, and exports:
+The app binary doubles as a CLI for terminal statuslines, scripts, and exports. It is read-only, except for `capture`, which [saves Claude Code's limits](#claude-code-limits):
 
 ```bash
 # Today's local usage totals
@@ -134,6 +134,16 @@ TokenPilot reads **usage metadata** from local files and explicitly configured s
 | **JetBrains AI Assistant** | IDE cache `options/AIAssistantQuotaManager2.xml` (folder permission required in sandbox) | High for IDE-cached quota. |
 | **Grok / xAI** | Numeric local context metadata from `~/.grok/sessions/**/signals.json`; optional default-off EXPERIMENTAL/UNOFFICIAL OAuth weekly usage after explicit consent | Local context shows remaining context (`100 - contextWindowUsage`), not subscription quota. Manual weekly truth has precedence. Experimental OAuth weekly is presentation-only and may break. |
 | **MiniMax / Z.ai / OpenRouter** | Official usage endpoints with user-saved Keychain API keys | High when key is saved; disabled with no guessing otherwise. |
+
+### Claude Code limits
+
+Claude Code gives its 5-hour and weekly limits to its status line command and nowhere else:
+
+1. Open **Inspector → Providers** and press **Copy connect command** under Claude Code.
+2. Paste it into Terminal once. If you use `CLAUDE_CONFIG_DIR`, run it in a shell where that is set.
+3. The row changes to "connected" after the next Claude Code response. Limits come with subscription accounts only.
+
+The command backs up `settings.json`, then changes only `statusLine`: TokenPilot's `capture` gets a copy of the status line JSON, and a status line you already had keeps running. `capture` saves the limits, token counts, model name and session cost, and drops the rest, including paths and the session ID. **Copy disconnect command** in the same row puts the previous status line back. The command uses `jq`; if your Mac does not have it, it says so and changes nothing.
 
 ### Antigravity CLI setup
 

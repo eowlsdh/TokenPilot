@@ -63,6 +63,7 @@ public final class DataSourceConnectionService: @unchecked Sendable {
                 snapshot = existingSnapshot
             } else {
                 snapshot = await ClaudeStatuslineAdapter(
+                    connectedFileURL: pathResolver.claudeStatuslineURL,
                     fallbackProjectRoots: useProjectFallback && !projectRoots.isEmpty ? projectRoots : nil
                 ).snapshot(settings: settings)
             }
