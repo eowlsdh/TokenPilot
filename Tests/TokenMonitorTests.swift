@@ -1627,6 +1627,7 @@ final class TokenMonitorTests: XCTestCase {
             "claudeOfficialFresh",
             "claudeOfficialStale",
             "codexLocalOnly",
+            "codexSessionLimits",
             "codexConnectorExperimental",
             "codexManual",
             "deepseekOfficialBalance",

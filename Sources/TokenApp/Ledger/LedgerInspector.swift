@@ -567,13 +567,20 @@ struct LedgerPrivacyPage: View {
 
     private var language: TokenPilotLanguage { model.settings.localization.language }
 
+    /// The sandboxed build has none of the opt-in lookups, so it can say "never" where the other says "by default".
+    private var statements: [String] {
+        model.isSandboxedRuntime
+            ? ["reads", "neverSandboxed", "networkSandboxed", "telemetry"]
+            : ["reads", "never", "optIn", "network", "telemetry"]
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 28) {
             LedgerPageHeader(title: LedgerL10n.text("tab.privacy", language), subtitle: LedgerL10n.text("privacy.title", language))
 
             LedgerFormSection {
                 VStack(alignment: .leading, spacing: 10) {
-                    ForEach(["reads", "never", "optIn", "network", "telemetry"], id: \.self) { item in
+                    ForEach(statements, id: \.self) { item in
                         Text(LedgerL10n.text("privacy.\(item)", language))
                             .font(LedgerType.label(13, .regular))
                             .lineSpacing(3)
@@ -601,11 +608,17 @@ struct LedgerPrivacyPage: View {
                     }
                 }
             }
-            LedgerButton(title: LedgerL10n.text("privacy.dataFolder", language)) {
-                let url = FileUsageHistoryStorage.defaultDirectory.deletingLastPathComponent()
-                // Written on the first save. Before that Finder would have nothing to show.
-                try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
-                NSWorkspace.shared.activateFileViewerSelecting([url])
+            HStack(spacing: 8) {
+                LedgerButton(title: LedgerL10n.text("privacy.dataFolder", language)) {
+                    let url = FileUsageHistoryStorage.defaultDirectory.deletingLastPathComponent()
+                    // Written on the first save. Before that Finder would have nothing to show.
+                    try? FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+                    NSWorkspace.shared.activateFileViewerSelecting([url])
+                }
+                LedgerButton(title: LedgerL10n.text("privacy.policy", language)) {
+                    guard let url = URL(string: "https://github.com/eowlsdh/TokenPilot/blob/main/docs/PRIVACY.md") else { return }
+                    NSWorkspace.shared.open(url)
+                }
             }
         }
     }

@@ -915,15 +915,17 @@ struct SettingsScreen: View {
             )
             .accessibilityLabel("\(model.providerDisplayName(.claude)), \(model.t("Check Connection"))")
             sourceGrantRow(.claude)
-            TokenPilotSeparator()
-            Text(model.t("Experimental server usage"))
-                .font(TokenPilotDesign.Typography.caption.weight(.semibold))
-                .foregroundStyle(TokenPilotDesign.textSecondary)
-            Toggle(model.t("Read Claude usage from the official OAuth usage API"), isOn: claudeUsageProbeBinding)
-            Text(model.t("EXPERIMENTAL · UNOFFICIAL · Reads only the access token from the local Claude credentials file, keeps it in memory for one request, and never reads the refresh token."))
-                .font(TokenPilotDesign.Typography.explanation)
-                .foregroundStyle(TokenPilotDesign.warning)
-                .fixedSize(horizontal: false, vertical: true)
+            credentialLookup {
+                TokenPilotSeparator()
+                Text(model.t("Experimental server usage"))
+                    .font(TokenPilotDesign.Typography.caption.weight(.semibold))
+                    .foregroundStyle(TokenPilotDesign.textSecondary)
+                Toggle(model.t("Read Claude usage from the official OAuth usage API"), isOn: claudeUsageProbeBinding)
+                Text(model.t("EXPERIMENTAL · UNOFFICIAL · Reads only the access token from the local Claude credentials file, keeps it in memory for one request, and never reads the refresh token."))
+                    .font(TokenPilotDesign.Typography.explanation)
+                    .foregroundStyle(TokenPilotDesign.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -1070,37 +1072,38 @@ struct SettingsScreen: View {
             .accessibilityLabel("\(model.providerDisplayName(.xai)), \(model.t("Check Connection"))")
             sourceGrantRow(.xai)
 
-            TokenPilotSeparator()
+            credentialLookup {
+                TokenPilotSeparator()
 
-            Text(model.t("Experimental OAuth weekly usage"))
-                .font(TokenPilotDesign.Typography.caption.weight(.semibold))
-            Toggle(
-                model.t("Use experimental Grok OAuth weekly usage"),
-                isOn: Binding(
-                    get: { model.isExperimentalOAuthWeeklyConsentEnabled },
-                    set: { enabled in
-                        Task { await model.setExperimentalOAuthWeeklyConsent(enabled) }
-                    }
-                )
-            )
-            .accessibilityHint(model.t("Default off. Reads the fixed local Grok CLI auth descriptor only after explicit consent."))
-            Text(model.t("EXPERIMENTAL / UNOFFICIAL: After explicit consent, reads only the selected access token and expiry from ~/.grok/auth.json for one weekly billing request. The token stays in memory and is never displayed, logged, stored, diagnosed, or exported."))
-                .font(TokenPilotDesign.Typography.explanation)
-                .foregroundStyle(TokenPilotDesign.warning)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack {
-                Text(model.experimentalOAuthWeeklyStatusText)
-                    .font(TokenPilotDesign.Typography.caption)
-                    .foregroundStyle(TokenPilotDesign.textSecondary)
-                Spacer(minLength: 0)
-                Text(model.experimentalOAuthWeeklyActionText)
+                Text(model.t("Experimental OAuth weekly usage"))
                     .font(TokenPilotDesign.Typography.caption.weight(.semibold))
+                Toggle(
+                    model.t("Use experimental Grok OAuth weekly usage"),
+                    isOn: Binding(
+                        get: { model.isExperimentalOAuthWeeklyConsentEnabled },
+                        set: { enabled in
+                            Task { await model.setExperimentalOAuthWeeklyConsent(enabled) }
+                        }
+                    )
+                )
+                .accessibilityHint(model.t("Default off. Reads the fixed local Grok CLI auth descriptor only after explicit consent."))
+                Text(model.t("EXPERIMENTAL / UNOFFICIAL: After explicit consent, reads only the selected access token and expiry from ~/.grok/auth.json for one weekly billing request. The token stays in memory and is never displayed, logged, stored, diagnosed, or exported."))
+                    .font(TokenPilotDesign.Typography.explanation)
+                    .foregroundStyle(TokenPilotDesign.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Text(model.experimentalOAuthWeeklyStatusText)
+                        .font(TokenPilotDesign.Typography.caption)
+                        .foregroundStyle(TokenPilotDesign.textSecondary)
+                    Spacer(minLength: 0)
+                    Text(model.experimentalOAuthWeeklyActionText)
+                        .font(TokenPilotDesign.Typography.caption.weight(.semibold))
+                }
+                .accessibilityElement(children: .combine)
+                CockpitActionButton(title: model.t("Refresh OAuth weekly usage"), isCompact: true, isDisabled: !model.isExperimentalOAuthWeeklyConsentEnabled) {
+                    Task { await model.refresh(reason: .manual) }
+                }
             }
-            .accessibilityElement(children: .combine)
-            CockpitActionButton(title: model.t("Refresh OAuth weekly usage"), isCompact: true, isDisabled: !model.isExperimentalOAuthWeeklyConsentEnabled) {
-                Task { await model.refresh(reason: .manual) }
-            }
-
             TokenPilotSeparator()
 
             Text(model.t("Manual weekly limit"))
@@ -1130,15 +1133,25 @@ struct SettingsScreen: View {
                 .font(TokenPilotDesign.Typography.explanation)
                 .foregroundStyle(TokenPilotDesign.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            TokenPilotSeparator()
-            Text(model.t("Experimental plan label"))
-                .font(TokenPilotDesign.Typography.caption.weight(.semibold))
-                .foregroundStyle(TokenPilotDesign.textSecondary)
-            Toggle(model.t("Show Grok plan label from the CLI settings API"), isOn: grokTierProbeBinding)
-            Text(model.t("EXPERIMENTAL · UNOFFICIAL · Reads only the access token from the local Grok auth file, keeps it in memory for one request, and never reads the refresh token."))
-                .font(TokenPilotDesign.Typography.explanation)
-                .foregroundStyle(TokenPilotDesign.warning)
-                .fixedSize(horizontal: false, vertical: true)
+            credentialLookup {
+                TokenPilotSeparator()
+                Text(model.t("Experimental plan label"))
+                    .font(TokenPilotDesign.Typography.caption.weight(.semibold))
+                    .foregroundStyle(TokenPilotDesign.textSecondary)
+                Toggle(model.t("Show Grok plan label from the CLI settings API"), isOn: grokTierProbeBinding)
+                Text(model.t("EXPERIMENTAL · UNOFFICIAL · Reads only the access token from the local Grok auth file, keeps it in memory for one request, and never reads the refresh token."))
+                    .font(TokenPilotDesign.Typography.explanation)
+                    .foregroundStyle(TokenPilotDesign.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+
+    /// Lookups that rely on another tool's sign-in. The sandboxed build does not have them.
+    @ViewBuilder
+    private func credentialLookup(@ViewBuilder _ content: () -> some View) -> some View {
+        if !model.isSandboxedRuntime {
+            content()
         }
     }
 
@@ -1151,31 +1164,35 @@ struct SettingsScreen: View {
                 .font(TokenPilotDesign.Typography.explanation)
                 .foregroundStyle(TokenPilotDesign.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(model.t("Token counts and cost come from opencode's own per-message records, so they are measured rather than estimated. They are local activity, not plan limits; opencode Go plan limits come only from the usage API below."))
-                .font(TokenPilotDesign.Typography.explanation)
-                .foregroundStyle(TokenPilotDesign.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            credentialLookup {
+                Text(model.t("Token counts and cost come from opencode's own per-message records, so they are measured rather than estimated. They are local activity, not plan limits; opencode Go plan limits come only from the usage API below."))
+                    .font(TokenPilotDesign.Typography.explanation)
+                    .foregroundStyle(TokenPilotDesign.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text(model.t("The database is opened read-only so a running opencode session is never blocked, and credential tables are never read."))
                 .font(TokenPilotDesign.Typography.explanation)
                 .foregroundStyle(TokenPilotDesign.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            TokenPilotSeparator()
-            Text(model.t("Provider-reported usage limits"))
-                .font(TokenPilotDesign.Typography.caption.weight(.semibold))
-                .foregroundStyle(TokenPilotDesign.textSecondary)
-            Text(model.t("opencode Go exposes an official usage API. Enabling it reads your remaining plan usage (rolling 5h, weekly, monthly) with one authenticated request per refresh."))
-                .font(TokenPilotDesign.Typography.explanation)
-                .foregroundStyle(TokenPilotDesign.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Toggle(model.t("Read opencode Go usage from the official usage API"), isOn: openCodeRateLimitBinding)
-            Text(model.t("Default off. When enabled, one authenticated request per refresh reads rolling, weekly, and monthly usage percentages from opencode.ai; today the probe reports only what the API returns."))
-                .font(TokenPilotDesign.Typography.explanation)
-                .foregroundStyle(TokenPilotDesign.warning)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(model.t("Only the plan API key is read for that request; it is never logged, saved, diagnosed, or exported."))
-                .font(TokenPilotDesign.Typography.explanation)
-                .foregroundStyle(TokenPilotDesign.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            credentialLookup {
+                TokenPilotSeparator()
+                Text(model.t("Provider-reported usage limits"))
+                    .font(TokenPilotDesign.Typography.caption.weight(.semibold))
+                    .foregroundStyle(TokenPilotDesign.textSecondary)
+                Text(model.t("opencode Go exposes an official usage API. Enabling it reads your remaining plan usage (rolling 5h, weekly, monthly) with one authenticated request per refresh."))
+                    .font(TokenPilotDesign.Typography.explanation)
+                    .foregroundStyle(TokenPilotDesign.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Toggle(model.t("Read opencode Go usage from the official usage API"), isOn: openCodeRateLimitBinding)
+                Text(model.t("Default off. When enabled, one authenticated request per refresh reads rolling, weekly, and monthly usage percentages from opencode.ai; today the probe reports only what the API returns."))
+                    .font(TokenPilotDesign.Typography.explanation)
+                    .foregroundStyle(TokenPilotDesign.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(model.t("Only the plan API key is read for that request; it is never logged, saved, diagnosed, or exported."))
+                    .font(TokenPilotDesign.Typography.explanation)
+                    .foregroundStyle(TokenPilotDesign.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             CockpitActionButton(title: model.t("Check Connection"), isCompact: true) {
                 Task { await model.checkConnection(.opencode) }
             }
@@ -1201,19 +1218,21 @@ struct SettingsScreen: View {
                 .font(TokenPilotDesign.Typography.explanation)
                 .foregroundStyle(TokenPilotDesign.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            TokenPilotSeparator()
-            Text(model.t("Provider-reported usage limits"))
-                .font(TokenPilotDesign.Typography.caption.weight(.semibold))
-                .foregroundStyle(TokenPilotDesign.textSecondary)
-            Toggle(model.t("Read stored Kiro token to fetch usage limits"), isOn: kiroUsageLimitsBinding)
-            Text(model.t("Calls Kiro's official usage-limits API to show remaining quota. TokenPilot reads only the stored access token and profile ID for one request; the token is never logged, saved, diagnosed, or exported, and the refresh token is never read."))
-                .font(TokenPilotDesign.Typography.explanation)
-                .foregroundStyle(TokenPilotDesign.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Text(model.t("Default off. If the stored token has expired, sign in to Kiro again and refresh."))
-                .font(TokenPilotDesign.Typography.explanation)
-                .foregroundStyle(TokenPilotDesign.warning)
-                .fixedSize(horizontal: false, vertical: true)
+            credentialLookup {
+                TokenPilotSeparator()
+                Text(model.t("Provider-reported usage limits"))
+                    .font(TokenPilotDesign.Typography.caption.weight(.semibold))
+                    .foregroundStyle(TokenPilotDesign.textSecondary)
+                Toggle(model.t("Read stored Kiro token to fetch usage limits"), isOn: kiroUsageLimitsBinding)
+                Text(model.t("Calls Kiro's official usage-limits API to show remaining quota. TokenPilot reads only the stored access token and profile ID for one request; the token is never logged, saved, diagnosed, or exported, and the refresh token is never read."))
+                    .font(TokenPilotDesign.Typography.explanation)
+                    .foregroundStyle(TokenPilotDesign.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(model.t("Default off. If the stored token has expired, sign in to Kiro again and refresh."))
+                    .font(TokenPilotDesign.Typography.explanation)
+                    .foregroundStyle(TokenPilotDesign.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             CockpitActionButton(title: model.t("Check Connection"), isCompact: true) {
                 Task { await model.checkConnection(.kiro) }
             }
@@ -1285,17 +1304,19 @@ struct SettingsScreen: View {
 
     private var codexProviderSetup: some View {
         providerSetupDisclosure(provider: .codex, title: model.t("Codex")) {
-            Text(model.t("Experimental Codex limit hints"))
-                .font(TokenPilotDesign.Typography.caption.weight(.semibold))
-                .foregroundStyle(TokenPilotDesign.textSecondary)
-            Toggle(model.t("Use experimental Codex limit hints"), isOn: $model.settings.codexManual.webConnectorEnabled)
-            Text(model.t("Experimental connector asks the local Codex CLI app-server for account/rateLimits/read. It never reads, stores, displays, or exports Codex access tokens."))
-                .font(TokenPilotDesign.Typography.explanation)
-                .foregroundStyle(TokenPilotDesign.textSecondary)
-            Text(model.t("Codex limit hints are experimental and may break if the Codex CLI changes. They are not guaranteed official quota."))
-                .font(TokenPilotDesign.Typography.explanation)
-                .foregroundStyle(TokenPilotDesign.warning)
-            TokenPilotSeparator()
+            credentialLookup {
+                Text(model.t("Experimental Codex limit hints"))
+                    .font(TokenPilotDesign.Typography.caption.weight(.semibold))
+                    .foregroundStyle(TokenPilotDesign.textSecondary)
+                Toggle(model.t("Use experimental Codex limit hints"), isOn: $model.settings.codexManual.webConnectorEnabled)
+                Text(model.t("Experimental connector asks the local Codex CLI app-server for account/rateLimits/read. It never reads, stores, displays, or exports Codex access tokens."))
+                    .font(TokenPilotDesign.Typography.explanation)
+                    .foregroundStyle(TokenPilotDesign.textSecondary)
+                Text(model.t("Codex limit hints are experimental and may break if the Codex CLI changes. They are not guaranteed official quota."))
+                    .font(TokenPilotDesign.Typography.explanation)
+                    .foregroundStyle(TokenPilotDesign.warning)
+                TokenPilotSeparator()
+            }
             Text(model.t("Manual Codex limit snapshot"))
                 .font(TokenPilotDesign.Typography.caption)
                 .foregroundStyle(TokenPilotDesign.textSecondary)
@@ -1345,15 +1366,17 @@ struct SettingsScreen: View {
             }
             .accessibilityLabel("\(model.providerDisplayName(.codex)), \(model.t("Check Connection"))")
             sourceGrantRow(.codex)
-            TokenPilotSeparator()
-            Text(model.t("Experimental server usage"))
-                .font(TokenPilotDesign.Typography.caption.weight(.semibold))
-                .foregroundStyle(TokenPilotDesign.textSecondary)
-            Toggle(model.t("Read Codex usage from the ChatGPT backend API"), isOn: codexUsageProbeBinding)
-            Text(model.t("EXPERIMENTAL · UNOFFICIAL · Reads only the access token from the local Codex auth file, keeps it in memory for one request, and never reads the refresh token."))
-                .font(TokenPilotDesign.Typography.explanation)
-                .foregroundStyle(TokenPilotDesign.warning)
-                .fixedSize(horizontal: false, vertical: true)
+            credentialLookup {
+                TokenPilotSeparator()
+                Text(model.t("Experimental server usage"))
+                    .font(TokenPilotDesign.Typography.caption.weight(.semibold))
+                    .foregroundStyle(TokenPilotDesign.textSecondary)
+                Toggle(model.t("Read Codex usage from the ChatGPT backend API"), isOn: codexUsageProbeBinding)
+                Text(model.t("EXPERIMENTAL · UNOFFICIAL · Reads only the access token from the local Codex auth file, keeps it in memory for one request, and never reads the refresh token."))
+                    .font(TokenPilotDesign.Typography.explanation)
+                    .foregroundStyle(TokenPilotDesign.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -1947,8 +1970,12 @@ struct SettingsScreen: View {
                 privacyLine(model.t("Sample preview is optional and off by default so release builds never look connected before setup."))
                 privacyLine(model.t("Reads local usage metadata and selected files only."))
                 privacyLine(model.t("Does not read browser cookies or other Keychain items."))
-                privacyLine(model.t("Codex experimental connector is opt-in, local-only, and never reads, displays, stores, or exports Codex access tokens."))
-                privacyLine(model.t("Grok local context reads only signals.json metadata. The separate experimental OAuth weekly feature is default-off and reads the fixed auth descriptor only after explicit consent."))
+                if model.isSandboxedRuntime {
+                    privacyLine("\(model.providerDisplayName(.xai)): \(model.t("Reads only local context metadata from ~/.grok/sessions/**/signals.json. It never reads auth.json, OAuth tokens, prompts, or responses."))")
+                } else {
+                    privacyLine(model.t("Codex experimental connector is opt-in, local-only, and never reads, displays, stores, or exports Codex access tokens."))
+                    privacyLine(model.t("Grok local context reads only signals.json metadata. The separate experimental OAuth weekly feature is default-off and reads the fixed auth descriptor only after explicit consent."))
+                }
                 privacyLine(model.t("Telegram and Discord send only alert messages when enabled."))
                 TokenPilotSeparator()
                 HStack(spacing: TokenPilotDesign.Spacing.lg) {

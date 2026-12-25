@@ -559,6 +559,18 @@ final class LedgerBoardTests: XCTestCase {
         XCTAssertNil(window("no-reset", remaining: 50, resetInHours: nil).elapsedFraction(now: now))
     }
 
+    /// What is left is compared with the time left. The mark used to stay on the time gone, so half the
+    /// window with half the quota looked right by accident and everything else did not.
+    func testTheClockMarkIsOnTheSameTermsAsTheFill() throws {
+        let subject = window("five-hour", remaining: 18, resetInHours: 2)
+
+        XCTAssertEqual(try XCTUnwrap(subject.clockFraction(.remaining, now: now)), 0.4, accuracy: 0.0001)
+        XCTAssertEqual(try XCTUnwrap(subject.clockFraction(.used, now: now)), 0.6, accuracy: 0.0001)
+        XCTAssertEqual(subject.clockText(.remaining, language: .en, now: now), "Time left: 40%")
+        XCTAssertEqual(subject.clockText(.used, language: .en, now: now), "60% of the time gone")
+        XCTAssertNil(window("no-reset", remaining: 50, resetInHours: nil).clockText(.remaining, language: .en, now: now))
+    }
+
     /// Claude's readings are stored without a length, and the debug fixtures carry one, so the tick
     /// and the projection only ever showed up in screenshots.
     func testRealClaudeSnapshotGetsElapsedAndPace() throws {
@@ -639,7 +651,7 @@ final class LedgerBoardTests: XCTestCase {
         let hero = window("5h", remaining: 18, resetInHours: 2, durationMinutes: 300, emptyInHours: 1)
         XCTAssertEqual(
             hero.accessibilityLabel(name: "Codex", display: .remaining, language: .en, now: now),
-            "tightest limit, Codex 5 hours 18% left, Resets in 2 hours, provider reported, At this pace, empty in 1 hour (est.), 60% of the time gone"
+            "tightest limit, Codex 5 hours 18% left, Resets in 2 hours, provider reported, At this pace, empty in 1 hour (est.), Time left: 40%"
         )
     }
 

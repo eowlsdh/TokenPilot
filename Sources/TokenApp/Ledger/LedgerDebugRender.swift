@@ -104,7 +104,7 @@ enum LedgerDebugRenderer {
 
     private static func showcaseModel(from base: TokenPilotDebugFixture, language: TokenPilotLanguage) -> TokenPilotViewModel {
         let model = TokenPilotViewModel(debugFixture: base)
-        let scenarios: [TokenPilotDebugScenario] = [.codexConnectorExperimental, .antigravityBridge, .deepseekOfficialBalance, .opencodeLocalSessions, .kiroCreditMetered]
+        let scenarios: [TokenPilotDebugScenario] = [.codexSessionLimits, .antigravityBridge, .deepseekOfficialBalance, .opencodeLocalSessions, .kiroCreditMetered]
         for scenario in scenarios {
             guard let fixture = fixture(scenario, language) else { continue }
             let existing = Set(model.snapshots.map(\.provider))

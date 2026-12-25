@@ -208,7 +208,7 @@ Sources/
 └── TokenCore/     # Adapters, aggregation, forecasts, Keychain, CLI, redaction, 5-locale localization
 Tests/             # Unit, integration, UI-contract, contrast, Liquid Glass, and security-posture suites
 Packaging/         # Homebrew Cask template
-Scripts/           # Icon and README image generators, cask renderer
+Scripts/           # Icon, README and App Store image generators, cask renderer
 ```
 
 ```bash

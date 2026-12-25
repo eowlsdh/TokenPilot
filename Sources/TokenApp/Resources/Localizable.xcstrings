@@ -234,7 +234,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選擇資料夾…"
+            "value": "選擇檔案夾…"
           }
         }
       }
@@ -398,13 +398,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "令牌数与费用来自 opencode 自身的逐条消息记录，因此为实测值而非估算。这属于本地活动，并非套餐限额；opencode Go 套餐限额仅来自下方的用量 API。"
+            "value": "Token 数与费用来自 opencode 自身的逐条消息记录，因此为实测值而非估算。这属于本地活动，并非套餐限额；opencode Go 套餐限额仅来自下方的用量 API。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "令牌數與費用來自 opencode 自身的逐條消息記錄，因此為實測值而非估算。這屬於本地活動，並非方案限額；opencode Go 方案限額僅來自下方的用量 API。"
+            "value": "Token 數與費用來自 opencode 自身的逐條消息記錄，因此為實測值而非估算。這屬於本地活動，並非方案限額；opencode Go 方案限額僅來自下方的用量 API。"
           }
         }
       }
@@ -432,13 +432,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "选择主要提供方菜单栏数值的显示方式。没有本地值时，今日令牌/成本会改为显示限额百分比。"
+            "value": "选择主要提供方菜单栏数值的显示方式。没有本地值时，今日 Token/成本会改为显示限额百分比。"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選擇主要提供方選單列數值的顯示方式。沒有本地值時，今日令牌/成本會改為顯示限額百分比。"
+            "value": "選擇主要提供方選單列數值的顯示方式。沒有本地值時，今日 Token/成本會改為顯示限額百分比。"
           }
         }
       }
@@ -13504,7 +13504,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "令牌"
+            "value": "Token"
           }
         },
         "ko": {
@@ -13522,7 +13522,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "令牌"
+            "value": "Token"
           }
         },
         "ja": {
@@ -13980,7 +13980,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每日預算：%d 個令牌"
+            "value": "每日預算：%d 個 Token"
           }
         },
         "ko": {
@@ -13998,7 +13998,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每日预算：%d 个令牌"
+            "value": "每日预算：%d 个 Token"
           }
         },
         "ja": {
@@ -14014,7 +14014,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每週預算：%d 個令牌"
+            "value": "每週預算：%d 個 Token"
           }
         },
         "ko": {
@@ -14032,7 +14032,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每周预算：%d 个令牌"
+            "value": "每周预算：%d 个 Token"
           }
         },
         "ja": {
@@ -14048,7 +14048,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每月預算：%d 個令牌"
+            "value": "每月預算：%d 個 Token"
           }
         },
         "ko": {
@@ -14066,7 +14066,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每月预算：%d 个令牌"
+            "value": "每月预算：%d 个 Token"
           }
         },
         "ja": {
@@ -15884,7 +15884,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "每日本地令牌與配置的每日預算對比。不是提供方配額。"
+            "value": "每日本地 Token 與配置的每日預算對比。不是提供方配額。"
           }
         },
         "ko": {
@@ -15902,7 +15902,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "每日本地令牌与配置的每日预算对比。不是提供方配额。"
+            "value": "每日本地 Token 与配置的每日预算对比。不是提供方配额。"
           }
         },
         "ja": {
@@ -15986,7 +15986,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "累計本地令牌達到 %@（估計）"
+            "value": "累計本地 Token 達到 %@（估計）"
           }
         },
         "ko": {
@@ -16004,7 +16004,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "累计本地令牌达到 %@（估计）"
+            "value": "累计本地 Token 达到 %@（估计）"
           }
         },
         "ja": {
@@ -25292,7 +25292,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請選擇該提供方的本地數據資料夾。TokenPilot 僅以唯讀方式存取。"
+            "value": "請選擇該提供方的本地數據檔案夾。TokenPilot 僅以唯讀方式存取。"
           }
         }
       }
@@ -25326,7 +25326,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "選擇資料夾"
+            "value": "選擇檔案夾"
           }
         }
       }
@@ -25360,7 +25360,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "此建置執行於沙盒中，只讀取你授權的資料夾。選擇一次該提供方的資料夾即可開始監控。"
+            "value": "此建置執行於沙盒中，只讀取你授權的檔案夾。選擇一次該提供方的檔案夾即可開始監控。"
           }
         }
       }
@@ -25394,7 +25394,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "僅當該提供方把數據存放在預設資料夾以外的位置時才需要。"
+            "value": "僅當該提供方把數據存放在預設檔案夾以外的位置時才需要。"
           }
         }
       }
@@ -25428,7 +25428,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請選擇 Command Code 資料夾以授予存取權限"
+            "value": "請選擇 Command Code 檔案夾以授予存取權限"
           }
         }
       }
@@ -25462,7 +25462,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請選擇 Kiro 資料夾以授予存取權限"
+            "value": "請選擇 Kiro 檔案夾以授予存取權限"
           }
         }
       }
@@ -25496,7 +25496,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請選擇 Codex 資料夾以授予存取權限"
+            "value": "請選擇 Codex 檔案夾以授予存取權限"
           }
         }
       }
@@ -25530,7 +25530,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請選擇 opencode 資料夾以授予存取權限"
+            "value": "請選擇 opencode 檔案夾以授予存取權限"
           }
         }
       }
@@ -25564,7 +25564,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請選擇 Grok 資料夾以授予存取權限"
+            "value": "請選擇 Grok 檔案夾以授予存取權限"
           }
         }
       }
@@ -25598,7 +25598,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "請選擇 JetBrains 資料夾以授予存取權限"
+            "value": "請選擇 JetBrains 檔案夾以授予存取權限"
           }
         }
       }
@@ -26788,7 +26788,7 @@
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "已偵測到 Codex 本機資料夾 · 尚無 token_count 記錄"
+            "value": "已偵測到 Codex 本機檔案夾 · 尚無 token_count 記錄"
           }
         }
       }
@@ -29944,13 +29944,13 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "令牌"
+            "value": "Token"
           }
         },
         "zh-Hant": {
           "stringUnit": {
             "state": "translated",
-            "value": "權杖"
+            "value": "Token"
           }
         }
       }

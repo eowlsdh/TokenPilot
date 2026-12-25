@@ -17,6 +17,8 @@ External notifications are optional and off by default.
 
 ## Opt-in usage lookups
 
+The App Store version does not have these lookups or the Codex limit hints: it never uses another tool's sign-in. The rest of this section is about the version distributed outside the App Store.
+
 These are off by default. Each needs its own explicit consent in Settings and can be turned off there. While one is on, TokenPilot reads the items listed here, which the provider's own tool saved on this Mac, sends them only to that provider for the purpose listed, and keeps them in memory. Tokens and keys are never logged, stored, diagnosed, or exported, and refresh tokens are not used.
 
 | Provider | What is read | What it is used for |
@@ -50,6 +52,18 @@ Telegram's Bot API places the bot token in the request URL path. TokenPilot trea
 
 TokenPilot stores app preferences locally on the Mac. Secrets you enter yourself (provider API keys, a Telegram bot token, a Discord webhook URL) are stored in TokenPilot's own Keychain items and hidden after saving. Credentials saved by other tools are not stored by TokenPilot. Grok local context never reads credential files; the opt-in usage lookups keep any consented token or key memory-only and do not persist it.
 
+## Retention and Deletion
+
+- Usage events, limit history, and capacity readings are kept for up to 45 days on your Mac, then dropped. The Claude Code limits file and the status line snapshot hold only the latest reading. One exception: a day's usage file that TokenPilot cannot read is set aside in the `UsageHistory` folder with `corrupt` in its name, and stays until you delete it.
+- To withdraw consent for an alert channel or an opt-in lookup, turn it off. The App Store version has no lookups and ignores consent that another version saved.
+- To remove everything, do this in order:
+  1. Delete each saved API key, Telegram token, and Discord webhook with its delete button in Settings. They are Keychain items, and deleting files does not remove them.
+  2. If you connected Claude Code, run the command from Inspector → Providers → "Copy disconnect command". Then delete the backups that connecting made: the files named `settings.json.tokenpilot-backup-` and a date, next to Claude Code's `settings.json`. They are copies of your settings.
+  3. If you installed the status line bridge from Settings (not in the App Store version), put `statusLine` back in that tool's `settings.json`. The file as it was before the first install is next to it, named `settings.json.tokenpilot-backup`; delete that copy when you are done. The bridge runs from the app data folder, so it stops working after the next step.
+  4. Use Inspector → Privacy → "Open app data folder", quit TokenPilot, and delete that folder. It holds the usage and limit records.
+  5. Delete the preferences: run `defaults delete com.tokenpilot.macos` in Terminal. For the App Store version, delete `~/Library/Containers/com.tokenpilot.macos` instead; it holds both the records and the preferences.
+- TokenPilot has no server and no account, so the developer holds no data to delete. A provider, Telegram, or Discord handles the requests you turned on under its own policy.
+
 ## Network Use
 
 The default product promise is local-first. Network use is limited to features that the user explicitly enables or runs: balance and usage lookups for providers whose API key you saved, provider status pages when you check all connections, optional external notifications, an opt-in local connector, and the opt-in usage lookups listed above. Any external submission, account login, or credential-based provider access must be clearly labeled.
@@ -62,4 +76,4 @@ Gemini ingestion accepts only the exact `antigravity-statusline.json` and `telem
 
 ## macOS Sandbox
 
-TokenPilot supports security-scoped bookmarks for user-selected Claude, Antigravity, and legacy Gemini sources. A stricter App Store distribution should use the sandbox-ready entitlement profile in `Resources/TokenPilot-AppStore.entitlements` and re-verify local source access before release. The default local entitlement file remains unsandboxed until that migration is validated, so existing automatic local metadata discovery keeps working.
+The App Store version runs in the macOS sandbox. It reads only the folders you choose, read-only, and keeps that access across launches with security-scoped bookmarks. The version distributed outside the App Store is not sandboxed, so it can find the tools' usage files without asking for each folder.
