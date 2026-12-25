@@ -255,9 +255,9 @@ debug renderer, in English and Korean, into `build/app-store/` (not committed). 
 | 3 | Inspector → Providers | You choose what it reads | 무엇을 읽을지 직접 고릅니다 |
 | 4 | Inspector → Menu Bar | Set up the menu bar your way | 메뉴바를 원하는 모양으로 |
 
-These are drafts. In 3 and 4 the renderer draws stand-ins for the switches and pickers, so replace both with
-captures of the sandboxed build before submitting. Keep the desktop, other menu bar items, usernames, and
-local paths out of every capture. With no real data, Inspector → Privacy → "Preview sample data when no
+The app draws all four itself. 3 and 4 go through a real window, so their switches and pickers are the app's own;
+the window is not in front, so a switch that is on looks grey. If you capture the screen instead, keep the
+desktop, other menu bar items, usernames, and local paths out of it. With no real data, Inspector → Privacy → "Preview sample data when no
 source is connected" fills the popover with values marked `MOCK`; leave the mark visible.
 
 ---

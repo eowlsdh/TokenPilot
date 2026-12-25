@@ -6,11 +6,15 @@
     for l in en ko; do for look in "" --light; do
       "$BIN" --render-ledger build/app-store/raw/board-$l $look --language $l
       "$BIN" --render-ledger build/app-store/raw/expanded-$l $look --language $l --expanded
+    done; for tab in providers menuBar; do
+      TOKENPILOT_UI_TESTING=1 TOKENPILOT_DEBUG_SCENARIO=claudeOfficialFresh TOKENPILOT_DEBUG_LANGUAGE=$l \\
+      TOKENPILOT_DEBUG_APPEARANCE=light TOKENPILOT_DEBUG_INSPECTOR_TAB=$tab \\
+      TOKENPILOT_DEBUG_RENDER_PNG=build/app-store/raw/$tab-$l-light.png "$BIN"
     done; done
     python3 Scripts/generate-app-store-screenshots.py
 
-Writes build/app-store/<number>-<language>.png. The renderer draws stand-ins for switches and pickers, so
-slides 3 and 4 are placeholders until they are captured from the sandboxed build.
+Writes build/app-store/<number>-<language>.png. The Inspector pages go through a real window, because
+--render-ledger draws stand-ins for switches and pickers.
 """
 
 from pathlib import Path
@@ -68,8 +72,8 @@ for language, captions in CAPTIONS.items():
     slides = [
         [board / "ledger-board-showcase-dark.png", board / "ledger-board-showcase-light.png"],
         [expanded / "ledger-board-showcase-dark.png", expanded / "ledger-board-showcase-light.png"],
-        [board / "ledger-providers-light.png"],
-        [board / "ledger-menuBar-light.png"],
+        [RAW / f"providers-{language}-light.png"],
+        [RAW / f"menuBar-{language}-light.png"],
     ]
     for number, ((title, subtitle), files) in enumerate(zip(captions, slides), 1):
         windows = [Image.open(file).convert("RGB") for file in files]

@@ -77,9 +77,10 @@ submit.
       — app-sandbox, user-selected read-only, and network client all present in the signed bundle.
 - [x] `make build-strict` and `make test` exit 0; `gitleaks` clean on history, worktree, and staged
       diff.
-- [x] Bundle metadata: version 1.1.1 (3), `LSMinimumSystemVersion` 15.0, `LSUIElement`,
+- [x] Bundle metadata: version 1.2.0 (4), `LSMinimumSystemVersion` 15.0, `LSUIElement`,
       `com.tokenpilot.macos`, privacy manifest, icon, and string catalog all present.
-- [ ] The build you submit is signed with the real Team ID.
+- [x] The build is signed for distribution: `xcodebuild archive` with the `TokenPilot-AppStore` scheme, then
+      `-exportArchive` with method `app-store-connect` and automatic signing (checked 2026-12-25 on 1.2.0 (4)).
 - [x] Version and OS floor each have exactly one source (`project.yml`); tests pin that `build.sh`
       reads rather than restates them, and that SwiftPM and Xcode agree.
 - [x] Listing copy drafted in `docs/app-store-listing.md`; the privacy, network and screen claims were
@@ -88,9 +89,8 @@ submit.
 
 **Needs a person — cannot be done headlessly:**
 
-- [ ] **Screenshots.** Four drafts, composed from made-up data by `Scripts/generate-app-store-screenshots.py`.
-      Replace 3 and 4 with captures of the sandboxed build; screen capture needs permission this environment
-      does not have.
+- [x] **Screenshots.** Four in English and four in Korean, composed from made-up data by
+      `Scripts/generate-app-store-screenshots.py`. The other languages use the English ones.
 - [x] **Grant one folder in the sandboxed build** (Inspector → Providers → "Choose folder…") and confirm
       the provider's values appear. Confirmed on 2026-12-24 with made-up data on the Mac used for
       development; not on macOS 15, and not with a real account.
@@ -110,5 +110,5 @@ submit.
 - [x] **Support URL:** https://daejinlab.com/contact/, saved for English on 2026-12-25. The page is in Korean and
       gives a contact email.
 - [x] App Store Connect record created on 2026-12-25 (macOS, primary language English, `com.tokenpilot.macos`).
-      Its version is still the default 1.0; set it to the version you upload.
+      Set its version to the one you upload; it starts as 1.0.
 - [ ] Upload the build, enter the listing, and answer App Privacy from the section above.
