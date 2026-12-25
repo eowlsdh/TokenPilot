@@ -20,7 +20,7 @@ GROUND = (0xE9, 0xE9, 0xEC)
 MARGIN = 48 * SCALE
 GAP = 40 * SCALE
 RADIUS = 10 * SCALE
-INSPECTOR_CUT = 1024
+INSPECTOR_CUT = 1064
 
 
 def rounded(size: tuple[int, int]) -> Image.Image:
