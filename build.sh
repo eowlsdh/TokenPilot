@@ -180,8 +180,17 @@ else
     ENTITLEMENTS_FILE="${TOKENPILOT_ENTITLEMENTS:-$PROJECT_DIR/Resources/TokenPilot.entitlements}"
     ENTITLEMENTS_ARGS=()
     if [ -f "$ENTITLEMENTS_FILE" ]; then
-        ENTITLEMENTS_ARGS=(--entitlements "$ENTITLEMENTS_FILE")
         echo "   entitlements: $(basename "$ENTITLEMENTS_FILE")"
+        # Declared Age Range is a restricted entitlement: it needs a provisioning profile, which this
+        # script does not embed, and macOS kills a process signed with it and no profile (exit 137).
+        # The local sandbox build is signed without it, so it cannot request an age range.
+        if grep -q "com.apple.developer.declared-age-range" "$ENTITLEMENTS_FILE"; then
+            cp "$ENTITLEMENTS_FILE" "$BUILD_DIR/local.entitlements"
+            /usr/libexec/PlistBuddy -c 'Delete :com.apple.developer.declared-age-range' "$BUILD_DIR/local.entitlements"
+            ENTITLEMENTS_FILE="$BUILD_DIR/local.entitlements"
+            echo "   (com.apple.developer.declared-age-range 제외: 프로비저닝 프로파일이 필요합니다)"
+        fi
+        ENTITLEMENTS_ARGS=(--entitlements "$ENTITLEMENTS_FILE")
     fi
 
     # Notarization requires a secure timestamp on the Developer ID signature. Local Apple

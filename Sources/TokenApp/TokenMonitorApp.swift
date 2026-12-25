@@ -886,6 +886,8 @@ private final class TokenPilotAppDelegate: NSObject, NSApplicationDelegate {
         configurePopover()
         configureStatusItem()
         observeSystemWake()
+        // California AB 1043: ask for the age range on launch.
+        Task { await model.checkAgeSignal() }
         model.onOpenSettingsWindow = { [weak self] in
             self?.openLedgerInspector(.general)
         }

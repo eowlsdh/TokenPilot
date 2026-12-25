@@ -34,6 +34,14 @@ nothing. Claude Code then runs our executable with the `capture` argument; it re
 saves the limits, token counts, model name, and cost inside the app's container. "Copy disconnect command"
 undoes it.
 
+**Age range request (California AB 1043).** On macOS 27.3 or later, at launch, the app may open a small
+window saying why, and ask for the age range with Apple's Declared Age Range API. It does so only when
+the App Store account is in the United States, and not again once it has had an answer. If the request
+fails, it is made again at a later launch, at most once
+a day. The window closes by itself. The range stays in memory and is not saved or sent; the app saves
+only that the request was answered, or until then the time of the last attempt. No feature changes with
+the answer, and declining changes nothing.
+
 **To see the app do something without installing an assistant:** click the menu bar item, then
 **Settings** at the bottom right of the popover → **Privacy** → turn on "Preview sample data when no
 source is connected". The popover fills with example values and shows a MOCK label.
@@ -47,10 +55,11 @@ privacy policy lists them and says they are not in this build.)
 **Other companies' names:** the names of the tools appear only as text, to say which tool a number belongs
 to. This build contains none of their logos, and the app is not affiliated with them.
 
-**Network use.** Nothing is sent anywhere by default. The app makes a request only for: balance and
+**Network use.** By default the app itself sends nothing. It makes a request only for: balance and
 usage at providers whose API key the user saved (DeepSeek, MiniMax, Z.ai, OpenRouter); provider status
-pages when the user checks all connections; and Telegram or Discord alerts the user configures. The app
-has no account, no analytics, and no telemetry.
+pages when the user checks all connections; and Telegram or Discord alerts the user configures. The age
+range and account country checks above are handled by macOS, which may contact Apple. The app has no
+account, no analytics, and no telemetry.
 
 ## App Privacy answers
 
@@ -118,4 +127,12 @@ submit.
       screenshots replaced, App Privacy published as "Data Not Collected" (2026-12-25).
 - [x] Review contact, age rating (4+), content rights (no third-party content), price (free), and countries
       (174, without mainland China, which asks for extra filings).
-- [x] Submitted for review on 2026-12-25 at 14:36 KST. The version is released by hand after approval.
+- [x] Submitted for review on 2026-12-25 at 14:36 KST. **1.2.1 is not to be released, even if it is
+      approved** (decided 2026-12-26): it does not ask for the age range. The next version does.
+
+**Before submitting a version that asks for the age range** (run both on the exported app):
+
+- [ ] `otool -L TokenPilot.app/Contents/MacOS/TokenPilot` lists `DeclaredAgeRange`. **If it does not,
+      the build was made with a toolchain older than Xcode 27, which leaves the age request out without
+      any error.**
+- [ ] `codesign -d --entitlements - TokenPilot.app` shows `com.apple.developer.declared-age-range`.
