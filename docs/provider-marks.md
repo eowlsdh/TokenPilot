@@ -39,8 +39,10 @@ Some providers publish brand guidelines, which can restrict how a logo is placed
 altered — JetBrains and X/xAI list theirs. Check them before a public release.
 
 App Store Review Guideline 5.2.1 treats third-party marks as protected intellectual property, and
-review can ask for proof of permission. If App Store review objects, the fallback is already in
-the code: removing a provider's file brings back the SF Symbol mark. No other change is needed.
+review can ask for proof of permission. We have none, so the App Store build ships without these files
+since 1.2.1 (6): `EXCLUDED_SOURCE_FILE_NAMES` in `project.yml` leaves out `ProviderMark-*` for the
+`AppStore` configuration only. Without a file the app draws an SF Symbol, and names stay as text. The App
+Store screenshots are made the same way (`Scripts/generate-app-store-screenshots.py`).
 
 ## Updating a mark
 

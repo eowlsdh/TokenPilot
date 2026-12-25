@@ -2,7 +2,10 @@
 """Compose draft App Store screenshots from the debug renderer. Fixture data only.
 
     swift build --build-system native
-    BIN="$(swift build --build-system native --show-bin-path)/TokenMonitor"
+    OUT="$(swift build --build-system native --show-bin-path)"; APP=build/app-store/nologo; mkdir -p $APP
+    cp "$OUT/TokenMonitor" $APP/ && ditto "$OUT/TokenMonitor_TokenApp.bundle" $APP/TokenMonitor_TokenApp.bundle
+    find $APP -name 'ProviderMark-*' -delete  # the App Store build has no other company's logo
+    BIN="$PWD/$APP/TokenMonitor"
     for l in en ko; do for look in "" --light; do
       "$BIN" --render-ledger build/app-store/raw/board-$l $look --language $l
       "$BIN" --render-ledger build/app-store/raw/expanded-$l $look --language $l --expanded
@@ -34,13 +37,13 @@ CAPTIONS = {
     "en": [
         ("See what's left before you run out", "The tightest limit first, then one row for each assistant."),
         ("Every number says where it came from", "Reported by the provider, read from local activity, or estimated."),
-        ("You choose what it reads", "Usage numbers only. No account, no telemetry."),
+        ("You choose what it reads", "Prompts and responses are never stored. No account, no telemetry."),
         ("Set up the menu bar your way", "One item or several, as wide or as narrow as you like."),
     ],
     "ko": [
         ("한도가 끊기기 전에 확인하세요", "가장 빡빡한 한도가 먼저, 그 아래 도구마다 한 줄씩."),
         ("숫자마다 출처를 함께 보여 줍니다", "공급자가 알려 준 값, 로컬 활동, 추정치를 구분합니다."),
-        ("무엇을 읽을지 직접 고릅니다", "사용량 숫자만 읽습니다. 계정도 텔레메트리도 없습니다."),
+        ("무엇을 읽을지 직접 고릅니다", "프롬프트와 응답은 저장하지 않습니다. 계정도 텔레메트리도 없습니다."),
         ("메뉴바를 원하는 모양으로", "하나로 묶거나 나누고, 너비도 고를 수 있습니다."),
     ],
 }

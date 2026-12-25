@@ -320,6 +320,7 @@ struct LedgerBanner: View {
 /// Uses the same glyph/tile treatment as the rest of the app so a dark logo never dissolves
 /// into the dark background.
 struct LedgerMark: View {
+    @Environment(\.ledgerScheme) private var scheme
     let provider: Provider
     var size: CGFloat = 18
 
@@ -355,11 +356,12 @@ struct LedgerMark: View {
                         )
                 }
             } else {
-                shape.fill(LedgerPalette.surfaceRaised(.dark))
+                // The App Store build has no provider files, so it always draws these.
+                shape.fill(LedgerPalette.surfaceRaised(scheme))
                     .overlay(
                         Image(systemName: provider.iconName)
                             .font(.system(size: size * 0.55, weight: .semibold))
-                            .foregroundStyle(LedgerPalette.textMuted(.dark))
+                            .foregroundStyle(LedgerPalette.textMuted(scheme))
                     )
             }
         }

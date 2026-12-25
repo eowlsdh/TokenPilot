@@ -44,6 +44,9 @@ browser cookies, other apps' Keychain items, or the sign-in tokens and credentia
 (The version we distribute outside the App Store has opt-in lookups that use an assistant's own sign-in. Our
 privacy policy lists them and says they are not in this build.)
 
+**Other companies' names.** The names of the tools appear only as text, to say which tool a number belongs
+to. This build contains none of their logos, and the app is not affiliated with them.
+
 **Network use.** Nothing is sent anywhere by default. The app makes a request only for: balance and
 usage at providers whose API key the user saved (DeepSeek, MiniMax, Z.ai, OpenRouter); provider status
 pages when the user checks all connections; and Telegram or Discord alerts the user configures. The app
@@ -77,10 +80,10 @@ submit.
       — app-sandbox, user-selected read-only, and network client all present in the signed bundle.
 - [x] `make build-strict` and `make test` exit 0; `gitleaks` clean on history, worktree, and staged
       diff.
-- [x] Bundle metadata: version 1.2.1 (5), `LSMinimumSystemVersion` 15.0, `LSUIElement`,
+- [x] Bundle metadata: version 1.2.1 (6), `LSMinimumSystemVersion` 15.0, `LSUIElement`,
       `com.tokenpilot.macos`, privacy manifest, icon, and string catalog all present.
 - [x] The build is signed for distribution: `xcodebuild archive` with the `TokenPilot-AppStore` scheme, then
-      `-exportArchive` with method `app-store-connect` and automatic signing (checked 2026-12-25 on 1.2.1 (5)).
+      `-exportArchive` with method `app-store-connect` and automatic signing (checked 2026-12-25 on 1.2.1 (6), which contains no `ProviderMark-*` file).
 - [x] Version and OS floor each have exactly one source (`project.yml`); tests pin that `build.sh`
       reads rather than restates them, and that SwiftPM and Xcode agree.
 - [x] Listing copy drafted in `docs/app-store-listing.md`; the privacy, network and screen claims were
@@ -111,6 +114,6 @@ submit.
       gives a contact email.
 - [x] App Store Connect record created on 2026-12-25 (macOS, primary language English, `com.tokenpilot.macos`).
       Set its version to the one you upload; it starts as 1.0.
-- [x] Build 1.2.1 (5) uploaded and attached in place of 1.2.0 (4), listing entered in five languages, App Privacy answered but not yet
+- [x] Build 1.2.1 (5) uploaded and attached; (6), without third-party logos, replaces it before submission, listing entered in five languages, App Privacy answered but not yet
       published (2026-12-25).
 - [ ] Review contact, age rating, content rights, price, and countries. Mainland China asks for extra filings.
