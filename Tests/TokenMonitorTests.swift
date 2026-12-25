@@ -3508,6 +3508,18 @@ final class Phase3PowerUserAndNativeTests: XCTestCase {
         )
     }
 
+    func testOnlyTheAppStoreBuildLeavesOutOtherCompaniesLogos() throws {
+        let project = try Self.projectFile("TokenPilot.xcodeproj/project.pbxproj")
+        let configurations = project.components(separatedBy: "isa = XCBuildConfiguration;").dropFirst()
+            .map { $0.components(separatedBy: "\n\t\t};")[0] }
+            .filter { $0.contains("EXCLUDED_SOURCE_FILE_NAMES") }
+
+        XCTAssertEqual(configurations.count, 1)
+        let appStore = try XCTUnwrap(configurations.first)
+        XCTAssertTrue(appStore.contains("EXCLUDED_SOURCE_FILE_NAMES = \"ProviderMark-*\";"))
+        XCTAssertTrue(appStore.contains("name = AppStore;"))
+    }
+
     func testXAISVGMarkHasNoForeignObjectOrBackdropFilter() throws {
         let svg = try Self.projectFile("Sources/TokenApp/Resources/ProviderMark-xai.svg")
         XCTAssertFalse(svg.contains("<foreignObject"))
