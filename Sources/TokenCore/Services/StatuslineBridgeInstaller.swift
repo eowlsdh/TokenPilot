@@ -200,7 +200,9 @@ public struct StatuslineBridgeInstaller: Sendable {
                 settingsDict = dict
             }
 
-            if !fm.fileExists(atPath: backupFile.path) {
+            // Settings that already hold this bridge are not the ones to go back to.
+            let currentCommand = (settingsDict["statusLine"] as? [String: Any])?["command"] as? String
+            if currentCommand?.trimmingCharacters(in: .whitespacesAndNewlines) != commandFile.path, !fm.fileExists(atPath: backupFile.path) {
                 do {
                     try fm.createDirectory(at: backupFile.deletingLastPathComponent(), withIntermediateDirectories: true)
                     try existingData.write(to: backupFile, options: .atomic)

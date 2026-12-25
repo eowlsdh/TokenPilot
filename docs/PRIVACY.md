@@ -7,6 +7,7 @@ External notifications are optional and off by default.
 ## Data TokenPilot May Process Locally
 
 - AI tool usage metadata such as token counts, request counts, limit window percentages, reset hints, timestamps, and model labels.
+- The message or request ID a tool gave each record, so that the same one is not counted twice. For opencode and Command Code, also the name of the project folder (the last part of its path, not the full path). Both are saved with the usage records on your Mac. If you work directly in your home folder, that name is your macOS account name.
 - After you run the connect command for Claude Code: the 5-hour and weekly limits, token counts, model name, and session cost from the status line JSON Claude Code passes to TokenPilot. Working folders, transcript paths, session IDs, and every other field in that JSON are dropped before anything is saved.
 - User-selected local file or folder paths for supported metadata sources.
 - Security-scoped bookmark data for user-selected Claude, Antigravity, or exact Gemini metadata files, so the app can attempt to read those sources again after relaunch.
@@ -36,7 +37,8 @@ These are off by default. Each needs its own explicit consent in Settings and ca
 - Raw prompts or raw model responses.
 - Arbitrary Keychain items.
 - Telegram bot tokens or Discord webhook URLs in exported usage files.
-- Chat IDs, webhook URLs, or local file paths in exported usage files.
+- Chat IDs, webhook URLs, or local file paths in exported usage files. Project folder names are left out too, unless you run the `export` command with `--instances`, which groups by project.
+- Chosen folders, chat or team IDs, plan and balance details you typed or pasted, alert channels, or lookup consent in an exported settings file.
 - Provider credentials, browser cookies, authentication databases, prompts, responses, or other session content in exported usage files, logs, or user-facing errors.
 - Persisted Grok OAuth tokens or other Grok credential material. The experimental OAuth weekly path may hold a selected access token in memory only after explicit consent and must never display, log, store, diagnose, or export it.
 
@@ -54,12 +56,12 @@ TokenPilot stores app preferences locally on the Mac. Secrets you enter yourself
 
 ## Retention and Deletion
 
-- Usage events, limit history, and capacity readings are kept for up to 45 days on your Mac, then dropped. The Claude Code limits file and the status line snapshot hold only the latest reading. One exception: a day's usage file that TokenPilot cannot read is set aside in the `UsageHistory` folder with `corrupt` in its name, and stays until you delete it.
+- Usage events, limit history, and capacity readings are kept on your Mac for 45 days. Older ones are dropped the next time TokenPilot saves that kind of record, so they can stay longer while the app or a provider is off. The Claude Code limits file and the status line snapshot hold only the latest reading. One exception: a day's usage file that TokenPilot cannot read is set aside in the `UsageHistory` folder with `corrupt` in its name, and stays until you delete it.
 - To withdraw consent for an alert channel or an opt-in lookup, turn it off. The App Store version has no lookups and ignores consent that another version saved.
 - To remove everything, do this in order:
   1. Delete each saved API key, Telegram token, and Discord webhook with its delete button in Settings. They are Keychain items, and deleting files does not remove them.
   2. If you connected Claude Code, run the command from Inspector → Providers → "Copy disconnect command". Then delete the backups that connecting made: the files named `settings.json.tokenpilot-backup-` and a date, next to Claude Code's `settings.json`. They are copies of your settings.
-  3. If you installed the status line bridge from Settings (not in the App Store version), put `statusLine` back in that tool's `settings.json`. The file as it was before the first install is next to it, named `settings.json.tokenpilot-backup`; delete that copy when you are done. The bridge runs from the app data folder, so it stops working after the next step.
+  3. If you installed the status line bridge from Settings, or ran a setup script copied from there (the App Store version offers only the one for Antigravity), put `statusLine` back in that tool's `settings.json`. The file as it was before the first install is next to it, named `settings.json.tokenpilot-backup`; delete that copy when you are done. Scripts copied from version 1.2.0 or earlier made no backup. The bridge runs from `~/Library/Application Support/TokenPilot`. For the App Store version that is not the app data folder, so delete it yourself.
   4. Use Inspector → Privacy → "Open app data folder", quit TokenPilot, and delete that folder. It holds the usage and limit records.
   5. Delete the preferences: run `defaults delete com.tokenpilot.macos` in Terminal. For the App Store version, delete `~/Library/Containers/com.tokenpilot.macos` instead; it holds both the records and the preferences.
 - TokenPilot has no server and no account, so the developer holds no data to delete. A provider, Telegram, or Discord handles the requests you turned on under its own policy.

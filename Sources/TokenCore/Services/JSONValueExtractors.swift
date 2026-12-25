@@ -38,13 +38,13 @@ func value(_ object: [String: Any], path: String) -> Any? {
 }
 
 func intValue(_ value: Any?) -> Int? {
-    if let int = value as? Int { return int }
-    if let int64 = value as? Int64 { return Int(int64) }
-    if let number = value as? NSNumber { return number.intValue }
-    if let double = value as? Double { return Int(double.rounded()) }
+    if let int = value as? Int { return int.bounded }
+    if let int64 = value as? Int64 { return Int(int64).bounded }
+    if let number = value as? NSNumber { return number.intValue.bounded }
+    if let double = value as? Double { return Int(bounded: double.rounded()) }
     if let string = value as? String {
         let cleaned = string.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "%", with: "")
-        return Int(cleaned)
+        return Int(cleaned)?.bounded
     }
     return nil
 }
@@ -77,14 +77,11 @@ func dateValue(_ value: Any?) -> Date? {
     // ~1.7e9 today and can never exceed ~2.1e9 (year 2038), while millisecond epochs are ~1.7e12.
     // Treating a 13-digit value as seconds would produce a date in the year ~55,899, so normalize to
     // the same seconds-vs-milliseconds convention used by the Kiro/opencode/codex adapters.
-    func epochDate(_ raw: TimeInterval) -> Date {
-        Date(timeIntervalSince1970: raw > 1_000_000_000_000 ? raw / 1_000 : raw)
-    }
-    if let number = value as? NSNumber { return epochDate(number.doubleValue) }
-    if let double = value as? Double { return epochDate(double) }
+    if let number = value as? NSNumber { return Date(epoch: number.doubleValue) }
+    if let double = value as? Double { return Date(epoch: double) }
     guard let string = value as? String else { return nil }
     let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
-    if let seconds = TimeInterval(trimmed), seconds > 1_000_000 { return epochDate(seconds) }
+    if let seconds = TimeInterval(trimmed), seconds > 1_000_000 { return Date(epoch: seconds) }
     if let date = isoFractionalFormatter.date(from: trimmed) { return date }
     return isoFormatter.date(from: trimmed)
 }

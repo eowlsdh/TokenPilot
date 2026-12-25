@@ -3469,7 +3469,7 @@ final class TokenPilotServicesTests: XCTestCase {
 
         let service = SettingsBackupService()
         let data = try service.exportData(settings: settings)
-        let imported = try service.importSettings(from: data)
+        let imported = try service.importSettings(from: data, current: AppSettings())
 
         XCTAssertEqual(imported.geminiDailyRequestCap, 4_200)
         XCTAssertEqual(imported.weekStartDay, .sunday)
@@ -3489,16 +3489,94 @@ final class TokenPilotServicesTests: XCTestCase {
         let telegram = try XCTUnwrap(json["telegram"] as? [String: Any])
 
         XCTAssertEqual(telegram["chatID"] as? String, "")
-        XCTAssertEqual(telegram["isEnabled"] as? Bool, true)
+        XCTAssertEqual(telegram["isEnabled"] as? Bool, false, "the channel belongs to this Mac, like its chat")
 
-        let imported = try service.importSettings(from: data)
+        let imported = try service.importSettings(from: data, current: AppSettings())
         XCTAssertEqual(imported.telegram.chatID, "")
-        XCTAssertEqual(imported.telegram.isEnabled, true)
+        XCTAssertEqual(imported.telegram.isEnabled, false)
+        XCTAssertEqual(try service.importSettings(from: data, current: settings).telegram, settings.telegram)
+    }
+
+    private func settingsWithLocalValues(_ mark: String) -> AppSettings {
+        var settings = AppSettings()
+        settings.claudeStatusFilePath = "/tmp/\(mark)/claude.json"
+        settings.claudeStatusFileBookmarkData = Data("\(mark)-claude".utf8)
+        settings.geminiTelemetryLogPath = "/tmp/\(mark)/telemetry.log"
+        settings.geminiTelemetrySourceBookmarkData = Data("\(mark)-gemini".utf8)
+        settings.monitoredProviders.customPaths = [.codex: "/tmp/\(mark)/codex"]
+        settings.monitoredProviders.customBookmarks = [.codex: Data("\(mark)-codex".utf8)]
+        settings.telegram.chatID = "\(mark)-chat"
+        settings.xAI.teamID = "\(mark)-team"
+        settings.codexManual.pastedStatusOutput = "Account: \(mark)@example.com"
+        settings.codexManual.planLabel = "\(mark) plan"
+        settings.codexManual.resetTimeText = "\(mark) reset"
+        settings.codexManual.notes = "\(mark) notes"
+        settings.deepSeekBalance.manualBalanceText = "\(mark) balance"
+        settings.xAI.weeklyResetText = "\(mark) weekly"
+        return settings
+    }
+
+    /// A settings file is meant to be handed around: to another Mac, or to someone else.
+    func testSettingsBackupLeavesOutWhatBelongsToThisMac() throws {
+        let data = try SettingsBackupService().exportData(settings: settingsWithLocalValues("mine"))
+        let text = String(decoding: data, as: UTF8.self)
+
+        XCTAssertFalse(text.contains("mine"))
+        for bookmark in ["mine-claude", "mine-gemini", "mine-codex"] {
+            XCTAssertFalse(text.contains(Data(bookmark.utf8).base64EncodedString()), "a bookmark holds the path")
+        }
+    }
+
+    func testImportingSettingsKeepsThisMacsFoldersChannelsAndConsents() throws {
+        var theirs = settingsWithLocalValues("theirs")
+        theirs.geminiDailyRequestCap = 4_200
+        theirs.experimentalUsage = ExperimentalUsageSettings(claudeConsentVersion: 1, codexConsentVersion: 1, grokTierConsentVersion: 1)
+        theirs.xAI.experimentalOAuthWeeklyConsentVersion = 1
+        theirs.openCode.rateLimitConsentVersion = 1
+        theirs.kiro.usageLimitsConsentVersion = 1
+        theirs.codexManual.webConnectorEnabled = true
+        theirs.telegramAlertsEnabled = true
+        theirs.discordAlertsEnabled = true
+        var mine = settingsWithLocalValues("mine")
+        mine.globalNotificationsEnabled = false
+        // A file written by hand, or by a version that still exported all of this.
+        let imported = try SettingsBackupService().importSettings(from: JSONEncoder().encode(theirs), current: mine)
+
+        mine.geminiDailyRequestCap = 4_200
+        mine.normalizeProviderEnablement()
+        XCTAssertEqual(imported, mine)
+    }
+
+    /// The key or the consent is still on this Mac, so turning the provider on is all a request needs.
+    func testImportingSettingsDoesNotTurnOnAProviderThatWouldSendRequests() throws {
+        var theirs = AppSettings()
+        for provider in Provider.allCases { _ = theirs.setProviderEnabled(provider, isEnabled: true) }
+        var mine = AppSettings()
+        for provider in Provider.allCases where provider != .gemini { _ = mine.setProviderEnabled(provider, isEnabled: false) }
+        let service = SettingsBackupService()
+        let data = try service.exportData(settings: theirs)
+
+        XCTAssertEqual(Set(try service.importSettings(from: data, current: mine).enabledProviders),
+                       Set(Provider.allCases).subtracting([.deepseek, .minimax, .zai, .openrouter]), "nothing else can send yet")
+
+        mine.experimentalUsage = ExperimentalUsageSettings(claudeConsentVersion: 1, codexConsentVersion: 1, grokTierConsentVersion: 1)
+        mine.openCode.rateLimitConsentVersion = 1
+        mine.kiro.usageLimitsConsentVersion = 1
+        XCTAssertEqual(Set(try service.importSettings(from: data, current: mine).enabledProviders), [.gemini, .jetbrains, .commandcode])
+
+        // What is on here stays importable, and a file that names only blocked providers changes nothing.
+        XCTAssertEqual(Set(try service.importSettings(from: data, current: theirs).enabledProviders), Set(Provider.allCases))
+        var only = AppSettings()
+        for provider in [Provider.minimax] + Provider.allCases.filter({ $0 != .minimax }) {
+            _ = only.setProviderEnabled(provider, isEnabled: provider == .minimax)
+        }
+        let blocked = try service.exportData(settings: only)
+        XCTAssertEqual(try service.importSettings(from: blocked, current: mine).enabledProviders, [.gemini])
     }
 
     func testSettingsBackupRejectsInvalidPayload() {
         let service = SettingsBackupService()
-        XCTAssertThrowsError(try service.importSettings(from: Data("not json".utf8))) { error in
+        XCTAssertThrowsError(try service.importSettings(from: Data("not json".utf8), current: AppSettings())) { error in
             XCTAssertEqual(error as? SettingsBackupError, .invalidPayload)
         }
     }

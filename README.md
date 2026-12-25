@@ -114,7 +114,7 @@ tokenpilot export --period last7Days --capacity
 tokenpilot export --format csv --period today --out usage.csv
 ```
 
-> Paths, project labels, session IDs, prompts, responses, and credentials are never emitted by `statusline` or `export`. Stale evidence beyond its freshness window is explicitly flagged `·S` rather than presented as current.
+> Paths, project labels, session IDs, prompts, responses, and credentials are never emitted by `statusline` or `export`. The one exception is `export --instances`, which groups by project and so prints project folder names. Stale evidence beyond its freshness window is explicitly flagged `·S` rather than presented as current.
 
 ---
 

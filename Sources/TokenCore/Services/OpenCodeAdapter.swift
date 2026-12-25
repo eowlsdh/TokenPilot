@@ -651,7 +651,7 @@ public struct OpenCodeSessionAdapter: ProviderAdapter, Sendable {
 
     private static func date(fromMilliseconds value: Any?) -> Date? {
         guard let milliseconds = openCodeDouble(value), milliseconds > 0 else { return nil }
-        return Date(timeIntervalSince1970: milliseconds / 1_000)
+        return Date(epoch: milliseconds / 1_000)
     }
 
 
@@ -681,9 +681,9 @@ public struct OpenCodeSessionAdapter: ProviderAdapter, Sendable {
 // MARK: - Local helpers
 
 private func openCodeInt(_ value: Any?) -> Int {
-    if let int = value as? Int { return max(int, 0) }
-    if let number = value as? NSNumber { return max(number.intValue, 0) }
-    if let string = value as? String, let parsed = Int(string) { return max(parsed, 0) }
+    if let int = value as? Int { return max(int.bounded, 0) }
+    if let number = value as? NSNumber { return max(number.intValue.bounded, 0) }
+    if let string = value as? String, let parsed = Int(string) { return max(parsed.bounded, 0) }
     return 0
 }
 

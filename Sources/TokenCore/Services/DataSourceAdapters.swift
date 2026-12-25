@@ -1166,7 +1166,7 @@ public final class GeminiTelemetryAdapter: ProviderAdapter, Sendable {
         // rescaled a window that had just reset to 100% — a critical menu bar reading and a
         // "limit reached" alert for a window that was 99% free. `KiroUsageLimitsAdapter` is right.
         let percent = raw > 0 && raw < 1 ? raw * 100 : raw
-        return min(max(Int(percent.rounded()), 0), 100)
+        return min(max(Int(bounded: percent.rounded()), 0), 100)
     }
 
     private func parseJSONDocuments(from content: String) -> [Any] {
@@ -1457,7 +1457,7 @@ public final class GeminiTelemetryAdapter: ProviderAdapter, Sendable {
         if let hrTime = dictionary["hrTime"] as? [Any], hrTime.count >= 2,
            let seconds = int64Value(hrTime[0]),
            let nanos = int64Value(hrTime[1]) {
-            return Date(timeIntervalSince1970: TimeInterval(seconds) + TimeInterval(nanos) / 1_000_000_000)
+            return Date(epoch: TimeInterval(seconds) + TimeInterval(nanos) / 1_000_000_000)
         }
         return nil
     }
@@ -1976,7 +1976,7 @@ public final class CodexWebUsageAdapter: ProviderAdapter, @unchecked Sendable {
               limit > 0 else {
             return nil
         }
-        return min(max(Int((used / limit * 100).rounded()), 0), 100)
+        return min(max(Int(bounded: (used / limit * 100).rounded()), 0), 100)
     }
 
     private func codexWebUsedPercentFromRemaining(dictionary: [String: Any], remainingKeys: [String], limitKeys: [String]) -> Int? {
@@ -1986,7 +1986,7 @@ public final class CodexWebUsageAdapter: ProviderAdapter, @unchecked Sendable {
             return nil
         }
         let used = max(limit - remaining, 0)
-        return min(max(Int((used / limit * 100).rounded()), 0), 100)
+        return min(max(Int(bounded: (used / limit * 100).rounded()), 0), 100)
     }
 
     private func codexWebRawValue(from dictionary: [String: Any], keys: [String]) -> Double? {
@@ -2049,7 +2049,7 @@ public final class CodexWebUsageAdapter: ProviderAdapter, @unchecked Sendable {
         // rescaled a window that had just reset to 100% — a critical menu bar reading and a
         // "limit reached" alert for a window that was 99% free. `KiroUsageLimitsAdapter` is right.
         let percent = raw > 0 && raw < 1 ? raw * 100 : raw
-        return min(max(Int(percent.rounded()), 0), 100)
+        return min(max(Int(bounded: percent.rounded()), 0), 100)
     }
 
     private func codexWebErrorSnapshot(_ message: String) -> ProviderSnapshot {
@@ -2572,7 +2572,7 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
               limit > 0 else {
             return nil
         }
-        return min(max(Int((used / limit * 100).rounded()), 0), 100)
+        return min(max(Int(bounded: (used / limit * 100).rounded()), 0), 100)
     }
 
     private func codexSessionRawValue(from dictionary: [String: Any], keys: [String]) -> Double? {
@@ -2605,7 +2605,7 @@ public final class CodexLocalSessionAdapter: ProviderAdapter, Sendable {
         // rescaled a window that had just reset to 100% — a critical menu bar reading and a
         // "limit reached" alert for a window that was 99% free. `KiroUsageLimitsAdapter` is right.
         let percent = raw > 0 && raw < 1 ? raw * 100 : raw
-        return min(max(Int(percent.rounded()), 0), 100)
+        return min(max(Int(bounded: percent.rounded()), 0), 100)
     }
 
     private func codexSessionNumericValue(_ value: Any) -> Double? {

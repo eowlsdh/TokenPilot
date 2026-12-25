@@ -23,7 +23,7 @@ public struct JetBrainsQuotaParser: Sendable {
             return nil
         }
         let clamped = min(max(used, 0), maximum)
-        let percent = Int((clamped / maximum * 100).rounded())
+        let percent = Int(bounded: (clamped / maximum * 100).rounded())
         var resetAt: Date?
         if let until = Self.isoDate(quotaInfo["until"] ?? "") {
             resetAt = until
@@ -247,7 +247,7 @@ public struct MiniMaxTokenPlanParser: Sendable {
             return nil
         }
         guard let tightest = candidates.min(by: { $0.remaining < $1.remaining }) else { return nil }
-        let usedPercent = Int((100 - tightest.remaining).rounded())
+        let usedPercent = Int(bounded: (100 - tightest.remaining).rounded())
         // The reset belongs to the model whose percentage is shown, not to whichever came first;
         // with models on different intervals the countdown described a different window.
         var resetAt: Date?
@@ -384,11 +384,9 @@ public struct ZAIQuotaParser: Sendable {
             let iso = ISO8601DateFormatter()
             resetAt = iso.date(from: text)
         } else if let number = tokenLimit["nextResetTime"] as? NSNumber {
-            // Epoch seconds or milliseconds; anything past year 33658 in seconds is milliseconds.
-            let raw = number.doubleValue
-            resetAt = Date(timeIntervalSince1970: raw > 1e12 ? raw / 1_000 : raw)
+            resetAt = Date(epoch: number.doubleValue)
         }
-        return Reading(usedPercent: min(max(Int(percent.rounded()), 0), 100), resetAt: resetAt)
+        return Reading(usedPercent: min(max(Int(bounded: percent.rounded()), 0), 100), resetAt: resetAt)
     }
 }
 
@@ -502,7 +500,7 @@ public struct OpenRouterUsageParser: Sendable {
             return nil
         }
         let used = min(max(totalUsage, 0), totalCredits)
-        return Reading(usedPercent: Int((used / totalCredits * 100).rounded()), resetAt: nil)
+        return Reading(usedPercent: Int(bounded: (used / totalCredits * 100).rounded()), resetAt: nil)
     }
 }
 

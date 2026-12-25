@@ -2539,7 +2539,7 @@ final class TokenPilotViewModel: ObservableObject {
             return
         }
         do {
-            let imported = try SettingsBackupService().importSettings(from: data)
+            let imported = try SettingsBackupService().importSettings(from: data, current: settings)
             settings = imported
             bannerMessage = t("Settings imported")
         } catch {

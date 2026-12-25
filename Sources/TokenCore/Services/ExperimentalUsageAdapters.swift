@@ -269,7 +269,7 @@ public struct CodexOAuthUsageParser: Sendable {
         let clamped = min(max(usedPercent, 0), 100)
         var resetAt: Date?
         if let seconds = (dict["reset_at"] as? NSNumber)?.doubleValue, seconds > 1_000 {
-            resetAt = Date(timeIntervalSince1970: seconds)
+            resetAt = Date(epoch: seconds)
         }
         return (clamped, resetAt)
     }

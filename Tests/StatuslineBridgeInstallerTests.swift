@@ -94,6 +94,66 @@ final class StatuslineBridgeInstallerTests: XCTestCase {
         XCTAssertEqual(installer.status(for: .antigravity), .installed)
     }
 
+    /// The setup scripts the app offers to copy, run as a user would.
+    private func runSetupScript(_ property: String, home: URL) throws {
+        let source = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/TokenApp/Views/SettingsScreen.swift"), encoding: .utf8)
+        let literal = try XCTUnwrap(source.components(separatedBy: "private var \(property): String {\n        \"\"\"\n").last?
+            .components(separatedBy: "\n        \"\"\"").first)
+        let script = literal.components(separatedBy: "\n").map { String($0.dropFirst(8)) }.joined(separator: "\n")
+            .replacingOccurrences(of: "\\\\", with: "\\")
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = ["-c", script]
+        process.environment = ["HOME": home.path, "PATH": "/usr/bin:/bin"]
+        process.standardOutput = FileHandle.nullDevice
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0, property)
+    }
+
+    func testCopiedSetupScriptsKeepTheSettingsTheyChange() throws {
+        for (property, target) in [("claudeStatuslineSnippet", StatuslineBridgeTarget.claude), ("geminiSettingsSnippet", .antigravity)] {
+            let dirs = try makeSandboxDirs()
+            defer { dirs.cleanup() }
+            let settings = StatuslineBridgeInstaller(homeDirectory: dirs.home).settingsURL(for: target)
+            let backup = settings.appendingPathExtension("tokenpilot-backup")
+            let original = #"{"theme":"dark","statusLine":{"type":"command","command":"mine.sh"}}"#
+            try FileManager.default.createDirectory(at: settings.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(original.utf8).write(to: settings)
+            try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: settings.path)
+
+            try runSetupScript(property, home: dirs.home)
+
+            XCTAssertEqual(try String(contentsOf: backup, encoding: .utf8), original)
+            XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: backup.path)[.posixPermissions] as? Int, 0o600)
+            let changed = try String(contentsOf: settings, encoding: .utf8)
+            XCTAssertTrue(changed.contains("-statusline.sh"))
+            XCTAssertTrue(changed.contains("dark"))
+
+            // Settings that already hold the bridge are not what the user wants back.
+            try FileManager.default.removeItem(at: backup)
+            try runSetupScript(property, home: dirs.home)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: backup.path))
+
+            // The user's own command around the bridge is theirs, so it is worth a copy.
+            let wrapped = #"{"statusLine":{"type":"command","command":"mine.sh '\#(dirs.home.path)/Library/Application Support/TokenPilot/\#(target == .claude ? "claude" : "antigravity")-statusline.sh'"}}"#
+            try Data(wrapped.utf8).write(to: settings)
+            try runSetupScript(property, home: dirs.home)
+            XCTAssertEqual(try String(contentsOf: backup, encoding: .utf8), wrapped)
+        }
+    }
+
+    func testReinstallingDoesNotSaveTheBridgeAsTheSettingsToGoBackTo() throws {
+        let dirs = try makeSandboxDirs()
+        defer { dirs.cleanup() }
+        let installer = StatuslineBridgeInstaller(homeDirectory: dirs.home, appSupportDirectory: dirs.support, isSandboxed: false)
+
+        _ = try installer.install(target: .antigravity)
+        XCTAssertFalse(try installer.install(target: .antigravity).backupCreated)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: installer.backupURL(for: .antigravity).path))
+    }
+
     func testMalformedExistingSettingsThrowsAndLeavesFileUntouched() throws {
         let dirs = try makeSandboxDirs()
         defer { dirs.cleanup() }

@@ -235,7 +235,7 @@ public enum StatuslineService {
             case .burn:
                 let reading = ThroughputService().reading(events: scopedEvents, windowMinutes: 60, now: now)
                 if reading.hasActivity {
-                    let perMinute = Int(reading.tokensPerMinute.rounded())
+                    let perMinute = Int(bounded: reading.tokensPerMinute.rounded())
                     segments.append("\(TokenPilotFormatters.compactNumber(perMinute))/min")
                 }
             case .session:

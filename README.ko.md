@@ -108,7 +108,7 @@ Claude Code는 5시간·주간 한도를 상태줄 명령에만 알려 줍니다
 
 - **읽거나 보관하지 않음**: 브라우저 쿠키, 프롬프트/응답 본문(추출·저장·표시·내보내기 없음), 타 앱 Keychain 항목, 로컬 context 경로에서의 `auth.json`.
 - **기본값에서는 읽지 않음**: 각 도구가 저장한 토큰과 자격 증명 파일(Claude, Codex, Grok, opencode, Kiro). 동의형 사용량 조회를 켰을 때만 읽고, 메모리에만 두며 저장하지 않습니다.
-- **외부 전송**: 기본값 없음. 사용자가 켠 DeepSeek/MiniMax/Z.ai/OpenRouter 공식 API, 동의형 사용량 조회, Codex 한도 힌트, 연결을 모두 확인할 때의 상태 페이지, Telegram/Discord 알림만 전송하며, `export`/`statusline`에는 경로·시크릿·웹훅이 절대 포함되지 않습니다. 상세 내용은 [docs/PRIVACY.md](docs/PRIVACY.md)와 [SECURITY.md](SECURITY.md) 참고.
+- **외부 전송**: 기본값 없음. 사용자가 켠 DeepSeek/MiniMax/Z.ai/OpenRouter 공식 API, 동의형 사용량 조회, Codex 한도 힌트, 연결을 모두 확인할 때의 상태 페이지, Telegram/Discord 알림만 전송하며, `export`/`statusline`에는 경로·시크릿·웹훅이 절대 포함되지 않습니다. 프로젝트별로 나누는 `export --instances`에만 프로젝트 폴더 이름이 들어갑니다. 상세 내용은 [docs/PRIVACY.md](docs/PRIVACY.md)와 [SECURITY.md](SECURITY.md) 참고.
 
 ---
 

@@ -144,6 +144,49 @@ extension AppSettings {
         return settings
     }
 
+    /// The same settings with this Mac's own values taken from `other`: chosen folders, account details, pasted
+    /// or typed readings, alert channels, and the consents to use another tool's sign-in. A backup leaves these
+    /// out, and importing one does not change them.
+    func keepingLocalValues(of other: AppSettings) -> AppSettings {
+        var settings = self
+        settings.claudeStatusFilePath = other.claudeStatusFilePath
+        settings.claudeStatusFileBookmarkData = other.claudeStatusFileBookmarkData
+        settings.geminiTelemetryLogPath = other.geminiTelemetryLogPath
+        settings.geminiTelemetrySourceBookmarkData = other.geminiTelemetrySourceBookmarkData
+        settings.monitoredProviders.customPaths = other.monitoredProviders.customPaths
+        settings.monitoredProviders.customBookmarks = other.monitoredProviders.customBookmarks
+        settings.codexManual = other.codexManual
+        settings.deepseekAPIKeyConfigured = other.deepseekAPIKeyConfigured
+        settings.deepSeekBalance = other.deepSeekBalance
+        settings.deepSeekBalance.lowBalanceThreshold = deepSeekBalance.lowBalanceThreshold
+        settings.xAI = other.xAI
+        settings.xAI.managementAPILookbackDays = xAI.managementAPILookbackDays
+        settings.xAI.prepaidBalanceAlertsEnabled = xAI.prepaidBalanceAlertsEnabled
+        settings.xAI.prepaidBalanceAlertThresholdUSD = xAI.prepaidBalanceAlertThresholdUSD
+        settings.globalNotificationsEnabled = other.globalNotificationsEnabled
+        settings.telegramNotificationsEnabled = other.telegramNotificationsEnabled
+        settings.telegram = other.telegram
+        settings.discordNotificationsEnabled = other.discordNotificationsEnabled
+        settings.discord = other.discord
+        settings.experimentalUsage = other.experimentalUsage
+        settings.openCode = other.openCode
+        settings.kiro = other.kiro
+        return settings
+    }
+
+    /// Turns off each provider that is off in `current` and would send a request once on: those with an API key
+    /// of their own, and those whose lookup was consented to on this Mac.
+    mutating func leaveOffProvidersThatSendRequests(offIn current: AppSettings) {
+        var sending: Set<Provider> = [.deepseek, .minimax, .zai, .openrouter]
+        if current.claudeUsageProbeEnabled { sending.insert(.claude) }
+        if current.codexUsageProbeEnabled || current.codexManual.webConnectorEnabled { sending.insert(.codex) }
+        if current.grokTierProbeEnabled || current.xAI.experimentalOAuthWeeklyConsentVersion != nil { sending.insert(.xai) }
+        if current.openCode.rateLimitProbeEnabled { sending.insert(.opencode) }
+        if current.kiro.usageLimitsEnabled { sending.insert(.kiro) }
+        let kept = Set(enabledProviders).subtracting(sending.subtracting(current.enabledProviders))
+        applyEnabledProviders(kept.isEmpty ? Set(current.enabledProviders) : kept)
+    }
+
     public var claudeUsageProbeEnabled: Bool {
         experimentalUsage.claudeProbeEnabled
     }
