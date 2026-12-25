@@ -80,7 +80,7 @@ submit.
 - [x] Bundle metadata: version 1.2.1 (5), `LSMinimumSystemVersion` 15.0, `LSUIElement`,
       `com.tokenpilot.macos`, privacy manifest, icon, and string catalog all present.
 - [x] The build is signed for distribution: `xcodebuild archive` with the `TokenPilot-AppStore` scheme, then
-      `-exportArchive` with method `app-store-connect` and automatic signing (checked 2026-12-25 on 1.2.0 (4)).
+      `-exportArchive` with method `app-store-connect` and automatic signing (checked 2026-12-25 on 1.2.1 (5)).
 - [x] Version and OS floor each have exactly one source (`project.yml`); tests pin that `build.sh`
       reads rather than restates them, and that SwiftPM and Xcode agree.
 - [x] Listing copy drafted in `docs/app-store-listing.md`; the privacy, network and screen claims were
@@ -111,6 +111,6 @@ submit.
       gives a contact email.
 - [x] App Store Connect record created on 2026-12-25 (macOS, primary language English, `com.tokenpilot.macos`).
       Set its version to the one you upload; it starts as 1.0.
-- [x] Build 1.2.0 (4) uploaded and attached, listing entered in five languages, App Privacy answered but not yet
+- [x] Build 1.2.1 (5) uploaded and attached in place of 1.2.0 (4), listing entered in five languages, App Privacy answered but not yet
       published (2026-12-25).
 - [ ] Review contact, age rating, content rights, price, and countries. Mainland China asks for extra filings.
