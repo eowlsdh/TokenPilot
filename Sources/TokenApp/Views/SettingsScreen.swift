@@ -2864,6 +2864,7 @@ struct SettingsScreen: View {
         import json
         import os
         import shlex
+        import shutil
         import sys
         import tempfile
 
@@ -2884,6 +2885,13 @@ struct SettingsScreen: View {
             candidate = existing.get("command")
             if isinstance(candidate, str) and candidate.strip() and command_path not in candidate:
                 previous_command = candidate.strip()
+
+        # Settings that already hold this bridge are not the ones to go back to.
+        bridged = isinstance(existing, dict) and str(existing.get("command")).strip() == command_path
+        backup_path = settings_path + ".tokenpilot-backup"
+        if os.path.exists(settings_path) and not bridged and not os.path.exists(backup_path):
+            shutil.copy2(settings_path, backup_path)
+            print(f"Your settings from before TokenPilot: {backup_path}")
 
         # The wrapper records the payload for TokenPilot and then replays the user's original command,
         # so installing this bridge never removes an existing status line.
@@ -3013,6 +3021,7 @@ struct SettingsScreen: View {
         python3 - "$SETTINGS" "$COMMAND" <<'PY'
         import json
         import os
+        import shutil
         import sys
         import tempfile
 
@@ -3026,6 +3035,14 @@ struct SettingsScreen: View {
             raise SystemExit(f"TokenPilot could not parse {settings_path}. Fix or back it up before installing: {error}")
         if not isinstance(settings, dict):
             raise SystemExit(f"TokenPilot expected {settings_path} to contain a JSON object.")
+
+        # Settings that already hold this bridge are not the ones to go back to.
+        existing = settings.get("statusLine")
+        bridged = isinstance(existing, dict) and str(existing.get("command")).strip() == command_path
+        backup_path = settings_path + ".tokenpilot-backup"
+        if os.path.exists(settings_path) and not bridged and not os.path.exists(backup_path):
+            shutil.copy2(settings_path, backup_path)
+            print(f"Your settings from before TokenPilot: {backup_path}")
 
         settings["statusLine"] = {
             "type": "command",

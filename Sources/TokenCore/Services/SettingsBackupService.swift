@@ -17,29 +17,28 @@ public enum SettingsBackupError: Error, Equatable, Sendable, LocalizedError {
 /// Benchmarked against toktrack/codeburn settings-file workflows. Actual
 /// credentials (bot tokens, webhooks, DeepSeek/xAI API keys) live in the
 /// Keychain and are never part of `AppSettings`, so they are inherently
-/// excluded from the backup. Fields that must never leave the device per the
-/// export policy — such as the Telegram chat ID — are scrubbed on export.
+/// excluded from the backup. What belongs to this Mac — chosen folders, account
+/// details, alert channels, consents — is left out as well (`AppSettings.keepingLocalValues`).
 public struct SettingsBackupService: Sendable {
     public init() {}
 
-    /// Serializes settings for backup with export-policy scrubbing applied.
-    ///
-    /// The Telegram chat ID is blanked because it is an identifier that must
-    /// not appear in export payloads; every other field round-trips.
+    /// Serializes settings for backup, with this Mac's own values at their defaults.
     public func exportData(settings: AppSettings) throws -> Data {
-        var scrubbed = settings
-        scrubbed.telegram.chatID = ""
+        let scrubbed = settings.keepingLocalValues(of: AppSettings())
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         return try encoder.encode(scrubbed)
     }
 
     /// Decodes settings from a backup payload, normalizing legacy/missing
-    /// fields through `AppSettings`'s own decoder.
-    public func importSettings(from data: Data) throws -> AppSettings {
+    /// fields through `AppSettings`'s own decoder. This Mac's own values stay as they are in
+    /// `current`, so a file from someone else cannot turn on a lookup or an outside alert.
+    public func importSettings(from data: Data, current: AppSettings) throws -> AppSettings {
         let decoder = JSONDecoder()
         do {
-            return try decoder.decode(AppSettings.self, from: data)
+            var settings = try decoder.decode(AppSettings.self, from: data).keepingLocalValues(of: current)
+            settings.leaveOffProvidersThatSendRequests(offIn: current)
+            return settings
         } catch {
             throw SettingsBackupError.invalidPayload
         }

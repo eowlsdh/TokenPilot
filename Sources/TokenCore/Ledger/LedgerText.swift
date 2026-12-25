@@ -201,7 +201,7 @@ public enum LedgerL10n {
 
         // Inspector — privacy
         "privacy.title": "무엇을 읽고 무엇을 보내지 않는가",
-        "privacy.reads": "읽는 것: 각 도구가 이미 남기는 사용량 메타데이터(토큰 수·요청 수·시각·모델·한도 비율)와, 저장한 경우에만 로컬 한도 이력.",
+        "privacy.reads": "읽는 것: 각 도구가 이미 남기는 사용량 메타데이터(토큰 수·요청 수·시각·모델·한도 비율·메시지 ID, opencode와 Command Code는 프로젝트 폴더 이름도)와, 저장한 경우에만 로컬 한도 이력. 사용 기록은 이 Mac에 저장합니다.",
         "privacy.never": "프롬프트·응답 본문은 꺼내거나 저장하지 않습니다. 브라우저 쿠키와 다른 앱의 키체인 항목은 읽지 않습니다. OAuth 토큰과 자격증명 파일도 기본값에서는 읽지 않습니다.",
         "privacy.neverSandboxed": "프롬프트·응답 본문은 꺼내거나 저장하지 않습니다. 브라우저 쿠키, 다른 앱의 키체인 항목, 다른 도구의 로그인 토큰과 자격증명 파일은 읽지 않습니다.",
         "privacy.optIn": "예외: 직접 동의하고 켠 사용량 조회(Claude·Codex·Grok·OpenCode Go·Kiro)는 해당 도구가 저장한 로그인 토큰이나 키를 읽습니다. 그 공급자에게 사용량이나 요금제를 묻는 데만 쓰고, 메모리에만 둡니다.",
@@ -380,7 +380,7 @@ public enum LedgerL10n {
         "general.legacyHint": "Budget, statusline install, experimental options, export and the heatmap open in their own windows.",
 
         "privacy.title": "What is read, and what never leaves",
-        "privacy.reads": "Reads: usage metadata each tool already writes (token and request counts, timestamps, models, limit percentages) and, if kept, local limit history.",
+        "privacy.reads": "Reads: usage metadata each tool already writes (token and request counts, timestamps, models, limit percentages, message IDs, and for opencode and Command Code the project folder name) and, if kept, local limit history. Usage records are kept on this Mac.",
         "privacy.never": "Prompts and responses are never extracted or stored. Browser cookies and other apps' keychain items are never read. OAuth tokens and credential files are not read by default.",
         "privacy.neverSandboxed": "Prompts and responses are never extracted or stored. Browser cookies, other apps' keychain items, and the sign-in tokens and credential files of other tools are never read.",
         "privacy.optIn": "Exception: usage lookups you turn on with your consent (Claude, Codex, Grok, OpenCode Go, Kiro) read the sign-in token or key that tool saved. It is sent only to that provider, to ask for your usage or plan, and stays in memory.",
@@ -559,7 +559,7 @@ public enum LedgerL10n {
         "general.legacyHint": "予算、ステータスラインの導入、実験的な機能、書き出し、ヒートマップは別のウインドウで開きます。",
 
         "privacy.title": "読み取るものと、外部に送らないもの",
-        "privacy.reads": "読み取るもの: 各ツールがもともと記録している使用量のメタデータ（トークン数、リクエスト数、時刻、モデル、上限に対する割合）と、保存している場合に限りローカルの上限履歴。",
+        "privacy.reads": "読み取るもの: 各ツールがもともと記録している使用量のメタデータ（トークン数、リクエスト数、時刻、モデル、上限に対する割合、メッセージ ID。opencode と Command Code ではプロジェクトのフォルダ名も）と、保存している場合に限りローカルの上限履歴。使用記録はこの Mac に保存します。",
         "privacy.never": "プロンプトと応答の本文は取り出さず、保存もしません。ブラウザの Cookie とほかのアプリのキーチェーン項目は読み取りません。OAuth トークンと認証情報ファイルも、初期設定では読み取りません。",
         "privacy.neverSandboxed": "プロンプトと応答の本文は取り出さず、保存もしません。ブラウザの Cookie、ほかのアプリのキーチェーン項目、ほかのツールのログイントークンと認証情報ファイルは読み取りません。",
         "privacy.optIn": "例外: 同意してオンにした使用量の照会（Claude、Codex、Grok、OpenCode Go、Kiro）は、そのツールが保存したログイントークンまたはキーを読み取ります。そのプロバイダーに使用量やプランを問い合わせるためだけに使い、メモリにだけ保持します。",
@@ -738,7 +738,7 @@ public enum LedgerL10n {
         "general.legacyHint": "预算、状态行安装、实验功能、导出和热力图在单独的窗口中打开。",
 
         "privacy.title": "读取什么，不发送什么",
-        "privacy.reads": "读取：各工具自行记录的用量元数据（Token 数、请求数、时间、模型、限额百分比）；如有保存，还包括本地限额历史。",
+        "privacy.reads": "读取：各工具自行记录的用量元数据（Token 数、请求数、时间、模型、限额百分比、消息 ID；opencode 和 Command Code 还包括项目文件夹名）；如有保存，还包括本地限额历史。使用记录保存在这台 Mac 上。",
         "privacy.never": "不会提取或保存提示词和回复正文。不会读取浏览器 Cookie 和其他应用的钥匙串项目。默认也不读取 OAuth 令牌和凭据文件。",
         "privacy.neverSandboxed": "不会提取或保存提示词和回复正文。不会读取浏览器 Cookie、其他应用的钥匙串项目，以及其他工具的登录令牌和凭据文件。",
         "privacy.optIn": "例外：经你同意后开启的用量查询（Claude、Codex、Grok、OpenCode Go、Kiro）会读取该工具保存的登录令牌或密钥。它只用来向该提供方查询用量或套餐，并且只保留在内存中。",
@@ -917,7 +917,7 @@ public enum LedgerL10n {
         "general.legacyHint": "預算、狀態列安裝、實驗功能、匯出和熱力圖在獨立的視窗中打開。",
 
         "privacy.title": "讀取什麼，不傳送什麼",
-        "privacy.reads": "讀取：各工具自行記錄的用量中繼資料（Token 數、請求數、時間、模型、限額百分比）；如有儲存，還包括本機限額歷史。",
+        "privacy.reads": "讀取：各工具自行記錄的用量中繼資料（Token 數、請求數、時間、模型、限額百分比、訊息 ID；opencode 和 Command Code 還包括專案資料夾名稱）；如有儲存，還包括本機限額歷史。使用記錄儲存在這台 Mac 上。",
         "privacy.never": "不會取出或儲存提示詞和回覆內文。不會讀取瀏覽器 Cookie 和其他應用程式的鑰匙圈項目。預設也不讀取 OAuth 權杖和憑證檔案。",
         "privacy.neverSandboxed": "不會取出或儲存提示詞和回覆內文。不會讀取瀏覽器 Cookie、其他應用程式的鑰匙圈項目，以及其他工具的登入權杖和憑證檔案。",
         "privacy.optIn": "例外：經你同意後開啟的用量查詢（Claude、Codex、Grok、OpenCode Go、Kiro）會讀取該工具儲存的登入權杖或金鑰。它只用來向該提供方查詢用量或方案，並且只保留在記憶體中。",

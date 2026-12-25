@@ -38,8 +38,8 @@ undoes it.
 **Settings** at the bottom right of the popover → **Privacy** → turn on "Preview sample data when no
 source is connected". The popover fills with example values and shows a MOCK label.
 
-**What is read:** token counts, request counts, timestamps, model names, and the quota percentages
-the assistants publish. Prompts and responses are never extracted, stored, or sent. This build never reads
+**What is read:** token counts, request counts, timestamps, model names, message IDs, and the quota
+percentages the assistants publish; for opencode and Command Code, also the project folder name. Prompts and responses are never extracted, stored, or sent. This build never reads
 browser cookies, other apps' Keychain items, or the sign-in tokens and credential files of other tools.
 (The version we distribute outside the App Store has opt-in lookups that use an assistant's own sign-in. Our
 privacy policy lists them and says they are not in this build.)
@@ -77,7 +77,7 @@ submit.
       — app-sandbox, user-selected read-only, and network client all present in the signed bundle.
 - [x] `make build-strict` and `make test` exit 0; `gitleaks` clean on history, worktree, and staged
       diff.
-- [x] Bundle metadata: version 1.2.0 (4), `LSMinimumSystemVersion` 15.0, `LSUIElement`,
+- [x] Bundle metadata: version 1.2.1 (5), `LSMinimumSystemVersion` 15.0, `LSUIElement`,
       `com.tokenpilot.macos`, privacy manifest, icon, and string catalog all present.
 - [x] The build is signed for distribution: `xcodebuild archive` with the `TokenPilot-AppStore` scheme, then
       `-exportArchive` with method `app-store-connect` and automatic signing (checked 2026-12-25 on 1.2.0 (4)).

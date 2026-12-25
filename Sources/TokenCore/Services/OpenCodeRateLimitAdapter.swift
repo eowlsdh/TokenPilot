@@ -379,7 +379,7 @@ public struct OpenCodeRateLimitObserver: Sendable {
         if let text = window["resetsAt"] as? String {
             resetAt = openCodeUsageDate(text)
         }
-        return OpenCodeRateLimitWindow(usedPercent: Int(percent.rounded()), resetAt: resetAt)
+        return OpenCodeRateLimitWindow(usedPercent: Int(bounded: percent.rounded()), resetAt: resetAt)
     }
 
     /// Accepts offset-qualified ISO timestamps (`2026-08-14T12:00:00+09:00`) and, as a fallback,
@@ -392,7 +392,7 @@ public struct OpenCodeRateLimitObserver: Sendable {
         fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
         if let date = fractional.date(from: trimmed) { return date }
         if let seconds = Double(trimmed), seconds > 1_000 {
-            return Date(timeIntervalSince1970: seconds > 1_000_000_000_000 ? seconds / 1_000 : seconds)
+            return Date(epoch: seconds)
         }
         return nil
     }
@@ -400,5 +400,5 @@ public struct OpenCodeRateLimitObserver: Sendable {
 
 private func openCodeExpiryDate(_ value: String?) -> Date? {
     guard let value, let raw = Double(value.trimmingCharacters(in: .whitespacesAndNewlines)), raw > 0 else { return nil }
-    return Date(timeIntervalSince1970: raw > 1_000_000_000_000 ? raw / 1_000 : raw)
+    return Date(epoch: raw)
 }

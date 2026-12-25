@@ -233,7 +233,7 @@ public struct KiroUsageLimitsObserver: Sendable {
             // `percent_used` is normally an integer percentage, but a deployment may report a
             // fraction (0..1) instead. Normalize like the codex session parser so 0.5 means 50%.
             let normalized = direct > 0 && direct < 1 ? direct * 100 : direct
-            return Int(normalized.rounded())
+            return Int(bounded: normalized.rounded())
         }
         // Derive from raw counts when the API reports usage and limit instead of a percentage.
         let used = doubleValue(object["currentUsageWithPrecision"])
@@ -245,7 +245,7 @@ public struct KiroUsageLimitsObserver: Sendable {
             ?? doubleValue(object["usage_limit"])
             ?? doubleValue(object["usageLimit"])
         guard let used, let total, total > 0 else { return nil }
-        return Int(((used / total) * 100).rounded())
+        return Int(bounded: ((used / total) * 100).rounded())
     }
 
     private static func resetDate(in object: [String: Any], now: Date) -> Date? {
@@ -257,7 +257,7 @@ public struct KiroUsageLimitsObserver: Sendable {
         // arm, and a reset alert can fire on every refresh.
         if let days = doubleValue(object["days_until_reset"]) ?? doubleValue(object["daysUntilReset"]), days >= 0 {
             let calendar = Calendar.current
-            return calendar.date(byAdding: .day, value: Int(days.rounded()), to: calendar.startOfDay(for: now))
+            return calendar.date(byAdding: .day, value: Int(min(days, 3_650).rounded()), to: calendar.startOfDay(for: now))
         }
         return nil
     }
@@ -283,12 +283,12 @@ private func kiroUsageDate(_ value: Any?) -> Date? {
     if let number = value as? NSNumber {
         let raw = number.doubleValue
         guard raw > 0 else { return nil }
-        return Date(timeIntervalSince1970: raw > 1_000_000_000_000 ? raw / 1_000 : raw)
+        return Date(epoch: raw)
     }
     guard let string = value as? String else { return nil }
     let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
     if let seconds = Double(trimmed), seconds > 1_000_000 {
-        return Date(timeIntervalSince1970: seconds > 1_000_000_000_000 ? seconds / 1_000 : seconds)
+        return Date(epoch: seconds)
     }
     if let date = kiroUsageISOFractional.date(from: trimmed) { return date }
     return kiroUsageISOPlain.date(from: trimmed)

@@ -445,7 +445,7 @@ public struct GrokLocalSignalsAdapter: ProviderRefreshAdapter {
     }
 
     private static func clampedPercent(_ value: Double) -> Int {
-        min(max(Int(value.rounded()), 0), 100)
+        min(max(Int(bounded: value.rounded()), 0), 100)
     }
 
     private static func isSymbolicLink(_ url: URL) -> Bool {
@@ -711,12 +711,12 @@ public struct XAIOpenCodeBarAdapter: ProviderRefreshAdapter {
             number = nil
         }
         guard let number, number.isFinite else { return nil }
-        return min(max(Int(number.rounded()), 0), 100)
+        return min(max(Int(bounded: number.rounded()), 0), 100)
     }
 
     private static func date(from value: Any?) -> Date? {
         if let timestamp = value as? NSNumber {
-            return Date(timeIntervalSince1970: timestamp.doubleValue)
+            return Date(epoch: timestamp.doubleValue)
         }
         guard let string = value as? String else { return nil }
         let iso8601 = ISO8601DateFormatter()
@@ -2648,7 +2648,7 @@ public enum TokenPilotFormatters {
         let converted = value * currency.approximateRateFromUSD
         let amount = NSDecimalNumber(decimal: converted).doubleValue
         if currency.usesWholeUnits {
-            let rounded = Int(amount.rounded())
+            let rounded = Int(bounded: amount.rounded())
             let formatted = wholeCurrencyFormatter.withLock { formatter in
                 formatter.string(from: NSNumber(value: rounded)) ?? "\(rounded)"
             }
@@ -2672,7 +2672,7 @@ public enum TokenPilotFormatters {
     /// with no currency symbol.
     public static func creditAmount(_ value: Decimal) -> String {
         let double = NSDecimalNumber(decimal: value).doubleValue
-        if double >= 1_000 { return compactNumber(Int(double.rounded())) }
+        if double >= 1_000 { return compactNumber(Int(bounded: double.rounded())) }
         if double >= 100 { return String(format: "%.0f", double) }
         return String(format: "%.2f", double)
     }

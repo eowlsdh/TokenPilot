@@ -357,7 +357,7 @@ public struct KiroLocalSessionAdapter: ProviderAdapter, Sendable {
               let rawPercent = kiroDouble(modelState["context_usage_percentage"]) else {
             return nil
         }
-        let percent = Int(rawPercent.rounded())
+        let percent = Int(bounded: rawPercent.rounded())
         guard (0...100).contains(percent) else { return nil }
         let timestamp = kiroDate(root["updated_at"]) ?? kiroDate(root["created_at"]) ?? fallbackTimestamp
         guard let timestamp else { return nil }
@@ -402,8 +402,8 @@ private func kiroDecimal(_ value: Any?) -> Decimal? {
 }
 
 private func kiroInt(_ value: Any?) -> Int {
-    if let number = value as? NSNumber { return number.intValue }
-    if let string = value as? String, let parsed = Int(string) { return parsed }
+    if let number = value as? NSNumber { return number.intValue.bounded }
+    if let string = value as? String, let parsed = Int(string) { return parsed.bounded }
     return 0
 }
 
@@ -427,12 +427,12 @@ private func kiroDate(_ value: Any?) -> Date? {
         let raw = number.doubleValue
         guard raw > 0 else { return nil }
         // Kiro writes both second and millisecond epochs depending on the record.
-        return Date(timeIntervalSince1970: raw > 1_000_000_000_000 ? raw / 1_000 : raw)
+        return Date(epoch: raw)
     }
     guard let string = value as? String else { return nil }
     let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
     if let seconds = Double(trimmed), seconds > 1_000_000 {
-        return Date(timeIntervalSince1970: seconds > 1_000_000_000_000 ? seconds / 1_000 : seconds)
+        return Date(epoch: seconds)
     }
     if let date = kiroISOFractional.date(from: trimmed) { return date }
     return kiroISOPlain.date(from: trimmed)

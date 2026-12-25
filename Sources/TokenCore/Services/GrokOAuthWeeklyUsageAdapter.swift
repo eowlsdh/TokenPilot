@@ -707,7 +707,7 @@ public struct ProductionGrokOAuthBillingTransport: GrokOAuthBillingTransporting,
     }
 }
 
-/// Cancels every redirect; accepts only default server-trust for the fixed host:443.
+/// Cancels every redirect; for the fixed host:443, leaves the certificate check to the system.
 private final class GrokOAuthBillingSessionDelegate: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
     private static let fixedHost = "cli-chat-proxy.grok.com"
 
@@ -730,11 +730,10 @@ private final class GrokOAuthBillingSessionDelegate: NSObject, URLSessionTaskDel
         guard challenge.previousFailureCount == 0,
               challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
               challenge.protectionSpace.host == Self.fixedHost,
-              challenge.protectionSpace.port == 443,
-              let trust = challenge.protectionSpace.serverTrust else {
+              challenge.protectionSpace.port == 443 else {
             completionHandler(.cancelAuthenticationChallenge, nil)
             return
         }
-        completionHandler(.useCredential, URLCredential(trust: trust))
+        completionHandler(.performDefaultHandling, nil)
     }
 }

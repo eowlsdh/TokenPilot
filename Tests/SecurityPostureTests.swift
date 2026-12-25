@@ -32,6 +32,32 @@ final class SecurityPostureTests: XCTestCase {
         XCTAssertTrue(FileManager.default.isExecutableFile(atPath: root.appendingPathComponent("Scripts/check-gitignore.sh").path))
     }
 
+    /// A manual run used to build the branch it was started from and publish that under the tag it was given.
+    func testReleaseWorkflowBuildsTheTagItPublishes() throws {
+        let release = try String(contentsOf: Self.projectRootURL().appendingPathComponent(".github/workflows/release.yml"))
+        let checkouts = release.components(separatedBy: "uses: actions/checkout@").dropFirst()
+            .map { $0.components(separatedBy: "\n\n")[0] }
+
+        XCTAssertEqual(checkouts.count, 2)
+        // An empty ref is the pushed commit. The second job builds what the first one scanned.
+        XCTAssertTrue(checkouts.first?.contains("ref: ${{ inputs.tag && format('refs/tags/{0}', inputs.tag) || '' }}") == true)
+        XCTAssertTrue(checkouts.last?.contains("ref: ${{ needs.secret-scan.outputs.commit }}") == true)
+        XCTAssertTrue(release.contains("commit: ${{ steps.commit.outputs.sha }}"))
+    }
+
+    /// `URLCredential(trust:)` accepts whatever certificate the server showed. Some of these requests carry a sign-in.
+    func testNoCodeAcceptsACertificateTheSystemHasNotChecked() throws {
+        let sources = Self.projectRootURL().appendingPathComponent("Sources")
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+
+        XCTAssertGreaterThan(files.count, 50)
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            XCTAssertFalse(text.contains("URLCredential(trust"), file.lastPathComponent)
+        }
+    }
+
     func testAppStoreEntitlementsEnableSandboxWithoutChangingDefaultProfile() throws {
         let root = Self.projectRootURL()
         let defaultEntitlements = try Self.plistDictionary(at: root.appendingPathComponent("Resources/TokenPilot.entitlements"))

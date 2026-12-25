@@ -304,13 +304,13 @@ public struct UsageEvent: Codable, Equatable, Identifiable, Sendable {
         self.provider = provider
         self.model = model
         self.timestamp = timestamp
-        self.inputTokens = max(inputTokens, 0)
-        self.outputTokens = max(outputTokens, 0)
-        self.cacheReadTokens = max(cacheReadTokens, 0)
-        self.cacheCreationTokens = max(cacheCreationTokens, 0)
-        self.reasoningTokens = max(reasoningTokens, 0)
-        self.toolTokens = max(toolTokens, 0)
-        self.requestCount = max(requestCount, 0)
+        self.inputTokens = Self.count(inputTokens)
+        self.outputTokens = Self.count(outputTokens)
+        self.cacheReadTokens = Self.count(cacheReadTokens)
+        self.cacheCreationTokens = Self.count(cacheCreationTokens)
+        self.reasoningTokens = Self.count(reasoningTokens)
+        self.toolTokens = Self.count(toolTokens)
+        self.requestCount = Self.count(requestCount)
         self.estimatedCostUSD = estimatedCostUSD
         self.source = source
         self.dataSource = dataSource
@@ -318,7 +318,7 @@ public struct UsageEvent: Codable, Equatable, Identifiable, Sendable {
         self.isExperimental = isExperimental
         self.authType = authType
         self.durationMS = durationMS
-        self.totalTokensOverride = totalTokensOverride.map { max($0, 0) }
+        self.totalTokensOverride = totalTokensOverride.map(Self.count)
         self.projectLabel = projectLabel
     }
 
@@ -397,6 +397,9 @@ public struct UsageEvent: Codable, Equatable, Identifiable, Sendable {
         try container.encodeIfPresent(projectLabel, forKey: .projectLabel)
         try container.encodeIfPresent(sourceEventID, forKey: .sourceEventID)
     }
+
+    /// No event is anywhere near a trillion tokens. A broken count must not overflow the sums built on it.
+    private static func count(_ value: Int) -> Int { min(max(value, 0), 1_000_000_000_000) }
 
     private var componentTokenTotal: Int {
         inputTokens + outputTokens + cacheReadTokens + cacheCreationTokens + reasoningTokens + toolTokens
@@ -1065,7 +1068,7 @@ public struct ProviderLimitSample: Codable, Equatable, Identifiable, Sendable {
         self.confidence = confidence
         self.source = source
         self.totalTokens = totalTokens.map { max($0, 0) }
-        self.id = id ?? "\(provider.rawValue)-\(window.rawValue)-\(Int(timestamp.timeIntervalSince1970))-\(self.usedPercent)"
+        self.id = id ?? "\(provider.rawValue)-\(window.rawValue)-\(Int(bounded: timestamp.timeIntervalSince1970))-\(self.usedPercent)"
     }
 }
 
