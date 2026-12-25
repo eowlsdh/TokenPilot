@@ -111,4 +111,6 @@ submit.
       gives a contact email.
 - [x] App Store Connect record created on 2026-12-25 (macOS, primary language English, `com.tokenpilot.macos`).
       Set its version to the one you upload; it starts as 1.0.
-- [ ] Upload the build, enter the listing, and answer App Privacy from the section above.
+- [x] Build 1.2.0 (4) uploaded and attached, listing entered in five languages, App Privacy answered but not yet
+      published (2026-12-25).
+- [ ] Review contact, age rating, content rights, price, and countries. Mainland China asks for extra filings.
