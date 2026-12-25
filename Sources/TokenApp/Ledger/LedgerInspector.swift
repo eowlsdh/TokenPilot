@@ -570,7 +570,7 @@ struct LedgerPrivacyPage: View {
     /// The sandboxed build has none of the opt-in lookups, so it can say "never" where the other says "by default".
     private var statements: [String] {
         model.isSandboxedRuntime
-            ? ["reads", "neverSandboxed", "networkSandboxed", "telemetry"]
+            ? ["reads", "ageRangeSandboxed", "neverSandboxed", "networkSandboxed", "telemetry"]
             : ["reads", "never", "optIn", "network", "telemetry"]
     }
 

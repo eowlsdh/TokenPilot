@@ -16,6 +16,16 @@ External notifications are optional and off by default.
 - Grok Build local context metadata from files named `signals.json` below `~/.grok/sessions/`. Only numeric context fields are parsed.
 - Optional, default-off EXPERIMENTAL/UNOFFICIAL Grok OAuth weekly usage: after explicit consent only, the selected access token and expiry from fixed `~/.grok/auth.json` for one fixed weekly billing request (memory-only; never logged, stored, diagnosed, or exported).
 
+## Age Range
+
+California law asks an app from an app store to request the user's age range. The App Store version does this through Apple's Declared Age Range API, on macOS 27.3 or later, only when your App Store account is in the United States. Version 1.2.1 and earlier do not ask. The system decides whether to ask you before sharing.
+
+To decide, TokenPilot reads the country of your App Store account from Apple's StoreKit, at launch, until the request has been answered. It does not save, log, export, or send that country.
+
+TokenPilot receives an age range, never a birth date. It keeps the range on your Mac, in memory only: it is not saved, logged, exported, or sent by TokenPilot anywhere. To avoid asking again at every launch, TokenPilot saves a yes-or-no setting saying that the request was answered. While it has not been, TokenPilot saves the time of the last attempt, so that a failed request is made again at most once a day; that time is removed once there is an answer. Versions distributed outside the App Store do not request an age range.
+
+These two checks are carried out by macOS and Apple's services, which may contact Apple to do so.
+
 ## Opt-in usage lookups
 
 The App Store version does not have these lookups or the Codex limit hints: it never uses another tool's sign-in. The rest of this section is about the version distributed outside the App Store.
@@ -68,7 +78,7 @@ TokenPilot stores app preferences locally on the Mac. Secrets you enter yourself
 
 ## Network Use
 
-The default product promise is local-first. Network use is limited to features that the user explicitly enables or runs: balance and usage lookups for providers whose API key you saved, provider status pages when you check all connections, optional external notifications, an opt-in local connector, and the opt-in usage lookups listed above. Any external submission, account login, or credential-based provider access must be clearly labeled.
+The default product promise is local-first. Network use is limited to features that the user explicitly enables or runs: balance and usage lookups for providers whose API key you saved, provider status pages when you check all connections, optional external notifications, an opt-in local connector, and the opt-in usage lookups listed above. Any external submission, account login, or credential-based provider access must be clearly labeled. One exception is not switched on by the user: the App Store version's age range and account country checks described under "Age Range", which macOS handles.
 
 Grok Build local-context ingestion is local-only: TokenPilot considers only files named `signals.json` beneath `~/.grok/sessions/`, rejects symlinks, reads at most 120 files per scan, and rejects files larger than 256 KiB. It parses only numeric context fields. These values describe local context remaining and are not subscription quota, provider quota, or API billing; they must not be compared with or represented as any of those measures. The local-context feature never reads `~/.grok/auth.json`, OAuth tokens, prompts, responses, or other Grok credential/session content.
 

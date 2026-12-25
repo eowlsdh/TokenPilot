@@ -154,6 +154,10 @@ final class TokenPilotViewModel: ObservableObject {
     @Published var hasSavedOpenRouterAPIKey = false
     /// Transient presentation-only experimental OAuth weekly result. Never persisted or sunk.
     @Published private(set) var xaiOAuthResult: XAIRefreshResult?
+    /// California AB 1043 age bracket; nil until the launch check answers, and on launches after it
+    /// was answered once. Memory only, and no screen or feature depends on it yet.
+    private(set) var ageSignal: AgeSignal?
+    private let ageSignalCheck = AgeSignalCheck()
     @Published private var menuBarNow = Date()
     @Published var settings: AppSettings {
         didSet {
@@ -255,6 +259,15 @@ final class TokenPilotViewModel: ObservableObject {
     private func refreshConnectionDiagnostics() async {
         let sources = await connectionService.checkAll(settings: settings)
         applyDataSources(sources)
+    }
+
+    /// Asks for the age signal. Nothing waits for it, and no answer blocks the app.
+    func checkAgeSignal() async {
+#if DEBUG
+        guard !debugFixtureMode else { return }
+#endif
+        let explanation = LedgerL10n.text("ageRange.why", settings.localization.language)
+        ageSignal = await ageSignalCheck.run(SystemAgeSignalSource(explanation: explanation))
     }
 
     /// The login item is the system truth; fold its state into settings once at startup.

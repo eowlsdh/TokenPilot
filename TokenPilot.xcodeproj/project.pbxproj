@@ -83,7 +83,9 @@
 		84654F6548DC3A290D4FAAFB /* OpenCodeRateLimitAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2200A10C18105C907F2009B0 /* OpenCodeRateLimitAdapter.swift */; };
 		86EB3DD5E46A1CED50F045A1 /* OpenCodeAdapter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2411CC24DF0CCD62A2C523E5 /* OpenCodeAdapter.swift */; };
 		895343DBE4C272B516A299E3 /* ProviderMark-xai.svg in Resources */ = {isa = PBXBuildFile; fileRef = B7A0460824CDA0A86AAF7AC7 /* ProviderMark-xai.svg */; };
+		8F2D49B29349B19223E9362B /* SystemAgeSignalSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3A2F0B5126DFF3A1788D8B9 /* SystemAgeSignalSource.swift */; };
 		90886E1CD4144920A9AC1E19 /* TokenPilotCLIService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B7119419774B248D1838B92 /* TokenPilotCLIService.swift */; };
+		90C9CE883E3C5F9420B3D440 /* AgeSignalService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6F58DE4A050D1C11D335DE50 /* AgeSignalService.swift */; };
 		91E9190FFF31916478903D7D /* DataSourceConnectionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A74A389CD470FD21491DE89 /* DataSourceConnectionService.swift */; };
 		958DBA063918B18A697F3E7A /* StatuslineBridgeInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 849F97F59F52260B4046B350 /* StatuslineBridgeInstaller.swift */; };
 		97BE2B5AFD5F287FD1BFB15B /* ThroughputService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C52D495D4B9427D03208B44 /* ThroughputService.swift */; };
@@ -225,6 +227,7 @@
 		65E88F5E223DC79C030158CC /* TokenPilotRelativeTimestamp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TokenPilotRelativeTimestamp.swift; sourceTree = "<group>"; };
 		68ECF3CA8ED87CBD71369496 /* ExperimentalUsageAdapters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExperimentalUsageAdapters.swift; sourceTree = "<group>"; };
 		6C7027FD2764900C72598C45 /* QuickCommandService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickCommandService.swift; sourceTree = "<group>"; };
+		6F58DE4A050D1C11D335DE50 /* AgeSignalService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgeSignalService.swift; sourceTree = "<group>"; };
 		724C1A61B414D5167A36B5EA /* ProviderCacheEfficiencyService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderCacheEfficiencyService.swift; sourceTree = "<group>"; };
 		79B3515D61C64EEA4A95E937 /* ProviderMark-kiro.svg */ = {isa = PBXFileReference; path = "ProviderMark-kiro.svg"; sourceTree = "<group>"; };
 		7A74A389CD470FD21491DE89 /* DataSourceConnectionService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataSourceConnectionService.swift; sourceTree = "<group>"; };
@@ -264,6 +267,7 @@
 		C01AF648B74087EA2A13B3BE /* TokenPilotMark.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = TokenPilotMark.png; sourceTree = "<group>"; };
 		C0A0828BDA679ABB71EFC367 /* LaunchAtLoginService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchAtLoginService.swift; sourceTree = "<group>"; };
 		C171CC676037A7493F4CB110 /* ProviderMark-gemini.png */ = {isa = PBXFileReference; lastKnownFileType = image.png; path = "ProviderMark-gemini.png"; sourceTree = "<group>"; };
+		C3A2F0B5126DFF3A1788D8B9 /* SystemAgeSignalSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemAgeSignalSource.swift; sourceTree = "<group>"; };
 		C6AB829304E758493E32E82E /* BudgetHistoryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BudgetHistoryService.swift; sourceTree = "<group>"; };
 		C80B503F14E2EB894F94B417 /* ProviderMark-deepseek.svg */ = {isa = PBXFileReference; path = "ProviderMark-deepseek.svg"; sourceTree = "<group>"; };
 		C88C50D3D6C8C0C3DE8371B9 /* LedgerBoardView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerBoardView.swift; sourceTree = "<group>"; };
@@ -440,6 +444,7 @@
 				5129FD260F3C1BCD2EFFB135 /* Resources */,
 				2356D83454C0DBC5A277BDE5 /* ViewModels */,
 				09C398DC89B8D31E6CAC5FC8 /* Views */,
+				C3A2F0B5126DFF3A1788D8B9 /* SystemAgeSignalSource.swift */,
 				7AF85435D216D4CCE4759C5D /* TokenMonitorApp.swift */,
 			);
 			name = TokenApp;
@@ -484,6 +489,7 @@
 			isa = PBXGroup;
 			children = (
 				2A92F24BF5D81D77208BF2DB /* ActivityMilestoneService.swift */,
+				6F58DE4A050D1C11D335DE50 /* AgeSignalService.swift */,
 				ACE9E89C05ED618276E602B8 /* AggregationService.swift */,
 				FB629156BFB205B483CB2E58 /* AppReviewPromptService.swift */,
 				37C3A622F96B3895E69044EF /* BenchmarkAdapters.swift */,
@@ -683,6 +689,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				B8AF3648C43AF028950A7633 /* ActivityMilestoneService.swift in Sources */,
+				90C9CE883E3C5F9420B3D440 /* AgeSignalService.swift in Sources */,
 				1E1615C81D157F33CD427108 /* AggregationService.swift in Sources */,
 				9CD7FC35C374B597986DADB2 /* AppReviewPromptService.swift in Sources */,
 				70AFD077F8AF06F7DC386797 /* AppSettings+Providers.swift in Sources */,
@@ -793,6 +800,7 @@
 				0D8AD096CD83596811EFAFC2 /* QuickCommandPaletteOverlay.swift in Sources */,
 				CAC646A8AF1384AB2D324AFE /* SettingsScreen.swift in Sources */,
 				221AE2B45B468CB6104E1109 /* SettingsSidebarWindow.swift in Sources */,
+				8F2D49B29349B19223E9362B /* SystemAgeSignalSource.swift in Sources */,
 				4495EB2C19FE2ACFD8F5D3F5 /* TokenMonitorApp.swift in Sources */,
 				598A21393FDDEFC2D0ED3511 /* TokenPilotAppIntents.swift in Sources */,
 				B873551CAAA7971482C629F4 /* TokenPilotDesign.swift in Sources */,
