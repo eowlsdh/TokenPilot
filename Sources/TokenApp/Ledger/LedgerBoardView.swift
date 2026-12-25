@@ -313,7 +313,7 @@ struct LedgerHero: View {
 
             LedgerRuler(
                 fraction: window.fillFraction(display),
-                elapsedFraction: window.elapsedFraction(now: now),
+                clockFraction: window.clockFraction(display, now: now),
                 divisions: window.rulerDivisions,
                 color: LedgerPalette.bar(window.risk, scheme)
             )
@@ -325,8 +325,8 @@ struct LedgerHero: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
-                if let elapsed = window.elapsedFraction(now: now) {
-                    Text(LedgerL10n.format("hero.elapsed", language, Int((elapsed * 100).rounded())))
+                if let clock = window.clockText(display, language: language, now: now) {
+                    Text(clock)
                         .foregroundStyle(LedgerPalette.textFaint(scheme))
                         .fixedSize()
                 }
@@ -550,7 +550,7 @@ struct LedgerWindowCell: View {
             }
             LedgerBar(
                 fraction: window.fillFraction(display),
-                elapsedFraction: window.elapsedFraction(now: now),
+                clockFraction: window.clockFraction(display, now: now),
                 color: LedgerPalette.bar(window.risk, scheme),
                 height: 3
             )
@@ -589,7 +589,7 @@ struct LedgerWindowDetailRow: View {
                 }
                 LedgerBar(
                     fraction: window.fillFraction(model.settings.capacityPercentDisplay),
-                    elapsedFraction: window.elapsedFraction(now: now),
+                    clockFraction: window.clockFraction(model.settings.capacityPercentDisplay, now: now),
                     color: LedgerPalette.bar(window.risk, scheme)
                 )
             }

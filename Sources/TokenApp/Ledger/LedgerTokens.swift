@@ -135,14 +135,14 @@ enum LedgerType {
     }
 }
 
-/// Thin quota bar with an optional "time elapsed in window" tick.
+/// Thin quota bar with an optional tick for the window's clock.
 ///
-/// `fraction` is the shown value (remaining or used) as 0...1. `elapsedFraction` is how far the
-/// window's clock has run: a tick to its right means the bar is being consumed faster than time.
+/// `fraction` is the shown value (remaining or used) as 0...1. `clockFraction` is the time on the same
+/// terms, left or gone: with the remaining value, a fill that stops short of the tick runs out early.
 struct LedgerBar: View {
     @Environment(\.ledgerScheme) private var scheme
     var fraction: Double
-    var elapsedFraction: Double?
+    var clockFraction: Double?
     var color: Color
     var height: CGFloat = 5
 
@@ -159,11 +159,11 @@ struct LedgerBar: View {
                 Capsule()
                     .fill(color)
                     .frame(width: clamped > 0 ? max(width * clamped, 2) : 0, height: height)
-                if let elapsedFraction {
+                if let clockFraction {
                     Rectangle()
                         .fill(LedgerPalette.text(scheme).opacity(0.55))
                         .frame(width: 1, height: tickHeight)
-                        .offset(x: max(0, min(width * min(max(elapsedFraction, 0), 1), width - 1)) - 0.5)
+                        .offset(x: max(0, min(width * min(max(clockFraction, 0), 1), width - 1)) - 0.5)
                 }
             }
             .frame(height: tickHeight, alignment: .center)
@@ -176,7 +176,7 @@ struct LedgerBar: View {
 struct LedgerRuler: View {
     @Environment(\.ledgerScheme) private var scheme
     var fraction: Double
-    var elapsedFraction: Double?
+    var clockFraction: Double?
     var divisions: Int
     var color: Color
 
@@ -192,12 +192,12 @@ struct LedgerRuler: View {
                     .mask(alignment: .leading) {
                         Rectangle().frame(width: width * min(max(fraction, 0), 1))
                     }
-                if let elapsedFraction {
+                if let clockFraction {
                     Rectangle()
                         .fill(LedgerPalette.text(scheme))
                         .frame(width: 1.5, height: height + 8)
                         .background(Rectangle().fill(LedgerPalette.background(scheme)).frame(width: 5.5, height: height))
-                        .offset(x: min(width * min(max(elapsedFraction, 0), 1), width - 1.5))
+                        .offset(x: min(width * min(max(clockFraction, 0), 1), width - 1.5))
                 }
             }
             .frame(height: height + 8)

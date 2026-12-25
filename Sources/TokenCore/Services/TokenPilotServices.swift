@@ -1733,6 +1733,7 @@ public final class UsageStore: @unchecked Sendable {
         settings: AppSettings,
         intent: UsageRefreshIntent = .automaticTimer
     ) async -> Result {
+        let settings = executionCapability.isSandboxed ? settings.withoutCredentialLookups() : settings
         let observedAt = Date()
         let enabledProviders = Set(settings.enabledProviders)
         var snapshots: [ProviderSnapshot] = []

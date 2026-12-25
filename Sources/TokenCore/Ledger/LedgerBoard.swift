@@ -70,6 +70,18 @@ public struct LedgerWindow: Identifiable, Equatable, Sendable {
         return min(max(1 - remaining / total, 0), 1)
     }
 
+    /// Where the clock's mark goes on the bar. A bar that shows what is left is compared with the time left,
+    /// one that shows what is used with the time gone, so the fill and the mark can be read against each other.
+    public func clockFraction(_ display: CapacityPercentDisplay, now: Date) -> Double? {
+        elapsedFraction(now: now).map { display == .used ? $0 : 1 - $0 }
+    }
+
+    public func clockText(_ display: CapacityPercentDisplay, language: TokenPilotLanguage, now: Date) -> String? {
+        clockFraction(display, now: now).map {
+            LedgerL10n.format(display == .used ? "hero.elapsed" : "hero.timeLeft", language, Int(($0 * 100).rounded()))
+        }
+    }
+
     /// How many equal blocks the window's ruler has: hours for a short window, quarters for a day, days
     /// for a week or two. A month stays whole, since thirty slivers say nothing.
     public var rulerDivisions: Int {
@@ -608,7 +620,7 @@ extension LedgerWindow {
             resetText(language: language, now: now, spoken: true),
             source.label(language),
             paceSentence(language: language, now: now, spoken: true),
-            elapsedFraction(now: now).map { LedgerL10n.format("hero.elapsed", language, Int(($0 * 100).rounded())) }
+            clockText(display, language: language, now: now)
         ].compactMap { $0 }.joined(separator: ", ")
     }
 

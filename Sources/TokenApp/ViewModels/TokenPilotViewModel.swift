@@ -2255,7 +2255,7 @@ final class TokenPilotViewModel: ObservableObject {
         }
         guard let source = dataSources[provider] else { return t("Run Check Connection to scan local paths.") }
         if provider == .codex {
-            if settings.codexManual.webConnectorEnabled {
+            if settings.codexManual.webConnectorEnabled, !isSandboxedRuntime {
                 return t("Asks the local Codex CLI app-server for account/rateLimits/read. This connector does not read, store, display, or export Codex access tokens.")
             }
             if connectionService.preferredUsablePath(in: source) != nil {
@@ -3110,6 +3110,7 @@ enum TokenPilotDebugScenario: String, CaseIterable {
     case claudeOfficialFresh
     case claudeOfficialStale
     case codexLocalOnly
+    case codexSessionLimits
     case codexConnectorExperimental
     case codexManual
     case deepseekOfficialBalance
@@ -3317,6 +3318,29 @@ struct TokenPilotDebugFixture {
                 scenario: scenario,
                 settings: baseSettings(menuBarTarget: .codex),
                 snapshots: snapshots
+            )
+
+        case .codexSessionLimits:
+            // What most people see: the limits Codex wrote into its own session log.
+            let snapshots = [
+                ProviderSnapshot(
+                    provider: .codex,
+                    updatedAt: fixedReferenceDate,
+                    fiveHour: limitWindow(.fiveHour, used: 41, resetAfter: 5_400, confidence: .medium, providerWindowID: "rate-limit", durationMinutes: 300),
+                    weekly: limitWindow(.weekly, used: 33, resetAfter: 259_200, confidence: .medium, providerWindowID: "rate-limit", durationMinutes: 10_080),
+                    todayTokens: 4_100,
+                    confidence: .medium,
+                    dataSource: .localLog
+                )
+            ]
+            return fixture(
+                scenario: scenario,
+                settings: baseSettings(menuBarTarget: .codex),
+                snapshots: snapshots,
+                observations: [
+                    percentObservation(seriesID: codexPrimarySeries(), used: 41, resetAfter: 5_400, authority: .providerReported, stability: .compatibilityBridge, comparability: .comparable),
+                    percentObservation(seriesID: codexSecondarySeries(), used: 33, resetAfter: 259_200, authority: .providerReported, stability: .compatibilityBridge, comparability: .comparable)
+                ]
             )
 
         case .codexConnectorExperimental:
@@ -3876,6 +3900,8 @@ struct TokenPilotDebugFixture {
         case .codexManual, .deepseekManualBalance:
             return .manual
         case .antigravityBridge:
+            return .compatibilityBridge
+        case .codexSessionLimits:
             return .compatibilityBridge
         case .empty, .runtimeRecoveryRequired, .alertsPendingDeepSeekCurrency:
             return .disconnected

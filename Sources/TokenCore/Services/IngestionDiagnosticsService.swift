@@ -195,6 +195,9 @@ public enum IngestionDiagnosticsService {
                 return "Local tokens connected; install the Claude statusline bridge for 5h/7d quota windows."
             }
         case .codex:
+            if !hasQuotaWindow, ProviderSourceAccess.isSandboxed {
+                return "Start a fresh Codex session."
+            }
             if !hasQuotaWindow && !settings.codexManual.webConnectorEnabled {
                 return "Enable Codex app-server limit hints in Settings or start a fresh Codex session."
             }

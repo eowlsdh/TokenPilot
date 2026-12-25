@@ -131,6 +131,19 @@ extension AppSettings {
         set { discordNotificationsEnabled = newValue; discord.isEnabled = newValue }
     }
 
+    /// The same settings with every lookup that relies on another tool's sign-in turned off, including the
+    /// Codex limit hints, which start the Codex CLI. The sandboxed build uses these: it does not offer the
+    /// lookups, and settings can arrive with consent in them.
+    public func withoutCredentialLookups() -> AppSettings {
+        var settings = self
+        settings.experimentalUsage = ExperimentalUsageSettings()
+        settings.xAI.experimentalOAuthWeeklyConsentVersion = nil
+        settings.openCode.rateLimitConsentVersion = nil
+        settings.kiro.usageLimitsConsentVersion = nil
+        settings.codexManual.webConnectorEnabled = false
+        return settings
+    }
+
     public var claudeUsageProbeEnabled: Bool {
         experimentalUsage.claudeProbeEnabled
     }

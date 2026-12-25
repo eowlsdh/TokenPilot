@@ -13,10 +13,16 @@ public final class DataSourceConnectionService: @unchecked Sendable {
 
     private let pathResolver: DefaultPathResolver
     private let fileManager: FileManager
+    private let executionCapability: XAIExecutionCapability
 
-    public init(pathResolver: DefaultPathResolver = DefaultPathResolver(), fileManager: FileManager = .default) {
+    public init(
+        pathResolver: DefaultPathResolver = DefaultPathResolver(),
+        fileManager: FileManager = .default,
+        executionCapability: XAIExecutionCapability = .current
+    ) {
         self.pathResolver = pathResolver
         self.fileManager = fileManager
+        self.executionCapability = executionCapability
     }
 
     public func checkAll(settings: AppSettings) async -> [ProviderDataSource] {
@@ -36,6 +42,7 @@ public final class DataSourceConnectionService: @unchecked Sendable {
     }
 
     public func check(settings: AppSettings, provider: Provider, existingSnapshot: ProviderSnapshot?) async -> ProviderDataSource {
+        let settings = executionCapability.isSandboxed ? settings.withoutCredentialLookups() : settings
         if provider == .xai {
             return classifyXAI(settings: settings)
         }
