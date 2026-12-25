@@ -107,7 +107,8 @@ submit.
       Cosmetic, not blocking.
 - [x] **Privacy policy URL:** https://github.com/eowlsdh/TokenPilot/blob/main/docs/PRIVACY.md. It is public, and
       the app opens it from Inspector → Privacy. Merge this branch first, so the page matches the build.
-- [ ] **Support URL.** App Store Connect wants a page with real contact information. Choose which contact to
-      publish.
-- [ ] App Store Connect: create the record, upload the build, answer App Privacy from the section
-      above.
+- [x] **Support URL:** https://daejinlab.com/contact/, saved for English on 2026-12-25. The page is in Korean and
+      gives a contact email.
+- [x] App Store Connect record created on 2026-12-25 (macOS, primary language English, `com.tokenpilot.macos`).
+      Its version is still the default 1.0; set it to the version you upload.
+- [ ] Upload the build, enter the listing, and answer App Privacy from the section above.
