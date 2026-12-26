@@ -36,11 +36,11 @@ undoes it.
 
 **Age range request (California AB 1043).** On macOS 27.3 or later, at launch, the app may open a small
 window saying why, and ask for the age range with Apple's Declared Age Range API. It does so only when
-the App Store account is in the United States, and not again once it has had an answer. If the request
-fails, it is made again at a later launch, at most once
-a day. The window closes by itself. The range stays in memory and is not saved or sent; the app saves
-only that the request was answered, or until then the time of the last attempt. No feature changes with
-the answer, and declining changes nothing.
+the App Store account is in the United States, and not again once it has had an answer. Apple's sheet can
+take several seconds to appear; the window shows progress until then. If the request fails, it is made
+again at a later launch, at most once a day. The window closes by itself. The range stays in memory and is
+not saved or sent; the app saves only that the request was answered, or until then the time of the last
+attempt. No feature changes with the answer, and declining changes nothing.
 
 **To see the app do something without installing an assistant:** click the menu bar item, then
 **Settings** at the bottom right of the popover → **Privacy** → turn on "Preview sample data when no
@@ -89,10 +89,10 @@ submit.
       — app-sandbox, user-selected read-only, and network client all present in the signed bundle.
 - [x] `make build-strict` and `make test` exit 0; `gitleaks` clean on history, worktree, and staged
       diff.
-- [x] Bundle metadata: version 1.2.1 (6), `LSMinimumSystemVersion` 15.0, `LSUIElement`,
+- [x] Bundle metadata: version 1.2.2 (7), `LSMinimumSystemVersion` 15.0, `LSUIElement`,
       `com.tokenpilot.macos`, privacy manifest, icon, and string catalog all present.
 - [x] The build is signed for distribution: `xcodebuild archive` with the `TokenPilot-AppStore` scheme, then
-      `-exportArchive` with method `app-store-connect` and automatic signing (checked 2026-12-25 on 1.2.1 (6), which contains no `ProviderMark-*` file).
+      `-exportArchive` with method `app-store-connect` and automatic signing (checked 2026-12-26 on 1.2.2 (7), which contains no `ProviderMark-*` file).
 - [x] Version and OS floor each have exactly one source (`project.yml`); tests pin that `build.sh`
       reads rather than restates them, and that SwiftPM and Xcode agree.
 - [x] Listing copy drafted in `docs/app-store-listing.md`; the privacy, network and screen claims were
@@ -130,9 +130,10 @@ submit.
 - [x] Submitted for review on 2026-12-25 at 14:36 KST. **1.2.1 is not to be released, even if it is
       approved** (decided 2026-12-26): it does not ask for the age range. The next version does.
 
-**Before submitting a version that asks for the age range** (run both on the exported app):
+**Before submitting a version that asks for the age range** (run both on the exported app; checked 2026-12-26
+on 1.2.2 (7), which was exported on this Mac and not uploaded — repeat for the build that is):
 
-- [ ] `otool -L TokenPilot.app/Contents/MacOS/TokenPilot` lists `DeclaredAgeRange`. **If it does not,
+- [x] `otool -L TokenPilot.app/Contents/MacOS/TokenPilot` lists `DeclaredAgeRange`. **If it does not,
       the build was made with a toolchain older than Xcode 27, which leaves the age request out without
       any error.**
-- [ ] `codesign -d --entitlements - TokenPilot.app` shows `com.apple.developer.declared-age-range`.
+- [x] `codesign -d --entitlements - TokenPilot.app` shows `com.apple.developer.declared-age-range`.
