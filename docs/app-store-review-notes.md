@@ -127,11 +127,16 @@ submit.
       screenshots replaced, App Privacy published as "Data Not Collected" (2026-12-25).
 - [x] Review contact, age rating (4+), content rights (no third-party content), price (free), and countries
       (174, without mainland China, which asks for extra filings).
-- [x] Submitted for review on 2026-12-25 at 14:36 KST. **1.2.1 is not to be released, even if it is
-      approved** (decided 2026-12-26): it does not ask for the age range. The next version does.
+- [x] 1.2.1 (6) was submitted on 2026-12-25 and withdrawn on 2026-12-26 before review started, because it
+      does not ask for the age range.
+- [x] **1.2.2 (7) submitted for review on 2026-12-26 at 09:52 KST**, with the listing in five languages and the
+      notes above updated. Release after approval is manual.
+- [x] Age rating questionnaire: "Age Assurance" stays "No" (checked 2026-12-26). The form asks for controls that
+      restrict content or features, and nothing in the app depends on age. Apple's definition names the
+      Declared Age Range API as an example, so review may ask; the notes above explain the request.
 
 **Before submitting a version that asks for the age range** (run both on the exported app; checked 2026-12-26
-on 1.2.2 (7), which was exported on this Mac and not uploaded — repeat for the build that is):
+on 1.2.2 (7), exported on this Mac from the same archive that was uploaded):
 
 - [x] `otool -L TokenPilot.app/Contents/MacOS/TokenPilot` lists `DeclaredAgeRange`. **If it does not,
       the build was made with a toolchain older than Xcode 27, which leaves the age request out without
