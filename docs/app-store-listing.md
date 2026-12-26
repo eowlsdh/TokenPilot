@@ -53,9 +53,12 @@ Pair with `docs/app-store-review-notes.md`, which holds the reviewer notes and t
   >
   > **Private by construction**
   > No account. No analytics. No telemetry. Prompts and responses are never extracted or stored. Browser
-  > cookies, and the sign-in tokens and credential files of other tools, are never read. Nothing goes out
-  > by default. Network access happens only for provider APIs you enable with your own key, status pages
-  > when you check your connections, and alerts you set up.
+  > cookies, and the sign-in tokens and credential files of other tools, are never read. By default
+  > TokenPilot itself sends no request. Network access happens only for provider APIs you enable with your
+  > own key, status pages when you check your connections, and alerts you set up. On macOS 27.3 or later,
+  > if your App Store account is in the United States, the app asks Apple for your age range, as California
+  > law requires. macOS handles that and the account country check, and may contact Apple to do so.
+  > TokenPilot saves and sends neither.
   >
   > Available in English, Korean, Japanese, Simplified Chinese, and Traditional Chinese.
   >
@@ -101,7 +104,7 @@ Pair with `docs/app-store-review-notes.md`, which holds the reviewer notes and t
   > CLI status line용 한 줄 요약을 출력해 터미널 작업 중에도 현재 모델과 잔여 한도, 오늘의 토큰·비용을 확인할 수 있습니다.
   >
   > **설계부터 프라이버시 우선**
-  > 계정 없음. 분석 없음. 텔레메트리 없음. 프롬프트와 응답은 꺼내거나 저장하지 않습니다. 브라우저 쿠키, 다른 도구의 로그인 토큰과 자격 증명 파일은 읽지 않습니다. 기본값에서는 바깥으로 나가는 요청이 없습니다. 직접 저장한 키로 쓰는 공급자 API, 연결 확인 때의 상태 페이지, 직접 설정한 알림에만 네트워크를 씁니다.
+  > 계정 없음. 분석 없음. 텔레메트리 없음. 프롬프트와 응답은 꺼내거나 저장하지 않습니다. 브라우저 쿠키, 다른 도구의 로그인 토큰과 자격 증명 파일은 읽지 않습니다. 기본값에서 TokenPilot이 직접 보내는 요청은 없습니다. 직접 저장한 키로 쓰는 공급자 API, 연결 확인 때의 상태 페이지, 직접 설정한 알림에만 네트워크를 씁니다. macOS 27.3 이상에서 App Store 계정 국가가 미국이면 캘리포니아 법에 따라 Apple에 연령대를 요청합니다. 계정 국가와 연령대 확인은 macOS가 처리하며, 이때 Apple과 통신할 수 있습니다. TokenPilot은 둘 다 저장하거나 보내지 않습니다.
   >
   > 지원 언어: 한국어, 영어, 일본어, 중국어(간체), 중국어(번체).
   >
@@ -143,7 +146,7 @@ Pair with `docs/app-store-review-notes.md`, which holds the reviewer notes and t
   > ターミナルのステータスラインにモデル名・残り枠・今日のトークン数とコストを 1 行で表示できます。
   >
   > **プライバシーを前提にした設計**
-  > アカウント登録、解析データの収集、テレメトリはありません。プロンプトと応答は取り出さず、保存もしません。ブラウザの Cookie、ほかのツールのログイントークンと認証情報ファイルは読み取りません。初期設定では外部へのリクエストはありません。ネットワークを使うのは、ご自身のキーで有効にしたプロバイダーの API、接続確認時のステータスページ、ご自身で設定した通知だけです。
+  > アカウント登録、解析データの収集、テレメトリはありません。プロンプトと応答は取り出さず、保存もしません。ブラウザの Cookie、ほかのツールのログイントークンと認証情報ファイルは読み取りません。初期設定では TokenPilot 自身がリクエストを送ることはありません。ネットワークを使うのは、ご自身のキーで有効にしたプロバイダーの API、接続確認時のステータスページ、ご自身で設定した通知だけです。macOS 27.3 以降で App Store アカウントの国が米国の場合は、カリフォルニア州の法律に従い、Apple に年齢の範囲を求めます。アカウントの国と年齢の範囲の確認は macOS が処理し、その際に Apple と通信する場合があります。TokenPilot はどちらも保存も送信もしません。
   >
   > 対応言語：日本語、英語、韓国語、中国語（簡体字・繁体字）。
   >
@@ -185,7 +188,7 @@ Pair with `docs/app-store-review-notes.md`, which holds the reviewer notes and t
   > 在 CLI 状态行中显示一行 TokenPilot 信息：模型、剩余额度、今日 Token 数和费用。
   >
   > **本地优先，隐私为先**
-  > 无需账户，无统计分析，无遥测。不会提取或保存提示词和回复，也不读取浏览器 Cookie、其他工具的登录令牌和凭据文件。默认没有任何对外请求。只有你用自己的密钥启用的提供方 API、检查连接时的状态页面，以及你配置的提醒会使用网络。
+  > 无需账户，无统计分析，无遥测。不会提取或保存提示词和回复，也不读取浏览器 Cookie、其他工具的登录令牌和凭据文件。默认情况下，TokenPilot 本身不发出任何请求。只有你用自己的密钥启用的提供方 API、检查连接时的状态页面，以及你配置的提醒会使用网络。在 macOS 27.3 或更高版本上，如果你的 App Store 账户属于美国，应用会按照加利福尼亚州法律向 Apple 请求你的年龄段。账户所在国家/地区和年龄段的确认由 macOS 处理，过程中可能会与 Apple 通信。TokenPilot 不会保存或发送这两项。
   >
   > 支持英语、韩语、日语、简体中文与繁体中文。
   >
@@ -227,7 +230,7 @@ Pair with `docs/app-store-review-notes.md`, which holds the reviewer notes and t
   > 在 CLI 狀態列中顯示一行 TokenPilot 資訊：模型、剩餘額度、今日 Token 數和費用。
   >
   > **本機優先，重視隱私**
-  > 無需帳號，無分析追蹤，無遙測。不會取出或儲存提示詞和回覆，也不讀取瀏覽器 Cookie、其他工具的登入權杖和憑證檔案。預設沒有任何對外請求。只有你用自己的金鑰啟用的提供方 API、檢查連接時的狀態頁面，以及你設定的提醒會使用網路。
+  > 無需帳號，無分析追蹤，無遙測。不會取出或儲存提示詞和回覆，也不讀取瀏覽器 Cookie、其他工具的登入權杖和憑證檔案。預設情況下，TokenPilot 本身不發出任何請求。只有你用自己的金鑰啟用的提供方 API、檢查連接時的狀態頁面，以及你設定的提醒會使用網路。在 macOS 27.3 或更新版本上，如果你的 App Store 帳號屬於美國，App 會依照加州法律向 Apple 詢問你的年齡層。帳號所在國家或地區和年齡層的確認由 macOS 處理，過程中可能會與 Apple 通訊。TokenPilot 不會儲存或傳送這兩項。
   >
   > 支援英語、韓語、日語、簡體中文與繁體中文。
   >
